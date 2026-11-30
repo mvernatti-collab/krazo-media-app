@@ -184,6 +184,8 @@ const num = (v, lo, hi) => { const n = parseFloat(v); return Number.isFinite(n) 
 //   sb=top|top-left|top-right|bottom|bottom-left|bottom-right   scoreboard corner
 //   sbx, sby     nudge the scoreboard        sbscale   resize it (e.g. 0.8)
 //   cardx, cardy nudge stat cards           cardscale resize them
+//   hide=sb      hide the scoreboard but keep every other graphic firing
+//                (also: bars, chips, cards, moments, titles; comma-separate)
 // Test switches: &off=clip,grad,img,radius,shadow,op,pos (or all) turn drawing
 // features off everywhere, to find what PT's hidden output copy drops.
 const OFF = {
@@ -201,8 +203,11 @@ export function offCss(v) {
   return list.length ? `<style id="krazo-off">${list.map((k) => OFF[k]).join("")}</style>` : "";
 }
 
+const HIDE = { sb: "#sb-region", scoreboard: "#sb-region", bars: "#bars-region", chips: "#chip-region", cards: "#card-region", moments: "#moment-region", titles: "#title-region" };
 export function placementCss(o = {}) {
   const css = [];
+  const hide = String(o.hide || "").split(",").map((x) => HIDE[x.trim().toLowerCase()]).filter(Boolean);
+  if (hide.length) css.push(`${hide.join(",")}{display:none!important}`);
   const sbx = num(o.sbx, -1900, 1900) || 0, sby = num(o.sby, -1060, 1060) || 0, sbs = num(o.sbscale, 0.2, 3);
   if (sbx || sby) css.push(`#stack{transform:translate(${sbx}px,${sby}px)!important}`);
   if (sbs) css.push(`#sb-region{transform:scale(${sbs})!important;transform-origin:${o.sb && /left/.test(o.sb) ? "left" : o.sb && /right/.test(o.sb) ? "right" : "center"} ${o.sb && /bottom/.test(o.sb) ? "bottom" : "top"}!important}`);
@@ -277,7 +282,7 @@ export default async function handler(req, res) {
     res.setHeader("content-type", "text/html; charset=utf-8");
     res.setHeader("cache-control", "no-store");
     const q = req.query || {};
-    const opts = { sb: q.sb, sbx: q.sbx, sby: q.sby, sbscale: q.sbscale, cardx: q.cardx, cardy: q.cardy, cardscale: q.cardscale, off: q.off };
+    const opts = { sb: q.sb, sbx: q.sbx, sby: q.sby, sbscale: q.sbscale, cardx: q.cardx, cardy: q.cardy, cardscale: q.cardscale, off: q.off, hide: q.hide };
     res.status(r.status).send(transform(html, target.host, debug, opts));
   } catch (e) {
     res.status(502).send("Couldn't reach Press Row: " + e.message);

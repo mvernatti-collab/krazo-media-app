@@ -142,6 +142,7 @@ Placement options (add to the address, measured in 1920×1080 pixels):
 - **Announcer view:** `/pt/wrestle/broadcast.html`: live bout, clock, position, season records and talking points, on deck, results, dual math
 - **Graphics remote:** `/pt/wrestle/graphics.html`: scorebug / Up Next / Dual summary / lower thirds (auto from the match, or custom and saved presets), with preview. Graphics state lives in `pt/wrestle-gfx`, separate from scoring.
 - **Branding & animation:** Ozark paw / crest logos built in (`public/pt/wrestle/img`). Opponent logos upload on the Teams tab (stored in `pt/wrestle-logo-<team>`). Takedown / reversal / near fall get a move stinger; fall / tech fall get a full-width stinger, then the result lower third and an animated dual-score update. Cards: Opening, Up next, Period break, Dual summary, Final. Sponsor bug rotates logos from `pt/wrestle-sponsors` (managed in the graphics remote).
+- Press Row relay: `&hide=sb` hides the scoreboard while every other Press Row graphic still fires (also `bars`, `chips`, `cards`, `moments`, `titles`). The hub's Press Row builder has a checkbox for it.
 - Overlay previews: `overlay.html?bg=1&demo=open` (also `td`, `fall`, `fin`, `brk`, `next`, `dual`, `lt,spon`).
 - Scorer keys: Space = clock, [ ] = ∓1s, ⌘/Ctrl+Z = undo. Tap the clock to set it. Tap a log entry to change, swap or delete it.
 - **Stats:** `/pt/wrestle/stats.html`: season totals per wrestler, dual box scores, CSV export
