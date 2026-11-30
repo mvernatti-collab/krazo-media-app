@@ -203,11 +203,16 @@ export function offCss(v) {
   return list.length ? `<style id="krazo-off">${list.map((k) => OFF[k]).join("")}</style>` : "";
 }
 
-const HIDE = { sb: "#sb-region", scoreboard: "#sb-region", bars: "#bars-region", chips: "#chip-region", cards: "#card-region", moments: "#moment-region", titles: "#title-region" };
+// Press Row nests player cards / titles / lower thirds (#moment-region) inside #sb-region,
+// under the scoreboard itself (#scoreboard-root). So "sb" hides only the scoreboard
+// graphic, and keeps its space so moments still appear where they usually do.
+const HIDE = { sb: "#scoreboard-root", scoreboard: "#scoreboard-root", bars: "#bars-region", chips: "#chip-region", cards: "#card-region", moments: "#moment-region", titles: "#title-region", lower: "#l3-region" };
 export function placementCss(o = {}) {
   const css = [];
   const hide = String(o.hide || "").split(",").map((x) => HIDE[x.trim().toLowerCase()]).filter(Boolean);
-  if (hide.length) css.push(`${hide.join(",")}{display:none!important}`);
+  const sbHide = hide.filter((x) => x === "#scoreboard-root"), other = hide.filter((x) => x !== "#scoreboard-root");
+  if (sbHide.length) css.push(`#scoreboard-root,#scoreboard-root *{visibility:hidden!important}`);
+  if (other.length) css.push(`${other.join(",")}{display:none!important}`);
   const sbx = num(o.sbx, -1900, 1900) || 0, sby = num(o.sby, -1060, 1060) || 0, sbs = num(o.sbscale, 0.2, 3);
   if (sbx || sby) css.push(`#stack{transform:translate(${sbx}px,${sby}px)!important}`);
   if (sbs) css.push(`#sb-region{transform:scale(${sbs})!important;transform-origin:${o.sb && /left/.test(o.sb) ? "left" : o.sb && /right/.test(o.sb) ? "right" : "center"} ${o.sb && /bottom/.test(o.sb) ? "bottom" : "top"}!important}`);
