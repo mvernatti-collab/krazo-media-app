@@ -35,7 +35,7 @@
   <section id="t-roster">
     <p class="sub">Numbers, names and notes the announcer sees. Changes go into games you start after saving; a game already started keeps its own copy (edit it in the scorer).</p>
     <div class="card scroll"><table class="t ro" id="roT"></table>
-      <div class="row" style="margin-top:10px"><button id="roAdd">Add player</button><button id="roPaste" class="ghost">Paste a roster</button><button id="roCsv" class="ghost">Download CSV</button><div class="sp"></div><span class="dirty" id="roDirty">Not saved</span><button id="roSave" class="red">Save roster</button></div></div>
+      <div class="row" style="margin-top:10px"><button id="roAdd">Add player</button><button id="roScan">📷 Scan a roster</button><button id="roPaste" class="ghost">Paste a roster</button><button id="roCsv" class="ghost">Download CSV</button><div class="sp"></div><span class="dirty" id="roDirty">Not saved</span><button id="roSave" class="red">Save roster</button></div></div>
   </section>
   <section id="t-schedule" style="display:none">
     <div class="card"><div class="lbl">Add a game</div>
@@ -86,6 +86,7 @@
 <script type="module">
 import { PROGS, PACKAGES, FONTS, DOCS, read, write, listen, unpack, pack, esc, uid, slug, loadProg, saveProg, parseRoster, sortRoster, playerName, newGame, logoOf, imgSrc, saveImage, shrinkImage, csv, download, theme } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
+import { openScan } from "/pt/hoops/scan.js";
 import { $, QS, urlProg, toast, busy, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
 document.title = PROGS[p].label + " · Team manager";
@@ -112,6 +113,11 @@ $("roT").addEventListener("input", (e) => { const i = e.target.closest("tr").dat
 $("roT").addEventListener("click", (e) => { const b = e.target.closest("[data-del]"); if (!b) return; RO.splice(+b.dataset.del, 1); paintRoster(); dirty("roDirty"); });
 $("roAdd").onclick = () => { RO.push({ id: uid(6), n: "", f: "", l: "", pos: "", yr: "", ht: "", bio: "" }); paintRoster(); dirty("roDirty"); const ins = $("roT").querySelectorAll("tr:last-child input"); ins[0] && ins[0].focus(); };
 $("roPaste").onclick = () => pasteDialog("Paste a roster", (list, replace) => { RO = replace ? list : RO.concat(list); paintRoster(); dirty("roDirty"); });
+$("roScan").onclick = () => openScan({ title: "Scan your roster", allowReplace: true, onDone: (list, o) => {
+  if (o.replace) RO = list;
+  else { const byN = new Map(RO.map((x) => [x.n, x])); for (const x of list) { const y = x.n && byN.get(x.n); if (y) Object.assign(y, { f: x.f || y.f, l: x.l || y.l, pos: x.pos || y.pos, yr: x.yr || y.yr, ht: x.ht || y.ht }); else RO.push(x); } }
+  paintRoster(); dirty("roDirty"); toast(`${list.length} players added. Check them, then Save roster.`, 3000);
+} });
 $("roCsv").onclick = () => download(`${p}-roster.csv`, csv([["Number", "First", "Last", "Pos", "Year", "Height", "Notes"], ...sortRoster(RO).map((x) => [x.n, x.f, x.l, x.pos, x.yr, x.ht, x.bio])]));
 $("roSave").onclick = async (e) => {
   const bad = RO.filter((x) => !x.n && !x.f && !x.l); RO = RO.filter((x) => !bad.includes(x));
@@ -206,12 +212,19 @@ async function editOpp(k) {
     <div class="row" style="margin-top:10px"><label class="f" style="flex:2">School<input id="oN" value="${esc(o.name)}"></label><label class="f" style="flex:1">Short<input id="oS" value="${esc(o.short)}" maxlength="5"></label></div>
     <div class="row" style="margin-top:8px"><label class="f" style="flex:1">Mascot<input id="oM" value="${esc(o.mascot || "")}"></label><label class="f">Color<input type="color" id="oC" value="${esc(o.color)}"></label>
       <img id="oLp" alt="" style="width:52px;height:52px;object-fit:contain;background:#0e0e12;border-radius:8px"><label class="btn">Logo<input type="file" id="oLf" accept="image/*" hidden></label></div>
-    <label class="f" style="margin-top:10px">Roster (number,first,last,pos,year,height · or paste "23 Jake Miller")<textarea id="oR">${esc(rosterText())}</textarea></label>
+    <div class="row" style="margin-top:10px"><span class="lbl" style="margin:0;flex:1">Roster</span><button class="sm" id="oScan">📷 Scan roster</button></div>
+    <label class="f" style="margin-top:4px">number,first,last,pos,year,height · or paste "23 Jake Miller"<textarea id="oR">${esc(rosterText())}</textarea></label>
     <div class="row" style="margin-top:10px">${k ? '<button class="ghost" id="oDel">Delete</button>' : ""}<div class="sp"></div><button class="ghost" id="oX">Cancel</button><button class="red" id="oOk">Save</button></div>`;
   d.showModal();
   const lp = await logoOf(o); $("oLp").src = lp || ""; $("oLp").style.visibility = lp ? "visible" : "hidden";
   $("oLf").onchange = async () => { const f = $("oLf").files[0]; if (!f) return; newLogo = await shrinkImage(f); $("oLp").src = newLogo; $("oLp").style.visibility = "visible"; };
   $("oX").onclick = () => d.close();
+  $("oScan").onclick = () => openScan({ title: "Scan " + ($("oN").value.trim() || "opponent") + " roster", onDone: (list, o) => {
+    const cur = $("oR").value.trim(), lines = list.map((x) => [x.n, x.f, x.l, x.pos, x.yr, x.ht].join(","));
+    $("oR").value = (cur ? cur + "\n" : "") + lines.join("\n");
+    if (!$("oN").value.trim() && o.team) $("oN").value = o.team;
+    if (!$("oM").value.trim() && o.mascot) $("oM").value = o.mascot;
+  } });
   if (k) $("oDel").onclick = async () => { if (!confirm("Delete " + o.name + "? Games already played keep their copy.")) return; await saveSection((F) => delete F.opps[k]); d.close(); paintOpps(); };
   $("oOk").onclick = async (e) => {
     const name = $("oN").value.trim(); if (!name) return alert("Add the school name.");
