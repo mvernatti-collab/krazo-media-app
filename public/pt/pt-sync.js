@@ -86,8 +86,10 @@ export async function write(id, data) {
 // opts.backup: keep REST polling running even while the live link works. Production
 // Truck's hidden output page can stall the live link without an error, so overlays
 // use this; callers must ignore older versions (both paths can deliver).
-export async function listen(id, cb, onState = () => {}, pollMs = 1000, opts = {}) {
-  let gotSnap = false, polling = null, last = "";
+// Resolves to a stop() function that ends the listener.
+export async function listen(id, cb0, onState = () => {}, pollMs = 1000, opts = {}) {
+  let gotSnap = false, polling = null, last = "", stopped = false, unsub = null;
+  const cb = (d, via) => { if (!stopped) cb0(d, via); };
   const startPolling = () => {
     if (polling) return;
     onState("polling");
@@ -105,22 +107,23 @@ export async function listen(id, cb, onState = () => {}, pollMs = 1000, opts = {
   const s = await loadSdk();
   if (s) {
     try {
-      s.fs.onSnapshot(
+      unsub = s.fs.onSnapshot(
         s.fs.doc(s.db, "pt", id),
         (snap) => { gotSnap = true; onState("live"); const d = snap.exists() ? snap.data() : null; const key = JSON.stringify(d); if (key !== last) { last = key; cb(d, "live"); } },
         (err) => { console.warn("[pt] snapshot error", err); startPolling(); }
       );
     } catch (e) { startPolling(); }
     // Watchdog: if the live connection never delivers, fall back to polling.
-    setTimeout(() => { if (!gotSnap) startPolling(); }, 6000);
+    setTimeout(() => { if (!gotSnap && !stopped) startPolling(); }, 6000);
     if (opts.backup) setTimeout(() => {
-      if (polling) return;
+      if (polling || stopped) return;
       const tick = async () => { try { const d = await restGet(id); const key = JSON.stringify(d); if (key !== last) { last = key; cb(d, "poll"); } } catch (e) {} };
       polling = setInterval(tick, pollMs);
     }, 1500);
   } else {
     startPolling();
   }
+  return () => { stopped = true; if (polling) clearInterval(polling); polling = 1; try { unsub && unsub(); } catch (e) {} };
 }
 
 // One-time read of a doc in the pt collection (null if missing).

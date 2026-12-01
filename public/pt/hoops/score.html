@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hoops Scorer">
+<link rel="apple-touch-icon" href="/pt/krazo.png">
+<meta name="theme-color" content="#0c0c0f">
+<title>Scorer · Krazo Basketball</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<style>
+/* One screen, no scrolling: iPad landscape first, portrait and laptop work too. */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#app{height:100dvh;display:grid;grid-template-rows:auto 1fr auto;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));gap:6px}
+/* top bar */
+#top{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:stretch}
+.tm{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:6px 10px;min-width:0;border-left:8px solid #444}
+.tm.r{flex-direction:row-reverse;border-left:0;border-right:8px solid #444;text-align:right}
+.tm img{width:44px;height:44px;object-fit:contain}
+.tm .nm{flex:1;min-width:0}
+.tm .nm b{display:block;font:400 22px Anton,Impact;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm .nm span{font-size:12px;color:var(--mute);white-space:nowrap}
+.tm .nm .bonus{color:#fff;background:var(--red);padding:1px 6px;border-radius:5px;font-weight:700;margin:0 3px}
+.tm .sc{font:400 54px/1 Anton,Impact;font-variant-numeric:tabular-nums;min-width:74px;text-align:center}
+.tm .to{display:flex;flex-direction:column;gap:3px}
+.tm button.tob{font-size:11px;padding:5px 7px;border-radius:8px}
+#mid{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card);border-radius:12px;padding:4px 10px;min-width:220px}
+#qrow{display:flex;gap:6px;align-items:center}
+#qrow .q{font:400 22px Anton,Impact;padding:0 6px}
+#clk{font:400 46px/1 Anton,Impact;font-variant-numeric:tabular-nums;border:0;background:#0e0e12;border-radius:10px;padding:4px 16px;min-width:150px;color:#fff}
+#clk.run{background:#0f3d1f;color:#7ee2a0}
+#ctl{display:flex;gap:4px;margin-top:4px}
+#ctl button{font-size:12px;padding:5px 8px;border-radius:8px}
+#src{font-size:11px;color:var(--mute);margin-top:2px;text-align:center}
+#src.board{color:#7ee2a0}#src.warn{color:var(--warn)}
+/* body */
+#body{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,1.05fr) minmax(0,1fr);gap:6px;min-height:0}
+.col{display:grid;gap:5px;min-height:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.pl{position:relative;border:2px solid #34343c;background:#1e1e24;border-radius:10px;color:#fff;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;overflow:hidden}
+.pl .n{font:400 30px/1 Anton,Impact}
+.pl .l{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pl .x{font-size:11px;color:var(--mute)}
+.pl.on{background:#2a2a33;border-color:#55555f}
+.pl.on::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--tc,#888)}
+.pl.f4 .x{color:var(--warn)}.pl.f5{opacity:.45}
+.pl.sel{background:#fff;color:#000;border-color:#fff}.pl.sel .x{color:#333}
+.pl.hint{border-color:#7ee2a0;box-shadow:inset 0 0 0 2px #7ee2a0}
+.pl.team{background:#14141a;border-style:dashed}
+.pl.add{background:transparent;border-style:dashed;color:var(--mute)}
+.pl.subm{border-color:var(--warn)}
+#pad{display:grid;grid-template-rows:auto 1fr auto;gap:5px;min-height:0;min-width:0}
+#pad>*,.col,#body>*{min-width:0}
+#who{background:var(--card);border-radius:10px;padding:6px 10px;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700}
+#who .p{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#who.ask{background:#3a2e10;color:#ffd27a}
+#acts{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(0,1fr);gap:5px;min-height:0}
+#acts button{font:400 20px Anton,Impact;text-transform:uppercase;border-radius:10px;padding:2px;min-height:0;line-height:1.05}
+#acts button small{display:block;font:600 10px -apple-system,Arial;letter-spacing:.06em;color:#cfcfd6}
+#acts .mk{background:#145c2e;border-color:#1e7a3e}
+#acts .ms{background:#3a1416;border-color:#5a1d21}
+#acts .on{outline:3px solid #fff}
+#subs{display:flex;gap:5px}
+#subs button{flex:1;font-size:13px;padding:8px 4px}
+#subs button.on{background:var(--warn);border-color:var(--warn);color:#000}
+/* bottom */
+#bot{display:flex;gap:6px;align-items:center;min-width:0}
+#log{flex:1;display:flex;gap:5px;overflow-x:auto;min-width:0;scrollbar-width:none}
+#log::-webkit-scrollbar{display:none}
+#log button{flex:0 0 auto;font-size:12px;font-weight:600;padding:8px 10px;border-radius:9px;background:#1e1e24;white-space:nowrap;border-left:5px solid #555}
+#bot .big{font-size:15px;padding:10px 14px}
+#dot{width:10px;height:10px;border-radius:50%;background:#555;flex:0 0 auto}
+#dot.ok{background:var(--ok)}#dot.saving{background:var(--warn)}#dot.err{background:var(--red)}
+#rec{display:none;position:fixed;left:50%;top:110px;transform:translateX(-50%);z-index:30;background:#3a2e10;color:#ffd27a;border:1px solid #6a5420;border-radius:12px;padding:10px 14px;font-weight:700;gap:10px;align-items:center}
+#rec button{font-size:13px;padding:6px 10px}
+@media (orientation:portrait){
+  #body{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)}
+  #pad{grid-column:1/3;grid-row:2}
+  .col{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tm .sc{font-size:44px;min-width:56px}
+  #mid{min-width:170px}#clk{font-size:36px;min-width:120px}
+}
+@media (max-height:640px){ .tm img{display:none} .tm .sc{font-size:40px} #clk{font-size:34px} .pl .n{font-size:22px} #acts button{font-size:16px} }
+/* setup + picker pages */
+.full{height:100dvh;overflow:auto;padding:16px;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<div id="app"><div class="full muted">Loading…</div></div>
+<div id="rec"></div>
+<dialog id="dlg"></dialog>
+<script type="module">
+import { PROGS, DOCS, read, write, listen, pack, unpack, esc, uid, derive, EVK, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
+import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
+import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
+import { $, QS, urlProg, toast, follow } from "/pt/hoops/ui.js";
+document.head.insertAdjacentHTML("beforeend", `<style>${LINK_CSS}</style>`);
+const p = urlProg();
+let G = null, D = null, SL = null, P = null, gid = "";
+let sel = null;        // {s, p} selected player ("" = team)
+let pend = null;       // action waiting for a player: event kind
+let ask = null;        // follow-up: {kind:'ast'|'reb'|'tov', s, ...}
+let subMode = "";      // "" | "h" | "a"
+const LS = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const flipKey = () => "krazo-hoops-flip-" + gid;
+
+// ---------- saving ----------
+let saving = false, again = false;
+function dot(s) { const d = $("dot"); if (d) d.className = s; }
+async function save() {
+  G.v = Date.now(); LS.set("krazo-hoops-game-" + G.id, G);
+  if (saving) { again = true; return; }
+  saving = true; dot("saving");
+  try { await write(DOCS.game(G.id), pack(G)); dot("ok"); }
+  catch (e) { dot("err"); setTimeout(() => { if (!saving) save(); }, 3000); }
+  saving = false;
+  if (again) { again = false; save(); }
+}
+function change(fn, { keepSel = false } = {}) { fn(); if (G.status === "pre") G.status = "live"; D = derive(G); if (!keepSel) sel = null; save(); paint(); }
+
+// ---------- clock + current values ----------
+const V = () => view(G, D, SL, Date.now(), 0);
+function nowClock() { return V().ms; }
+function addEv(k, s, pid, extra = {}) {
+  const e = { i: uid(5), k, s, p: pid || "", q: G.q, c: Math.round(nowClock()), at: Date.now(), ...extra };
+  G.ev.push(e); return e;
+}
+
+// ---------- actions ----------
+const ACTS = [
+  ["2", "2PT", "made", "mk"], ["3", "3PT", "made", "mk"], ["1", "FT", "made", "mk"],
+  ["2x", "2PT", "miss", "ms"], ["3x", "3PT", "miss", "ms"], ["1x", "FT", "miss", "ms"],
+  ["or", "O-Reb", "", ""], ["dr", "D-Reb", "", ""], ["as", "Assist", "", ""],
+  ["st", "Steal", "", ""], ["bk", "Block", "", ""], ["to", "Turnover", "", ""],
+  ["pf", "Foul", "", ""], ["tf", "Tech", "", ""], ["sub", "Lineup", "subs", ""],
+];
+function doAct(k, who) {
+  if (k === "sub") { subMode = subMode ? "" : (who && who.s) || G.us; sel = null; pend = null; ask = null; return paint(); }
+  const { s, p: pid } = who;
+  let keep = k === "1" || k === "1x";
+  change(() => { addEv(k, s, pid); }, { keepSel: keep });
+  if (keep) sel = { s, p: pid };
+  // follow-ups
+  if (k === "2" || k === "3") ask = { kind: "ast", s, not: pid };
+  else if (k === "2x" || k === "3x" || (k === "1x")) ask = { kind: "reb", s };
+  else if (k === "st") ask = { kind: "tov", s: other(s) };
+  else if (k === "bk") ask = { kind: "blk", s: other(s) };
+  else ask = null;
+  paint();
+}
+function tapPlayer(s, pid) {
+  if (subMode) { // lineup editing
+    const on = G.on[s] || (G.on[s] = []);
+    const i = on.indexOf(pid);
+    if (pid === "") return;
+    change(() => { if (i >= 0) on.splice(i, 1); else on.push(pid); });
+    if (on.length > 5) toast(`${on.length} on the floor for ${G.t[s].short}`);
+    return;
+  }
+  if (ask) {
+    const a = ask; ask = null;
+    if (a.kind === "ast") { if (s === a.s && pid && pid !== a.not) return change(() => addEv("as", s, pid)); }
+    else if (a.kind === "reb") return change(() => addEv(s === a.s ? "or" : "dr", s, pid));
+    else if (a.kind === "tov") { if (s === a.s) return change(() => addEv("to", s, pid)); }
+    else if (a.kind === "blk") { if (s === a.s) return change(() => addEv("2x", s, pid)); }
+  }
+  if (pend) { const k = pend; pend = null; return doAct(k, { s, p: pid }); }
+  sel = sel && sel.s === s && sel.p === pid ? null : { s, p: pid };
+  paint();
+}
+function tapAct(k) {
+  if (k === "sub") return doAct("sub", sel);
+  ask = null;
+  if (sel) return doAct(k, sel);
+  pend = pend === k ? null : k; paint();
+}
+function timeout(s) {
+  const left = (G.tol || 5) - D.tos[s];
+  if (left <= 0 && !confirm(`${G.t[s].short} has no timeouts left. Record one anyway?`)) return;
+  change(() => { addEv("tm", s, ""); if (G.clock.run) { G.clock = { ms: clockLeft(G.clock), run: false, at: 0 }; } });
+  toast(`Timeout ${G.t[s].short} · ${left - 1} left`);
+}
+
+// ---------- clock ----------
+function clockToggle() {
+  const ms = clockLeft(G.clock);
+  if (G.clock.run) change(() => (G.clock = { ms, run: false, at: 0 }), { keepSel: true });
+  else { if (ms <= 0) return nextQ(); change(() => (G.clock = { ms, run: true, at: Date.now() }), { keepSel: true }); }
+}
+function nudge(d) { const ms = Math.max(0, Math.min(periodLen(G, G.q), clockLeft(G.clock) + d)); change(() => (G.clock = { ms, run: G.clock.run, at: G.clock.run ? Date.now() : 0 }), { keepSel: true }); }
+function setClock() {
+  const t = prompt("Set the clock (m:ss or seconds, e.g. 4:32 or 12.4):", fmtClock(clockLeft(G.clock))); if (!t) return;
+  const m = t.trim().match(/^(\d{1,2}):(\d{2})$/), s = t.trim().match(/^(\d{1,3})(?:\.(\d))?$/);
+  const ms = m ? (+m[1] * 60 + +m[2]) * 1000 : s ? +s[1] * 1000 + (s[2] ? +s[2] * 100 : 0) : null;
+  if (ms === null) return alert("Use m:ss or seconds.");
+  change(() => (G.clock = { ms: Math.min(ms, periodLen(G, G.q)), run: false, at: 0 }), { keepSel: true });
+}
+function nextQ() {
+  const nq = G.q + 1;
+  if (!confirm(`End the ${qLong(G.q).toLowerCase()} and start the ${qLong(nq).toLowerCase()}?`)) return;
+  change(() => { G.q = nq; G.clock = { ms: periodLen(G, nq), run: false, at: 0 }; });
+}
+setInterval(() => { if (G && $("clk")) { const v = V(); $("clk").textContent = fmtClock(v.ms); $("clk").classList.toggle("run", v.run); paintSrc(); } }, 100);
+
+// ---------- painting ----------
+const order = () => (LS.get(flipKey()) ? ["a", "h"] : ["h", "a"]);
+const L = {};
+async function logos() { for (const s of ["h", "a"]) { const src = await logoOf(G.t[s]); if (src !== L[s]) { L[s] = src; paintTop(); } } }
+function shell() {
+  $("app").innerHTML = `
+  <div id="top"><div class="tm" id="tmL"></div><div id="mid"><div id="qrow"><button class="ghost sm" id="qPrev">◀</button><span class="q" id="qL"></span><button class="ghost sm" id="qNext">▶</button></div>
+    <button id="clk">8:00</button><div id="ctl"><button id="cM">−1s</button><button id="cP">+1s</button><button id="cSet">Set</button><button id="arrow" title="Possession arrow">⇄</button></div><div id="src"></div></div><div class="tm r" id="tmR"></div></div>
+  <div id="body"><div class="col" id="colL"></div><div id="pad"><div id="who"></div><div id="acts"></div><div id="subs"></div></div><div class="col" id="colR"></div></div>
+  <div id="bot"><span id="dot" class="ok"></span><div id="log"></div><button class="big" id="undo">Undo</button><button class="big ghost" id="menu">☰ Game</button></div>`;
+  $("acts").innerHTML = ACTS.map(([k, a, b, c]) => `<button data-k="${k}" class="${c}">${a}${b ? `<small>${b}</small>` : ""}</button>`).join("");
+  $("acts").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) tapAct(b.dataset.k); };
+  for (const id of ["colL", "colR"]) $(id).onclick = (e) => { const t = e.target.closest("[data-p]"); if (t) { if (t.dataset.p === "+") return quickAdd(t.dataset.s); tapPlayer(t.dataset.s, t.dataset.p); } };
+  $("top").onclick = (e) => { const b = e.target.closest("[data-to]"); if (b) timeout(b.dataset.to); };
+  $("clk").onclick = clockToggle; $("cM").onclick = () => nudge(-1000); $("cP").onclick = () => nudge(1000); $("cSet").onclick = setClock;
+  $("qNext").onclick = nextQ; $("qPrev").onclick = () => { if (G.q > 1 && confirm(`Go back to ${qLong(G.q - 1).toLowerCase()}? (Events stay where they are.)`)) change(() => { G.q--; G.clock = { ms: 0, run: false, at: 0 }; }); };
+  $("arrow").onclick = () => change(() => (G.arrow = G.arrow === "h" ? "a" : "h"), { keepSel: true });
+  $("undo").onclick = () => { if (!G.ev.length) return; const e = G.ev[G.ev.length - 1]; if (confirm("Undo: " + evText(G, e) + "?")) { ask = null; change(() => G.ev.pop()); } };
+  $("log").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) editEv(b.dataset.i); };
+  $("menu").onclick = menu;
+}
+function paintTop() {
+  const [l, r] = order(), v = V();
+  for (const [id, s] of [["tmL", l], ["tmR", r]]) {
+    const t = G.t[s], fl = s === "h" ? v.fh : v.fa, tl = s === "h" ? v.th : v.ta, bonus = (s === "h" ? v.fa : v.fh) >= 5;
+    const el = $(id); el.style[id === "tmL" ? "borderLeftColor" : "borderRightColor"] = t.color;
+    el.innerHTML = `${L[s] ? `<img src="${L[s]}" alt="">` : ""}<div class="nm"><b>${esc(t.name)}</b><span>Fouls ${fl ?? 0}${bonus ? '<i class="bonus">BONUS</i>' : ""} · TO left ${tl}${G.arrow === s ? " · ◀ arrow" : ""}</span></div>
+      <div class="sc">${s === "h" ? v.h : v.a}</div><div class="to"><button class="tob" data-to="${s}">Timeout</button></div>`;
+  }
+  $("qL").textContent = qLabel(v.q);
+}
+function paintSrc() {
+  if (!G || !$("src")) return;
+  const v = V();
+  const el = $("src");
+  if (G.src !== "scorelink") { el.className = ""; el.textContent = "Score from this iPad"; $("rec").style.display = "none"; return; }
+  if (v.src === "board") {
+    el.className = "board"; el.textContent = "Scoreboard live";
+    const mism = SL && (SL.h !== D.h || SL.a !== D.a);
+    $("rec").style.display = mism ? "flex" : "none";
+    if (mism) $("rec").innerHTML = `Scoreboard ${SL.h}–${SL.a} · your stats ${D.h}–${D.a}. Fix it in the stats, or <button id="useSb">Match the scoreboard</button>`;
+    const b = $("useSb"); if (b) b.onclick = () => change(() => { if (SL.h !== D.h) addEv("adj", "h", "", { n: SL.h - D.h }); if (SL.a !== D.a) addEv("adj", "a", "", { n: SL.a - D.a }); });
+  } else { el.className = "warn"; el.textContent = SL ? "Scoreboard quiet · iPad is running the score" : "Waiting for the scoreboard · iPad is running the score"; $("rec").style.display = "none"; }
+}
+function tiles(s) {
+  const t = G.t[s], on = G.on[s] || [], ro = sortRoster(t.roster || []);
+  const list = [...ro.filter((x) => on.includes(x.id)), ...ro.filter((x) => !on.includes(x.id))];
+  const hintTeam = ask && ((ask.kind === "ast" && ask.s === s) || ask.kind === "reb" || ((ask.kind === "tov" || ask.kind === "blk") && ask.s === s));
+  const html = list.map((x) => {
+    const Lx = D.P[s][x.id] || { pts: 0, pf: 0 };
+    const cls = ["pl", on.includes(x.id) ? "on" : "", Lx.pf >= 5 ? "f5" : Lx.pf >= 4 ? "f4" : "", sel && sel.s === s && sel.p === x.id ? "sel" : "", hintTeam && !(ask.not === x.id) ? "hint" : "", subMode === s ? "subm" : ""].join(" ");
+    return `<button class="${cls}" style="--tc:${esc(t.color)}" data-s="${s}" data-p="${x.id}"><span class="n">${esc(x.n)}</span><span class="l">${esc(shortName(x))}</span><span class="x">${Lx.pts}p · ${Lx.pf}f</span></button>`;
+  }).join("") + `<button class="pl team ${sel && sel.s === s && sel.p === "" ? "sel" : ""} ${hintTeam && ask.kind === "reb" ? "hint" : ""}" data-s="${s}" data-p=""><span class="n" style="font-size:18px">TEAM</span><span class="x">${esc(t.short)}</span></button>
+    <button class="pl add" data-s="${s}" data-p="+"><span class="n" style="font-size:22px">+</span><span class="x">Add #</span></button>`;
+  const n = list.length + 2, rows = Math.max(5, Math.ceil(n / 3));
+  return { html, rows };
+}
+function paint() {
+  if (!G || !$("top")) return;
+  paintTop();
+  const [l, r] = order();
+  for (const [id, s] of [["colL", l], ["colR", r]]) { const { html, rows } = tiles(s); $(id).innerHTML = html; $(id).style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`; }
+  // who / prompt
+  const who = $("who");
+  who.className = ask || pend ? "ask" : "";
+  if (subMode) who.innerHTML = `<span class="p">Lineup: tap ${esc(G.t[subMode].short)} players on or off the floor (${(G.on[subMode] || []).length} on)</span><button class="sm" id="subDone">Done</button>`;
+  else if (ask) {
+    const txt = { ast: "Assist? Tap the passer", reb: "Rebound? Tap who got it (or TEAM)", tov: "Steal: whose turnover?", blk: "Block: whose shot?" }[ask.kind];
+    who.innerHTML = `<span class="p">${txt}</span><button class="sm ghost" id="skip">Skip</button>`;
+  } else if (pend) who.innerHTML = `<span class="p">${EVK[pend].l}: tap the player</span><button class="sm ghost" id="skip">Cancel</button>`;
+  else if (sel) { const pl = sel.p ? findPlayer(G, sel.s, sel.p) : null; const Lx = sel.p ? D.P[sel.s][sel.p] : D.T[sel.s]; who.innerHTML = `<span class="p">${pl ? `#${esc(pl.n)} ${esc(playerName(pl))}` : esc(G.t[sel.s].name) + " (team)"} · ${Lx ? `${Lx.pts} pts, ${Lx.reb} reb, ${Lx.as} ast, ${Lx.pf} fouls` : ""}</span><button class="sm ghost" id="skip">✕</button>`; }
+  else who.innerHTML = `<span class="p muted" style="font-weight:600">Tap a player, then what happened (or the play first, then the player)</span>`;
+  const sk = $("skip"); if (sk) sk.onclick = () => { ask = null; pend = null; sel = null; paint(); };
+  const sd = $("subDone"); if (sd) sd.onclick = () => { subMode = ""; paint(); };
+  $("acts").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === pend || (b.dataset.k === "sub" && !!subMode)));
+  $("subs").innerHTML = "";
+  // log (newest first)
+  $("log").innerHTML = [...D.list].reverse().slice(0, 14).map((e) => `<button data-i="${e.i}" style="border-left-color:${esc(G.t[e.s].color)}">${qLabel(e.q)} ${fmtClock(e.c || 0)} · ${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</button>`).join("") || `<span class="muted" style="font-size:13px;padding:8px">Plays show here. Tap one to delete it.</span>`;
+  paintSrc();
+}
+function editEv(i) {
+  const e = G.ev.find((x) => x.i === i); if (!e) return;
+  const d = $("dlg");
+  d.innerHTML = `<div class="H" style="font-size:24px">${esc(evText(G, e))}</div><p class="sub">${qLabel(e.q)} · ${fmtClock(e.c || 0)}</p>
+    <div class="row"><button class="red" id="eDel">Delete this play</button><div class="sp"></div><button class="ghost" id="eX">Close</button></div>`;
+  d.showModal(); $("eX").onclick = () => d.close();
+  $("eDel").onclick = () => { d.close(); change(() => (G.ev = G.ev.filter((x) => x.i !== i))); toast("Deleted"); };
+}
+function quickAdd(s) {
+  const t = prompt(`Add a ${G.t[s].name} player: number and name (e.g. "23 Jake Miller" or just "23")`); if (!t) return;
+  const list = parseRoster(/^\d/.test(t.trim()) ? t.trim() : "");
+  if (!list.length) return alert("Start with the jersey number.");
+  const x = list[0];
+  if ((G.t[s].roster || []).some((y) => y.n === x.n) && !confirm(`#${x.n} is already on the roster. Add another?`)) return;
+  change(() => (G.t[s].roster = sortRoster([...(G.t[s].roster || []), x])));
+}
+
+// ---------- menu ----------
+async function menu() {
+  const d = $("dlg"), v = V();
+  d.innerHTML = `<div class="row"><div class="H" style="font-size:26px;flex:1">${esc(G.t.h.short)} ${v.h} – ${v.a} ${esc(G.t.a.short)} · ${qLabel(G.q)}</div><button class="ghost" id="mX">Close</button></div>
+  <div class="tabs" id="mt"><button data-m="game" class="on">Game</button><button data-m="teams">Rosters</button><button data-m="src">Scoreboard</button><button data-m="links">Crew links</button></div>
+  <div id="mb"></div>`;
+  d.showModal(); $("mX").onclick = () => d.close();
+  const tab = (m) => { d.querySelectorAll("#mt button").forEach((b) => b.classList.toggle("on", b.dataset.m === m)); menuTab(m); };
+  $("mt").onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) tab(b.dataset.m); };
+  tab("game");
+}
+async function menuTab(m) {
+  const mb = $("mb");
+  if (m === "game") {
+    mb.innerHTML = `<div class="card"><div class="lbl">Teams on screen</div><div class="row"><button id="flip">Swap left and right</button><span class="muted">Only on this iPad</span></div></div>
+    <div class="card"><div class="lbl">Game rules</div><div class="row">
+      <label class="f">Quarter (min)<input type="number" id="qlen" value="${(G.qlen || 480000) / 60000}" style="width:80px"></label>
+      <label class="f">Overtime (min)<input type="number" id="otlen" value="${(G.otlen || 240000) / 60000}" style="width:80px"></label>
+      <label class="f">Timeouts each<input type="number" id="tol" value="${G.tol || 5}" style="width:80px"></label><button id="rules">Save</button></div></div>
+    <div class="card"><div class="lbl">Finish</div><div class="row">
+      ${G.status === "final" ? `<span class="pill fin">Final</span><button id="reopen">Reopen</button>` : `<button class="red" id="fin">Finalize game</button>`}
+      <button id="csv">Download box score (CSV)</button><a class="btn" href="graphics.html?p=${p}">Graphics</a><a class="btn" href="team.html?p=${p}#schedule">Schedule</a></div>
+      <p class="sub" style="margin-top:8px">Finalizing saves the score to the schedule and season stats. The game stays on the stream pages until you start the next one.</p></div>`;
+    $("flip").onclick = () => { LS.set(flipKey(), !LS.get(flipKey())); paint(); };
+    $("rules").onclick = () => change(() => { G.qlen = Math.max(1, +$("qlen").value) * 60000; G.otlen = Math.max(1, +$("otlen").value) * 60000; G.tol = Math.max(0, +$("tol").value); if (!G.clock.run && !G.ev.some((e) => e.q === G.q)) G.clock.ms = periodLen(G, G.q); });
+    $("csv").onclick = () => download(`${G.date || "game"}-${G.t.h.short}-vs-${G.t.a.short}.csv`, gameCsv(G));
+    if ($("fin")) $("fin").onclick = finalize;
+    if ($("reopen")) $("reopen").onclick = async () => { change(() => (G.status = "live")); await updateSchedule(false); menuTab("game"); };
+  } else if (m === "teams") {
+    mb.innerHTML = ["h", "a"].map((s) => `<div class="card"><div class="lbl">${esc(G.t[s].name)} roster for this game</div><textarea id="ro-${s}">${esc(sortRoster(G.t[s].roster || []).map((x) => [x.n, x.f, x.l, x.pos, x.yr, x.ht].join(",")).join("\n"))}</textarea>
+      <div class="row" style="margin-top:6px"><label class="f">Color<input type="color" id="co-${s}" value="${esc(G.t[s].color)}"></label><div class="sp"></div><button data-ro="${s}">Save ${esc(G.t[s].short)}</button></div></div>`).join("");
+    mb.onclick = (e) => {
+      const b = e.target.closest("[data-ro]"); if (!b) return; const s = b.dataset.ro;
+      const old = new Map((G.t[s].roster || []).map((x) => [x.n + "|" + (x.l || "").toLowerCase(), x]));
+      const list = parseRoster($("ro-" + s).value).map((x) => { const o = old.get(x.n + "|" + (x.l || "").toLowerCase()); return o ? { ...o, ...x, id: o.id, bio: o.bio } : x; });
+      const gone = (G.t[s].roster || []).filter((x) => !list.some((y) => y.id === x.id) && G.ev.some((e) => e.p === x.id));
+      if (gone.length && !confirm(`${gone.map((x) => "#" + x.n).join(", ")} have stats in this game. Remove them anyway? Their plays become team plays.`)) return;
+      change(() => { G.t[s].roster = sortRoster(list); G.t[s].color = $("co-" + s).value; });
+      toast("Roster saved");
+    };
+  } else if (m === "src") {
+    mb.innerHTML = `<div class="card"><div class="lbl">Where the score comes from</div>
+      <label style="display:block;margin:6px 0"><input type="radio" name="src" value="ipad" ${G.src !== "scorelink" ? "checked" : ""}> This iPad (the stats you enter are the score)</label>
+      <label style="display:block;margin:6px 0"><input type="radio" name="src" value="scorelink" ${G.src === "scorelink" ? "checked" : ""}> ScoreLink+ scoreboard through the relay</label>
+      <div class="row" style="margin-top:8px"><label class="f">Relay code<input id="slc" value="${esc(G.sl || "")}" placeholder="from the relay page"></label><button id="srcSave" class="red">Save</button></div>
+      <p class="sub" style="margin-top:8px">With the scoreboard on, score, clock, quarter, fouls and timeouts come from ScoreLink+ and your taps add who did it. If the scoreboard goes quiet for ${STALE_MS / 1000} seconds, this iPad takes over the score until it's back.</p>
+      <div class="lbl" style="margin-top:10px">What the scoreboard is sending</div><div id="slRaw" class="muted" style="font:12px Menlo,monospace;white-space:pre-wrap">${SL ? esc(`home ${SL.h} · guest ${SL.a} · period ${SL.q} · clock ${SL.clock === null ? "?" : fmtClock(SL.clock)} · ${Math.round((Date.now() - SL.sent) / 1000)} s ago\nfields: ${SL.keys.join(", ")}`) : "Nothing yet."}</div></div>`;
+    $("srcSave").onclick = () => { const src = document.querySelector("input[name=src]:checked").value; change(() => { G.src = src; G.sl = $("slc").value.trim(); }, { keepSel: true }); toast("Saved"); };
+  } else if (m === "links") {
+    mb.innerHTML = `<div id="lk"></div>`;
+    const codes = (await loadCodes(p)) || {};
+    renderLinks($("lk"), hoopsLinks(p, codes).filter((x) => x.id !== "coach"), toast);
+  }
+}
+async function updateSchedule(final) {
+  const P = await loadProg(p), s = G.us, o = other(s), x = P.schedule.find((g) => g.id === G.id);
+  if (x) { if (final) Object.assign(x, { status: "final", us: D[s], them: D[o], res: D[s] > D[o] ? "W" : D[s] < D[o] ? "L" : "T" }); else x.status = "ready"; await saveProg(P); }
+}
+async function finalize() {
+  const v = V();
+  if (G.src === "scorelink" && SL && (SL.h !== D.h || SL.a !== D.a) && !confirm(`The scoreboard says ${SL.h}–${SL.a} but the stats add up to ${D.h}–${D.a}. Finalize with the stats anyway? (Use "Match the scoreboard" first to add the difference as a score adjust.)`)) return;
+  if (!confirm(`Finalize ${G.t.h.name} ${D.h} – ${D.a} ${G.t.a.name}?`)) return;
+  change(() => { G.status = "final"; G.clock = { ms: clockLeft(G.clock), run: false, at: 0 }; });
+  try { await updateSchedule(true); toast("Final saved to the schedule and stats"); } catch (e) { alert("Saved the game, but couldn't update the schedule: " + e.message); }
+  $("dlg").close();
+}
+
+// ---------- no live game: pick one ----------
+async function picker() {
+  P = await loadProg(p);
+  const list = P.schedule.filter((x) => x.status !== "final").sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  $("app").innerHTML = `<div class="full"><div class="row"><img src="/pt/krazo.png" alt="" style="height:30px"><div class="H" style="font-size:26px">${PROGS[p].label} scorer</div></div>
+    <h2>Start a game</h2><p class="sub">Starting a game makes it live on the overlay, graphics and announcer pages.</p>
+    <div class="card" style="padding:0">${list.map((x) => `<div class="row" style="padding:12px;border-bottom:1px solid var(--line)"><b style="width:110px">${esc(x.date || "")}</b><span style="flex:1">${x.site === "A" ? "at" : "vs"} ${esc(x.opp)} · ${esc(x.level)}</span><button class="red" data-start="${x.id}">Start</button></div>`).join("") || `<div style="padding:14px" class="muted">No games on the schedule.</div>`}</div>
+    <a class="btn" href="team.html?p=${p}#schedule">Add games in the team manager</a></div>`;
+  $("app").onclick = async (e) => {
+    const b = e.target.closest("[data-start]"); if (!b) return; b.disabled = true;
+    const x = P.schedule.find((g) => g.id === b.dataset.start);
+    let g = unpack(await read(DOCS.game(x.id)).catch(() => null));
+    if (!g) { g = newGame(P, x); await write(DOCS.game(x.id), pack(g)); }
+    const F = await loadProg(p); F.live = x.id; const s = F.schedule.find((y) => y.id === x.id); if (s && s.status === "sched") s.status = "ready"; await saveProg(F);
+  };
+}
+
+// ---------- start ----------
+let shown = "";
+(async () => {
+  const g = await gate(p, "score", "Scorer");
+  if (g.setup) return (location.href = "/pt/hub.html");
+  follow(p, {
+    gameId: (id) => { gid = id; if (!id) { G = null; shown = ""; picker(); } },
+    game: (x) => {
+      if (!x) return;
+      const local = LS.get("krazo-hoops-game-" + x.id);
+      if (!G || G.id !== x.id) {
+        G = local && local.v > x.v ? local : x; if (G !== x) save();
+        app = true; $("app").onclick = null; shell(); D = derive(G); paint(); logos(); shown = x.id;
+        if (!G.on.h.length && !G.on.a.length && !G.ev.length) toast("Tip: use Lineup to mark who's on the floor", 3500);
+        return;
+      }
+      if (x.v > G.v) { G = x; D = derive(G); paint(); logos(); }
+    },
+    sl: (x) => { SL = x; if (G) { paintTop(); paintSrc(); } },
+  });
+})();
+let app = false;
+addEventListener("beforeunload", (e) => { if (saving) { e.preventDefault(); e.returnValue = ""; } });
+</script>
+</body>
+</html>

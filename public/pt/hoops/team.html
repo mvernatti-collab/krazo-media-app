@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0f">
+<title>Team manager · Krazo Basketball</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;700&family=Bebas+Neue&family=Teko:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<style>
+.ro input{width:100%;padding:8px;font-size:15px}
+.ro td{padding:4px 3px}
+.ro .num{width:58px}.ro .pos{width:62px}.ro .yr{width:62px}.ro .ht{width:66px}
+.gm{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border-bottom:1px solid var(--line)}
+.gm:last-child{border-bottom:0}
+.gm .d{width:118px;font-weight:700}
+.gm .o{flex:1;min-width:160px;font-size:17px}
+.gm .o small{display:block;color:var(--mute);font-size:12px}
+.opp{display:flex;gap:12px;align-items:center}
+.opp img{width:52px;height:52px;object-fit:contain;background:#0e0e12;border-radius:8px}
+.opp .ph{width:52px;height:52px;border-radius:8px;display:flex;align-items:center;justify-content:center;font:400 18px Anton,Impact}
+.prev{border-radius:12px;overflow:hidden;display:flex;height:86px;max-width:640px}
+.prev > div{display:flex;align-items:center;justify-content:center;padding:0 18px;font-size:34px}
+.ad{display:flex;gap:12px;align-items:center}
+.ad img{width:140px;height:70px;object-fit:contain;background:#fff;border-radius:8px}
+.dirty{color:var(--warn);font-weight:700;display:none}
+</style>
+</head>
+<body>
+<div id="hd"></div>
+<main>
+  <div class="tabs" id="tabs">
+    <button data-t="roster" class="on">Roster</button><button data-t="schedule">Schedule</button><button data-t="opps">Opponents</button><button data-t="brand">Brand + graphics</button><button data-t="ads">Sponsors + ads</button>
+  </div>
+  <section id="t-roster">
+    <p class="sub">Numbers, names and notes the announcer sees. Changes go into games you start after saving; a game already started keeps its own copy (edit it in the scorer).</p>
+    <div class="card scroll"><table class="t ro" id="roT"></table>
+      <div class="row" style="margin-top:10px"><button id="roAdd">Add player</button><button id="roPaste" class="ghost">Paste a roster</button><button id="roCsv" class="ghost">Download CSV</button><div class="sp"></div><span class="dirty" id="roDirty">Not saved</span><button id="roSave" class="red">Save roster</button></div></div>
+  </section>
+  <section id="t-schedule" style="display:none">
+    <div class="card"><div class="lbl">Add a game</div>
+      <div class="row">
+        <label class="f">Date<input type="date" id="gDate"></label>
+        <label class="f">Time<input type="time" id="gTime" value="19:30"></label>
+        <label class="f" style="flex:1 1 200px">Opponent<input id="gOpp" list="oppList" placeholder="Pick or type a school"></label>
+        <label class="f">Site<select id="gSite"><option value="H">Home</option><option value="A">Away</option><option value="N">Neutral</option></select></label>
+        <label class="f">Level<select id="gLvl"><option>Varsity</option><option>JV</option><option>C Team</option><option>Freshman</option></select></label>
+        <label class="f" style="flex:1 1 160px">Event (optional)<input id="gTitle" placeholder="e.g. Ozark Holiday Classic"></label>
+        <button id="gAdd" class="red" style="align-self:flex-end">Add game</button>
+      </div><datalist id="oppList"></datalist></div>
+    <div class="card" id="gList" style="padding:0"></div>
+  </section>
+  <section id="t-opps" style="display:none">
+    <p class="sub">Opponents you've played or will play: logo, color and roster. A game copies them when it starts.</p>
+    <div class="row" style="margin-bottom:10px"><button id="opNew" class="red">Add opponent</button></div>
+    <div class="grid2" id="opList"></div>
+  </section>
+  <section id="t-brand" style="display:none">
+    <div class="grid2">
+      <div class="card">
+        <div class="lbl">Team</div>
+        <div class="row"><label class="f" style="flex:2">School<input id="bName"></label><label class="f" style="flex:1">Short<input id="bShort" maxlength="5"></label></div>
+        <div class="row" style="margin-top:8px"><label class="f" style="flex:2">Mascot<input id="bMascot"></label><label class="f">Season<input id="bSeason" style="width:100px"></label></div>
+        <div class="row" style="margin-top:8px"><label class="f">Primary<input type="color" id="bC1"></label><label class="f">Secondary<input type="color" id="bC2"></label><label class="f" style="flex:1">Social handle<input id="bHandle"></label></div>
+        <div class="row" style="margin-top:10px"><img id="bLogo" alt="" style="width:64px;height:64px;object-fit:contain;background:#0e0e12;border-radius:8px"><label class="btn">Upload logo<input type="file" id="bLogoF" accept="image/*" hidden></label><button id="bLogoX" class="ghost sm">Use the Ozark paw</button></div>
+      </div>
+      <div class="card">
+        <div class="lbl">Graphics package</div>
+        <label class="f">Starting look<select id="bPkg"></select></label>
+        <div class="row" style="margin-top:8px"><label class="f">Accent<input type="color" id="bAcc"></label><label class="f">Panels<input type="color" id="bDark"></label><label class="f">Text<input type="color" id="bText"></label><label class="f" style="flex:1">Font<select id="bFont"></select></label></div>
+        <div class="row" style="margin-top:8px"><button id="bReset" class="ghost sm">Back to the package colors</button></div>
+        <div class="lbl" style="margin-top:14px">Preview</div>
+        <div class="prev H" id="bPrev"></div>
+        <p class="sub" style="margin-top:8px">The graphics director can still change the look for one game.</p>
+      </div>
+    </div>
+    <div class="row"><div class="sp"></div><span class="dirty" id="bDirty">Not saved</span><button id="bSave" class="red">Save brand</button></div>
+  </section>
+  <section id="t-ads" style="display:none">
+    <p class="sub">Shared by boys and girls. Sponsors marked "In rotation" cycle in the sponsor bug; any ad can be fired full screen from the graphics page (timeouts, halftime). Wide PNG or JPG works best.</p>
+    <div class="card row"><input id="adName" placeholder="Sponsor name" style="flex:1 1 200px"><input id="adTag" placeholder="Tagline (optional)" style="flex:2 1 240px"><label class="btn">Choose image<input type="file" id="adFile" accept="image/*" hidden></label><button id="adAdd" class="red">Add</button></div>
+    <div class="card" id="adList"></div>
+  </section>
+</main>
+<dialog id="dlg"></dialog>
+<script type="module">
+import { PROGS, PACKAGES, FONTS, DOCS, read, write, listen, unpack, pack, esc, uid, slug, loadProg, saveProg, parseRoster, sortRoster, playerName, newGame, logoOf, imgSrc, saveImage, shrinkImage, csv, download, theme } from "/pt/hoops/hoops.js";
+import { gate } from "/pt/hoops/access.js";
+import { $, QS, urlProg, toast, busy, HEAD } from "/pt/hoops/ui.js";
+const p = urlProg();
+document.title = PROGS[p].label + " · Team manager";
+$("hd").innerHTML = HEAD("Team manager · " + PROGS[p].short, p, `<a class="btn" href="index.html?p=${p}">Back</a>`);
+let P = null;
+
+// Each save re-reads the program and changes only its own section, so it never
+// undoes something the scorer saved meanwhile (like a final score).
+async function saveSection(fn) { const fresh = await loadProg(p); fn(fresh); P = await saveProg(fresh); return P; }
+
+// ---- tabs ----
+const show = (t) => { document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t)); for (const s of ["roster", "schedule", "opps", "brand", "ads"]) $("t-" + s).style.display = s === t ? "block" : "none"; history.replaceState(null, "", "#" + t); };
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.t); };
+
+// ---- roster ----
+let RO = [];
+const dirty = (id, on = true) => ($(id).style.display = on ? "inline" : "none");
+function paintRoster() {
+  $("roT").innerHTML = `<tr><th>#</th><th>First</th><th>Last</th><th>Pos</th><th>Yr</th><th>Ht</th><th>Notes for the announcer</th><th></th></tr>` +
+    RO.map((x, i) => `<tr data-i="${i}"><td><input class="num" data-k="n" value="${esc(x.n)}" inputmode="numeric"></td><td><input data-k="f" value="${esc(x.f)}"></td><td><input data-k="l" value="${esc(x.l)}"></td><td><input class="pos" data-k="pos" value="${esc(x.pos)}"></td><td><input class="yr" data-k="yr" value="${esc(x.yr)}"></td><td><input class="ht" data-k="ht" value="${esc(x.ht)}"></td><td style="min-width:220px"><input data-k="bio" value="${esc(x.bio)}" placeholder="e.g. All-conference last year"></td><td><button class="ghost sm" data-del="${i}">✕</button></td></tr>`).join("") +
+    (RO.length ? "" : `<tr><td colspan="8" class="muted">No players yet. Add them one at a time or paste a roster.</td></tr>`);
+}
+$("roT").addEventListener("input", (e) => { const i = e.target.closest("tr").dataset.i; RO[i][e.target.dataset.k] = e.target.value.trim(); dirty("roDirty"); });
+$("roT").addEventListener("click", (e) => { const b = e.target.closest("[data-del]"); if (!b) return; RO.splice(+b.dataset.del, 1); paintRoster(); dirty("roDirty"); });
+$("roAdd").onclick = () => { RO.push({ id: uid(6), n: "", f: "", l: "", pos: "", yr: "", ht: "", bio: "" }); paintRoster(); dirty("roDirty"); const ins = $("roT").querySelectorAll("tr:last-child input"); ins[0] && ins[0].focus(); };
+$("roPaste").onclick = () => pasteDialog("Paste a roster", (list, replace) => { RO = replace ? list : RO.concat(list); paintRoster(); dirty("roDirty"); });
+$("roCsv").onclick = () => download(`${p}-roster.csv`, csv([["Number", "First", "Last", "Pos", "Year", "Height", "Notes"], ...sortRoster(RO).map((x) => [x.n, x.f, x.l, x.pos, x.yr, x.ht, x.bio])]));
+$("roSave").onclick = async (e) => {
+  const bad = RO.filter((x) => !x.n && !x.f && !x.l); RO = RO.filter((x) => !bad.includes(x));
+  const nums = RO.map((x) => x.n).filter(Boolean), dup = nums.find((n, i) => nums.indexOf(n) !== i);
+  if (dup && !confirm(`Two players wear #${dup}. Save anyway?`)) return;
+  busy(e.target, true); try { await saveSection((F) => (F.roster = sortRoster(RO))); RO = P.roster.map((x) => ({ ...x })); paintRoster(); dirty("roDirty", false); toast("Roster saved"); } catch (err) { alert("Couldn't save: " + err.message); } busy(e.target, false);
+};
+function pasteDialog(title, done, withReplace = true) {
+  const d = $("dlg");
+  d.innerHTML = `<div class="H" style="font-size:26px">${title}</div><p class="sub">One player per line: <code>23 Jake Miller G Sr 6-2</code>, or CSV <code>number,first,last,pos,year,height</code>. Copying straight from MaxPreps or a spreadsheet works.</p>
+    <textarea id="pTx" placeholder="23 Jake Miller G Sr 6-2&#10;4 Cole Davis F Jr"></textarea><div class="muted" id="pN" style="margin:6px 0"></div>
+    <div class="row">${withReplace ? '<label><input type="checkbox" id="pRep"> Replace the current roster</label>' : ""}<div class="sp"></div><button class="ghost" id="pX">Cancel</button><button class="red" id="pOk">Add players</button></div>`;
+  d.showModal();
+  $("pTx").oninput = () => { const n = parseRoster($("pTx").value).length; $("pN").textContent = n ? `${n} player${n === 1 ? "" : "s"} found` : ""; };
+  $("pX").onclick = () => d.close();
+  $("pOk").onclick = () => { const list = parseRoster($("pTx").value); if (!list.length) return alert("No players found. Start each line with a jersey number."); done(list, withReplace && $("pRep").checked); d.close(); };
+}
+
+// ---- schedule ----
+function paintSchedule() {
+  $("oppList").innerHTML = Object.values(P.opps).map((o) => `<option value="${esc(o.name)}">`).join("");
+  const list = [...P.schedule].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  $("gList").innerHTML = list.map((x) => {
+    const live = P.live === x.id;
+    const st = x.status === "final" ? `<span class="pill fin">${x.res || ""} ${x.us ?? ""}-${x.them ?? ""}</span>` : live ? '<span class="pill live">Live now</span>' : x.status === "ready" ? '<span class="pill">Started</span>' : "";
+    const dt = x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "No date";
+    return `<div class="gm" data-id="${x.id}"><div class="d">${dt}<div class="muted" style="font-weight:400;font-size:12px">${esc(x.time ? fmtT(x.time) : "")}</div></div>
+      <div class="o">${x.site === "A" ? "at" : x.site === "N" ? "vs (neutral)" : "vs"} <b>${esc(x.opp)}</b><small>${esc(x.level)}${x.title ? " · " + esc(x.title) : ""}${x.test ? " · test" : ""}</small></div>${st}
+      ${x.status === "final" ? `<a class="btn" href="stats.html?p=${p}&g=${x.id}">Box score</a><button class="ghost sm" data-a="reopen">Reopen</button>` : `<button class="${live ? "" : "red"}" data-a="live">${live ? "Open scorer" : x.status === "ready" ? "Make live" : "Start game"}</button>`}
+      <button class="ghost sm" data-a="edit">Edit</button><button class="ghost sm" data-a="del">✕</button></div>`;
+  }).join("") || `<div class="muted" style="padding:14px">No games yet. Add the season above.</div>`;
+}
+const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return ((h + 11) % 12 + 1) + ":" + String(m).padStart(2, "0") + (h < 12 ? " am" : " pm"); };
+const oppByName = (name) => Object.entries(P.opps).find(([, o]) => o.name.toLowerCase() === name.trim().toLowerCase());
+$("gAdd").onclick = async (e) => {
+  const opp = $("gOpp").value.trim(); if (!opp) return alert("Add the opponent.");
+  let ok = oppByName(opp), key = ok && ok[0];
+  busy(e.target, true);
+  await saveSection((F) => {
+    if (!key) { key = slug(opp); F.opps[key] = F.opps[key] || { name: opp, short: opp.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase(), color: "#1F4FA0", logo: "", mascot: "", roster: [] }; }
+    F.schedule.push({ id: (p === "girls" ? "g" : "b") + ($("gDate").value || "").replace(/-/g, "").slice(2) + "-" + uid(4), date: $("gDate").value, time: $("gTime").value, opp: F.opps[key].name, oppKey: key, site: $("gSite").value, level: $("gLvl").value, title: $("gTitle").value.trim(), status: "sched" });
+  });
+  $("gOpp").value = ""; $("gTitle").value = ""; paintSchedule(); paintOpps(); busy(e.target, false); toast("Game added");
+};
+$("gList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const id = b.closest("[data-id]").dataset.id, x = P.schedule.find((g) => g.id === id);
+  if (b.dataset.a === "live") {
+    if (P.live === id) return (location.href = `score.html?p=${p}`);
+    if (P.live && P.live !== id && !confirm("Another game is live. Switch the scorer, overlay and crew pages to this game? (The other game keeps its score.)")) return;
+    busy(b, true);
+    let G = unpack(await read(DOCS.game(id)).catch(() => null));
+    if (!G) { G = newGame(P, x); await write(DOCS.game(id), pack(G)); }
+    await saveSection((F) => { F.live = id; const s = F.schedule.find((g) => g.id === id); if (s && s.status === "sched") s.status = "ready"; });
+    location.href = `score.html?p=${p}`;
+  } else if (b.dataset.a === "reopen") {
+    if (!confirm("Reopen this game and make it live again?")) return;
+    const G = unpack(await read(DOCS.game(id))); if (G) { G.status = "live"; G.v = Date.now(); await write(DOCS.game(id), pack(G)); }
+    await saveSection((F) => { F.live = id; const s = F.schedule.find((g) => g.id === id); if (s) s.status = "ready"; }); paintSchedule();
+  } else if (b.dataset.a === "del") {
+    if (!confirm(`Delete the ${x.opp} game${x.status === "final" ? " and its stats" : ""}?`)) return;
+    await saveSection((F) => { F.schedule = F.schedule.filter((g) => g.id !== id); if (F.live === id) F.live = ""; }); paintSchedule();
+  } else if (b.dataset.a === "edit") editGame(x);
+});
+function editGame(x) {
+  const d = $("dlg");
+  d.innerHTML = `<div class="H" style="font-size:26px">Edit game</div><div class="row" style="margin-top:10px">
+    <label class="f">Date<input type="date" id="eDate" value="${esc(x.date)}"></label><label class="f">Time<input type="time" id="eTime" value="${esc(x.time)}"></label>
+    <label class="f">Site<select id="eSite">${["H", "A", "N"].map((s) => `<option value="${s}" ${x.site === s ? "selected" : ""}>${{ H: "Home", A: "Away", N: "Neutral" }[s]}</option>`).join("")}</select></label>
+    <label class="f">Level<select id="eLvl">${["Varsity", "JV", "C Team", "Freshman"].map((s) => `<option ${x.level === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+    <label class="f" style="flex:1">Event<input id="eTitle" value="${esc(x.title || "")}"></label></div>
+    <p class="sub" style="margin-top:8px">Changing home/away on a game that's started doesn't move the teams in the scorer.</p>
+    <div class="row"><div class="sp"></div><button class="ghost" id="eX">Cancel</button><button class="red" id="eOk">Save</button></div>`;
+  d.showModal(); $("eX").onclick = () => d.close();
+  $("eOk").onclick = async () => { await saveSection((F) => { const s = F.schedule.find((g) => g.id === x.id); if (s) Object.assign(s, { date: $("eDate").value, time: $("eTime").value, site: $("eSite").value, level: $("eLvl").value, title: $("eTitle").value.trim() }); }); d.close(); paintSchedule(); };
+}
+
+// ---- opponents ----
+async function paintOpps() {
+  const ents = Object.entries(P.opps).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  $("opList").innerHTML = ents.map(([k, o]) => `<div class="card"><div class="opp"><span id="ol-${k}" class="ph" style="background:${esc(o.color)}">${esc(o.short)}</span><div style="flex:1"><div class="H" style="font-size:22px">${esc(o.name)}</div><div class="muted">${esc(o.mascot || "")} · ${(o.roster || []).length} players${o.test ? " · test" : ""}</div></div><button data-op="${k}">Edit</button></div></div>`).join("") || `<div class="muted">No opponents yet. Adding a game adds its opponent here.</div>`;
+  for (const [k, o] of ents) { const src = await logoOf(o); if (src && $("ol-" + k)) $("ol-" + k).outerHTML = `<img src="${src}" alt="">`; }
+}
+$("opNew").onclick = () => editOpp(null);
+$("opList").addEventListener("click", (e) => { const b = e.target.closest("[data-op]"); if (b) editOpp(b.dataset.op); });
+async function editOpp(k) {
+  const o = k ? JSON.parse(JSON.stringify(P.opps[k])) : { name: "", short: "", mascot: "", color: "#1F4FA0", logo: "", roster: [] };
+  let newLogo = "";
+  const d = $("dlg");
+  const rosterText = () => sortRoster(o.roster || []).map((x) => [x.n, x.f, x.l, x.pos, x.yr, x.ht].join(",")).join("\n");
+  d.innerHTML = `<div class="H" style="font-size:26px">${k ? "Edit opponent" : "New opponent"}</div>
+    <div class="row" style="margin-top:10px"><label class="f" style="flex:2">School<input id="oN" value="${esc(o.name)}"></label><label class="f" style="flex:1">Short<input id="oS" value="${esc(o.short)}" maxlength="5"></label></div>
+    <div class="row" style="margin-top:8px"><label class="f" style="flex:1">Mascot<input id="oM" value="${esc(o.mascot || "")}"></label><label class="f">Color<input type="color" id="oC" value="${esc(o.color)}"></label>
+      <img id="oLp" alt="" style="width:52px;height:52px;object-fit:contain;background:#0e0e12;border-radius:8px"><label class="btn">Logo<input type="file" id="oLf" accept="image/*" hidden></label></div>
+    <label class="f" style="margin-top:10px">Roster (number,first,last,pos,year,height · or paste "23 Jake Miller")<textarea id="oR">${esc(rosterText())}</textarea></label>
+    <div class="row" style="margin-top:10px">${k ? '<button class="ghost" id="oDel">Delete</button>' : ""}<div class="sp"></div><button class="ghost" id="oX">Cancel</button><button class="red" id="oOk">Save</button></div>`;
+  d.showModal();
+  const lp = await logoOf(o); $("oLp").src = lp || ""; $("oLp").style.visibility = lp ? "visible" : "hidden";
+  $("oLf").onchange = async () => { const f = $("oLf").files[0]; if (!f) return; newLogo = await shrinkImage(f); $("oLp").src = newLogo; $("oLp").style.visibility = "visible"; };
+  $("oX").onclick = () => d.close();
+  if (k) $("oDel").onclick = async () => { if (!confirm("Delete " + o.name + "? Games already played keep their copy.")) return; await saveSection((F) => delete F.opps[k]); d.close(); paintOpps(); };
+  $("oOk").onclick = async (e) => {
+    const name = $("oN").value.trim(); if (!name) return alert("Add the school name.");
+    busy(e.target, true);
+    const key = k || slug(name);
+    const old = new Map((o.roster || []).map((x) => [x.n + "|" + (x.l || "").toLowerCase(), x.id]));
+    const roster = parseRoster($("oR").value).map((x) => ({ ...x, id: old.get(x.n + "|" + (x.l || "").toLowerCase()) || x.id }));
+    const logo = newLogo ? await saveImage(newLogo, "opp-" + p + "-" + key) : o.logo || "";
+    await saveSection((F) => { F.opps[key] = { ...(F.opps[key] || {}), name, short: ($("oS").value.trim() || name.slice(0, 4)).toUpperCase(), mascot: $("oM").value.trim(), color: $("oC").value, logo, roster }; F.schedule.forEach((g) => { if (g.oppKey === key) g.opp = name; }); });
+    busy(e.target, false); d.close(); paintOpps(); paintSchedule(); toast("Saved");
+  };
+}
+
+// ---- brand ----
+let B = null, newTeamLogo = null;
+function paintBrand() {
+  B = { team: { ...P.team }, brand: { ...P.brand }, season: P.season };
+  $("bPkg").innerHTML = Object.entries(PACKAGES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
+  $("bFont").innerHTML = FONTS.map((f) => `<option>${f}</option>`).join("");
+  $("bName").value = B.team.name; $("bShort").value = B.team.short; $("bMascot").value = B.team.mascot; $("bSeason").value = B.season;
+  $("bC1").value = B.team.color; $("bC2").value = B.team.color2 || "#0d0d10"; $("bHandle").value = B.brand.handle || "";
+  $("bPkg").value = B.brand.pkg || "tiger";
+  logoOf(B.team).then((s) => { $("bLogo").src = s || ""; });
+  fillLook(); preview();
+}
+function fillLook() { const t = theme(B.brand); $("bAcc").value = t.acc; $("bDark").value = t.dark; $("bText").value = t.text; $("bFont").value = t.font; }
+function readBrand() {
+  B.team = { ...B.team, name: $("bName").value.trim() || "Ozark", short: ($("bShort").value.trim() || "OZK").toUpperCase(), mascot: $("bMascot").value.trim(), color: $("bC1").value, color2: $("bC2").value };
+  B.season = $("bSeason").value.trim(); B.brand.handle = $("bHandle").value.trim();
+  const pk = PACKAGES[$("bPkg").value] || PACKAGES.tiger; B.brand.pkg = $("bPkg").value;
+  B.brand.acc = $("bAcc").value !== pk.acc ? $("bAcc").value : ""; B.brand.dark = $("bDark").value !== pk.dark ? $("bDark").value : "";
+  B.brand.text = $("bText").value !== pk.text ? $("bText").value : ""; B.brand.font = $("bFont").value !== pk.font ? $("bFont").value : "";
+  if (B.brand.dark) { B.brand.mid = ""; B.brand.lite = ""; }
+}
+function preview() {
+  const t = theme(B.brand);
+  $("bPrev").style.fontFamily = `'${t.font}',Anton,Impact,sans-serif`;
+  $("bPrev").innerHTML = `<div style="background:${B.team.color};color:#fff">${esc(B.team.short)}</div><div style="background:${t.dark};color:${t.text};flex:1;justify-content:space-between">${esc(B.team.mascot || B.team.name)}<span>54</span></div><div style="background:${t.acc};color:#fff">Q4</div><div style="background:${t.mid};color:${t.text}">2:14</div>`;
+}
+$("t-brand").addEventListener("input", (e) => { if (e.target.id === "bPkg") { readBrand(); B.brand = { pkg: B.brand.pkg, handle: B.brand.handle }; fillLook(); } readBrand(); preview(); dirty("bDirty"); });
+$("bReset").onclick = () => { B.brand = { pkg: $("bPkg").value, handle: B.brand.handle }; fillLook(); readBrand(); preview(); dirty("bDirty"); };
+$("bLogoF").onchange = async () => { const f = $("bLogoF").files[0]; if (!f) return; newTeamLogo = await shrinkImage(f); $("bLogo").src = newTeamLogo; dirty("bDirty"); };
+$("bLogoX").onclick = () => { newTeamLogo = ""; $("bLogo").src = "/pt/wrestle/img/ozark-paw.png"; dirty("bDirty"); };
+$("bSave").onclick = async (e) => {
+  readBrand(); busy(e.target, true);
+  if (newTeamLogo) B.team.logo = await saveImage(newTeamLogo, "team-" + p); else if (newTeamLogo === "") B.team.logo = "";
+  await saveSection((F) => { F.team = B.team; F.brand = B.brand; F.season = B.season; });
+  newTeamLogo = null; busy(e.target, false); dirty("bDirty", false); toast("Brand saved");
+};
+
+// ---- ads ----
+let ADS = [], adImg = "";
+$("adFile").onchange = async () => { const f = $("adFile").files[0]; if (f) { adImg = await shrinkImage(f, 900); toast("Image ready"); } };
+async function paintAds() {
+  $("adList").innerHTML = ADS.map((a, i) => `<div class="ad" style="padding:8px 0;border-bottom:1px solid var(--line)"><img id="ai-${i}" alt=""><div style="flex:1"><b>${esc(a.name)}</b><div class="muted">${esc(a.tag || "")}</div></div>
+    <label><input type="checkbox" data-rot="${i}" ${a.rot !== false ? "checked" : ""}> In rotation</label><button class="ghost sm" data-adel="${i}">✕</button></div>`).join("") || `<div class="muted">No sponsors yet.</div>`;
+  ADS.forEach(async (a, i) => { const s = await imgSrc(a.img); if ($("ai-" + i)) { $("ai-" + i).src = s; $("ai-" + i).style.visibility = s ? "visible" : "hidden"; } });
+}
+const saveAds = () => write(DOCS.ads, pack({ v: Date.now(), list: ADS }));
+$("adAdd").onclick = async (e) => {
+  const name = $("adName").value.trim(); if (!name) return alert("Add the sponsor name.");
+  busy(e.target, true); const id = uid(6);
+  const img = adImg ? await saveImage(adImg, "ad-" + id) : "";
+  ADS.push({ id, name, tag: $("adTag").value.trim(), img, rot: true }); await saveAds();
+  adImg = ""; $("adName").value = ""; $("adTag").value = ""; $("adFile").value = ""; busy(e.target, false); paintAds(); toast("Sponsor added");
+};
+$("adList").addEventListener("change", async (e) => { const i = e.target.dataset.rot; if (i === undefined) return; ADS[i].rot = e.target.checked; await saveAds(); });
+$("adList").addEventListener("click", async (e) => { const b = e.target.closest("[data-adel]"); if (!b || !confirm("Remove this sponsor?")) return; ADS.splice(+b.dataset.adel, 1); await saveAds(); paintAds(); });
+
+// ---- start ----
+(async () => {
+  const g = await gate(p, "coach", "Team manager");
+  if (g.setup) return (location.href = "/pt/hub.html");
+  P = await loadProg(p);
+  RO = P.roster.map((x) => ({ ...x }));
+  paintRoster(); paintSchedule(); paintOpps(); paintBrand();
+  ADS = (unpack(await read(DOCS.ads).catch(() => null)) || {}).list || []; paintAds();
+  // keep the schedule current (live / final from the scorer)
+  listen(DOCS.prog(p), (d) => { const x = unpack(d); if (!x || !P || x.v <= P.v) return; P.schedule = x.schedule || []; P.live = x.live || ""; P.opps = x.opps || {}; paintSchedule(); }, () => {}, 5000);
+  const h = location.hash.slice(1); if (["roster", "schedule", "opps", "brand", "ads"].includes(h)) show(h);
+  if (!P.schedule.length && !P.roster.length) show("roster");
+})();
+</script>
+</body>
+</html>

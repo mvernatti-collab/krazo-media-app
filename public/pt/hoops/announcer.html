@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hoops Announcer">
+<meta name="theme-color" content="#0c0c0f">
+<title>Announcer · Krazo Basketball</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<style>
+main{max-width:1400px}
+.sb{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+.sb .t{display:flex;align-items:center;gap:10px;min-width:0}
+.sb .t.r{flex-direction:row-reverse;text-align:right}
+.sb .t img{width:46px;height:46px;object-fit:contain}
+.sb .t .n{flex:1;min-width:0}
+.sb .t .n b{display:block;font:400 24px Anton,Impact;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb .t .n span{font-size:12px;color:var(--mute)}
+.sb .t .s{font:400 52px/1 Anton,Impact}
+.sb .m{text-align:center}
+.sb .m b{display:block;font:400 34px/1 Anton,Impact}
+.sb .m span{font-size:13px;color:var(--mute)}
+.bonus{background:var(--red);color:#fff;padding:0 5px;border-radius:4px;font-weight:700}
+.lay{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:900px){.lay{grid-template-columns:1fr}}
+table.t td.pn{cursor:pointer;font-weight:600}
+table.t tr.on td:first-child{box-shadow:inset 4px 0 0 var(--tc)}
+table.t tr.sel td{background:#2a2a33}
+.tp{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}
+.tp:last-child{border-bottom:0}
+.tp b{color:#fff}
+.pbp{max-height:420px;overflow:auto}
+.pbp div{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #222228;font-size:14px}
+.pbp div i{font-style:normal;color:var(--mute);width:86px;flex:0 0 auto}
+.pbp div b{margin-left:auto;font-variant-numeric:tabular-nums}
+.pc{display:flex;gap:12px;align-items:center}
+.pc .no{width:64px;height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:400 32px Anton,Impact;color:#fff}
+</style>
+</head>
+<body>
+<div id="hd"></div>
+<main id="app"><div class="muted">Loading…</div></main>
+<script type="module">
+import { PROGS, DOCS, write, pack, esc, derive, view, qLabel, qLong, fmtClock, findPlayer, playerName, shortName, blankLine, leaders, pct, evText, loadGames, seasonStats, per, usSide, other, lineStr, logoOf, sortRoster, fillGfx } from "/pt/hoops/hoops.js";
+import { gate } from "/pt/hoops/access.js";
+import { $, urlProg, toast, follow, HEAD } from "/pt/hoops/ui.js";
+const p = urlProg();
+$("hd").innerHTML = HEAD("Announcer · " + PROGS[p].short, p);
+let P = null, G = null, D = null, SL = null, skew = null, SEASON = null, GF = fillGfx(null), ANN = { n: 0 }, sel = null;
+const L = { h: "", a: "" };
+
+function shell() {
+  $("app").innerHTML = `<div class="sb" id="sb"></div>
+  <div class="lay"><div>
+    <div class="card" id="pcard" style="display:none"></div>
+    <div class="card scroll"><table class="t" id="boxh"></table></div>
+    <div class="card scroll"><table class="t" id="boxa"></table></div>
+  </div><div>
+    <div class="card"><div class="lbl">Talking points</div><div id="tps"></div></div>
+    <div class="card"><div class="lbl">Send a lower third</div><div class="row"><input id="lt1" placeholder="Title" style="flex:1 1 160px"><input id="lt2" placeholder="Second line" style="flex:2 1 200px"><button class="red" id="ltGo">Send</button></div><div class="sub" id="annOff" style="margin-top:6px"></div></div>
+    <div class="card"><div class="lbl">Play by play</div><div class="pbp" id="pbp"></div></div>
+  </div></div>`;
+  $("app").onclick = (e) => {
+    const r = e.target.closest("[data-pl]"); if (r) { const [s, id] = r.dataset.pl.split(":"); sel = sel && sel.id === id ? null : { s, id }; paint(); if (sel) scrollTo({ top: 0, behavior: "smooth" }); return; }
+    const f = e.target.closest("[data-send]"); if (f) sendPlayer(f.dataset.send);
+  };
+  $("ltGo").onclick = () => { const t1 = $("lt1").value.trim(), t2 = $("lt2").value.trim(); if (!t1 && !t2) return; send({ k: "lt", t1, t2, ms: 8000 }); };
+}
+function send(f) {
+  if (GF.ann === false) return toast("The graphics director has announcer graphics turned off");
+  ANN = { v: Date.now(), fire: { ...f, n: ((ANN.fire && ANN.fire.n) || 0) + 1, at: Date.now() } };
+  write(DOCS.ann(G.id), pack(ANN)).then(() => toast("Sent to the screen")).catch(() => toast("Couldn't send. Check the connection."));
+}
+function sendPlayer(kind) {
+  const pl = findPlayer(G, sel.s, sel.id); if (!pl) return;
+  const S = SEASON && SEASON.get(pl.id), meta = [G.t[sel.s].name, pl.pos, pl.yr, pl.ht].filter(Boolean).join(" · ");
+  if (kind === "game") send({ k: "player", s: sel.s, p: pl.id, hl: "Tonight" });
+  else if (kind === "season") send({ k: "player", s: sel.s, p: pl.id, hl: "Season", sub: meta, stats: [["Ppg", per(S, "pts")], ["Rpg", per(S, "reb")], ["Apg", per(S, "as")]] });
+  else send({ k: "player", s: sel.s, p: pl.id, hl: "", sub: pl.bio || meta, stats: [] });
+}
+function box(s) {
+  const t = G.t[s], on = G.on[s] || [];
+  const rows = sortRoster(t.roster || []).map((pl) => ({ pl, x: D.P[s][pl.id] || blankLine() }));
+  const T = D.T[s];
+  return `<tr><th colspan="2">${esc(t.name)}</th><th class="n">PTS</th><th class="n">FG</th><th class="n">3PT</th><th class="n">FT</th><th class="n">REB</th><th class="n">AST</th><th class="n">STL</th><th class="n">TO</th><th class="n">PF</th></tr>` +
+    rows.map(({ pl, x }) => `<tr class="${on.includes(pl.id) ? "on" : ""} ${sel && sel.id === pl.id ? "sel" : ""}" style="--tc:${esc(t.color)}"><td class="n">${esc(pl.n)}</td><td class="pn" data-pl="${s}:${pl.id}">${esc(playerName(pl))}${x.pf >= 4 ? ` <span class="pill" style="background:#3a2e10;color:#ffd27a">${x.pf} PF</span>` : ""}</td><td class="n"><b>${x.pts}</b></td><td class="n">${x.fgm}-${x.fga}</td><td class="n">${x.tpm}-${x.tpa}</td><td class="n">${x.ftm}-${x.fta}</td><td class="n">${x.reb}</td><td class="n">${x.as}</td><td class="n">${x.st}</td><td class="n">${x.to}</td><td class="n">${x.pf}</td></tr>`).join("") +
+    `<tr class="tot"><td></td><td>Team · FG ${pct(T.fgm, T.fga)} · 3PT ${pct(T.tpm, T.tpa)}</td><td class="n">${T.pts}</td><td class="n">${T.fgm}-${T.fga}</td><td class="n">${T.tpm}-${T.tpa}</td><td class="n">${T.ftm}-${T.fta}</td><td class="n">${T.reb}</td><td class="n">${T.as}</td><td class="n">${T.st}</td><td class="n">${T.to}</td><td class="n">${T.pf}</td></tr>`;
+}
+function talking() {
+  const out = [], us = usSide(G), them = other(us), tn = (s) => G.t[s].name;
+  for (const s of [us, them]) { const top = leaders(G, D, s, 2); if (top.length) out.push(`<b>${esc(tn(s))}</b> led by ${top.map(({ pl, L: x }) => `<b>#${esc(pl.n)} ${esc(playerName(pl))}</b> (${esc(lineStr(x))})`).join(" and ")}.`); }
+  const r = D.run; if (r.s && r.n >= 6) out.push(`<b>${esc(tn(r.s))}</b> on a <b>${r.n}-0 run</b>.`);
+  for (const s of ["h", "a"]) if (D.bestRun[s] >= 8) out.push(`Biggest run for ${esc(tn(s))}: ${D.bestRun[s]}-0.`);
+  if (D.changes || D.ties) out.push(`${D.changes} lead change${D.changes === 1 ? "" : "s"}, ${D.ties} tie${D.ties === 1 ? "" : "s"}.`);
+  for (const s of ["h", "a"]) if (D.lead[s] > 0) out.push(`Largest lead ${esc(tn(s))}: ${D.lead[s]}.`);
+  const A = D.T.h, B = D.T.a;
+  out.push(`Shooting: ${esc(G.t.h.short)} ${pct(A.fgm, A.fga)} (${A.tpm}-${A.tpa} from three), ${esc(G.t.a.short)} ${pct(B.fgm, B.fga)} (${B.tpm}-${B.tpa}).`);
+  out.push(`Rebounds ${A.reb}-${B.reb} · turnovers ${A.to}-${B.to} · free throws ${A.ftm}-${A.fta} vs ${B.ftm}-${B.fta}.`);
+  for (const s of ["h", "a"]) for (const pl of G.t[s].roster || []) { const x = D.P[s][pl.id]; if (x && x.pf >= 3) out.push(`Foul watch: <b>#${esc(pl.n)} ${esc(shortName(pl))}</b> (${esc(G.t[s].short)}) has ${x.pf}${x.pf >= 5 ? ", fouled out" : ""}.`); }
+  if (SEASON) for (const pl of G.t[us].roster || []) { const S = SEASON.get(pl.id), x = D.P[us][pl.id]; if (S && S.gp >= 2 && x && x.pts > S.pts / S.gp + 6) out.push(`<b>${esc(playerName(pl))}</b> has ${x.pts}, above the ${per(S, "pts")} a game average.`); }
+  return out.map((t) => `<div class="tp">${t}</div>`).join("");
+}
+async function playerCard() {
+  const el = $("pcard"); if (!sel) { el.style.display = "none"; return; }
+  const pl = findPlayer(G, sel.s, sel.id); if (!pl) { el.style.display = "none"; return; }
+  const x = D.P[sel.s][pl.id] || blankLine(), S = SEASON && SEASON.get(pl.id);
+  el.style.display = "block";
+  el.innerHTML = `<div class="pc"><div class="no" style="background:${esc(G.t[sel.s].color)}">${esc(pl.n)}</div><div style="flex:1"><div class="H" style="font-size:28px">${esc(playerName(pl))}</div><div class="muted">${esc([G.t[sel.s].name, pl.pos, pl.yr, pl.ht].filter(Boolean).join(" · "))}</div></div></div>
+    ${pl.bio ? `<p style="margin:10px 0 0">${esc(pl.bio)}</p>` : ""}
+    <p style="margin:10px 0 0"><b>Tonight:</b> ${esc(lineStr(x))} · ${x.fgm}-${x.fga} FG · ${x.tpm}-${x.tpa} 3PT · ${x.ftm}-${x.fta} FT · ${x.pf} fouls</p>
+    ${S && S.gp ? `<p style="margin:6px 0 0"><b>Season (${S.gp} games):</b> ${per(S, "pts")} ppg · ${per(S, "reb")} rpg · ${per(S, "as")} apg · ${pct(S.fgm, S.fga)} FG · ${S.tpm} threes</p>` : ""}
+    <div class="row" style="margin-top:10px"><button class="red" data-send="game">Show tonight's line</button>${S && S.gp ? '<button data-send="season">Show season averages</button>' : ""}<button data-send="intro">Show name${pl.bio ? " + note" : ""}</button></div>`;
+}
+function paint() {
+  if (!G || !$("sb")) return;
+  const v = view(G, D, SL, Date.now(), skew ? skew.off() : 0);
+  $("sb").innerHTML = ["h", "a"].map((s, i) => { const fl = s === "h" ? v.fh : v.fa, tl = s === "h" ? v.th : v.ta, bonus = (s === "h" ? v.fa : v.fh) >= 5;
+    return `${i ? `<div class="m"><b id="clk">${G.status === "final" ? "Final" : fmtClock(v.ms)}</b><span>${G.status === "final" ? "" : qLong(v.q)}${G.arrow ? " · arrow " + esc(G.t[G.arrow].short) : ""}</span></div>` : ""}<div class="t ${i ? "r" : ""}">${L[s] ? `<img src="${L[s]}" alt="">` : ""}<div class="n"><b>${esc(G.t[s].name)}</b><span>Fouls ${fl}${bonus ? ' <span class="bonus">BONUS</span>' : ""} · TO ${tl}</span></div><div class="s">${s === "h" ? v.h : v.a}</div></div>`; }).join("");
+  $("boxh").innerHTML = box("h"); $("boxa").innerHTML = box("a");
+  $("tps").innerHTML = talking();
+  $("pbp").innerHTML = [...D.list].reverse().slice(0, 60).map((e) => `<div><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}</span>${e.pts ? `<b>${e.h}–${e.a}</b>` : ""}</div>`).join("") || `<span class="muted">No plays yet.</span>`;
+  $("annOff").textContent = GF.ann === false ? "The graphics director has announcer graphics turned off right now." : "";
+  playerCard();
+}
+(async () => {
+  const g = await gate(p, "ann", "Announcer");
+  if (g.setup) return (location.href = "/pt/hub.html");
+  shell();
+  follow(p, {
+    prog: (x) => { P = x; if (!SEASON) loadGames(P).then((gs) => { SEASON = new Map(seasonStats(P, gs).players.map((y) => [y.pl.id, y])); paint(); }); },
+    gameId: (id) => { if (!id) { G = null; $("app").innerHTML = `<div class="card"><div class="H" style="font-size:26px">No live game</div><p class="sub">This page picks up the game as soon as it's started.</p></div>`; } else if (!$("sb")) shell(); },
+    game: async (x, sk) => { if (!x) return; skew = sk; G = x; D = derive(G); [L.h, L.a] = await Promise.all([logoOf(G.t.h), logoOf(G.t.a)]); paint(); },
+    gfx: (x) => { GF = x; paint(); },
+    ann: (a) => { if (a && a.fire && (!ANN.fire || a.fire.n > ANN.fire.n)) ANN = a; },
+    sl: (x) => { SL = x; },
+  });
+  setInterval(() => { if (G && $("clk") && G.status !== "final") $("clk").textContent = fmtClock(view(G, D, SL, Date.now(), skew ? skew.off() : 0).ms); }, 250);
+})();
+</script>
+</body>
+</html>

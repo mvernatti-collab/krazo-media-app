@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Krazo Hoops">
+<link rel="apple-touch-icon" href="/pt/krazo.png">
+<meta name="theme-color" content="#0c0c0f">
+<title>Basketball · Krazo Media</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<style>
+.gatebox{max-width:380px;margin:60px auto;text-align:center}
+.gatebox input{width:100%;font-size:22px;text-align:center;letter-spacing:.3em;margin-top:8px}
+.gatebox button{width:100%;margin-top:10px;font-size:18px;padding:14px}
+.prog{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.prog .hd{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.prog .hd img{height:54px;width:54px;object-fit:contain}
+.prog .nm{font-size:34px;line-height:1}
+.prog .now{margin:12px 0;padding:12px;border-radius:12px;background:#0e0e12;border:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.prog .now .sc{font-size:30px}
+.big{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:10px 0}
+.big a{display:flex;flex-direction:column;gap:3px;padding:14px;border-radius:12px;background:#24242b;border:1px solid #34343c;color:#fff;text-decoration:none}
+.big a b{font:400 22px Anton,Impact,sans-serif;text-transform:uppercase}
+.big a span{font-size:12px;color:var(--mute)}
+.big a.red{background:var(--red);border-color:var(--red)}.big a.red span{color:#ffe0e1}
+details summary{cursor:pointer;font-weight:700;margin:8px 0;list-style:none}
+details summary::before{content:"▸ ";color:var(--mute)}details[open] summary::before{content:"▾ "}
+</style>
+</head>
+<body>
+<header class="top"><a href="/pt/hub.html"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">Basketball</div><div class="sp"></div><button id="out" class="ghost sm" style="display:none">Sign out</button></header>
+<main id="app"><div class="muted">Loading…</div></main>
+<script type="module">
+import { PROGS, DOCS, unpack, fillProg, listen, esc, derive, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
+import { loadAccess, isDirector, signIn, loadCodes, newCodes, heldRoles, hoopsLinks } from "/pt/hoops/access.js";
+import { signOut } from "/pt/wrestle/gate.js";
+import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
+import { $, QS, toast, busy } from "/pt/hoops/ui.js";
+document.head.insertAdjacentHTML("beforeend", `<style>${LINK_CSS}</style>`);
+
+let A = null; const CODES = {};
+async function start() {
+  A = await loadAccess();
+  if (!A || !A.pin) { $("app").innerHTML = `<div class="gatebox"><div class="H" style="font-size:30px">Set up first</div><p class="sub">Choose the director PIN on the Broadcast Hub, then come back.</p><a class="btn red" href="/pt/hub.html">Open the hub</a></div>`; return; }
+  const dir = isDirector(A);
+  const progs = [];
+  for (const p of Object.keys(PROGS)) {
+    CODES[p] = await loadCodes(p);
+    if (dir || heldRoles(p, CODES[p]).has("coach")) progs.push(p);
+  }
+  if (!progs.length) return login();
+  if (dir) { $("out").style.display = "inline-block"; $("out").onclick = () => { signOut(); location.reload(); }; }
+  for (const p of progs) if (!CODES[p] && dir) CODES[p] = await newCodes(p);
+  const only = QS.get("p") && progs.includes(QS.get("p")) && !dir ? [QS.get("p")] : progs;
+  render(only, dir);
+}
+function login() {
+  $("app").innerHTML = `<form class="gatebox" id="f"><div class="H" style="font-size:32px">Basketball</div>
+    <p class="sub">Coaches: open the coach link from your director. Director: enter your PIN.</p>
+    <input type="password" inputmode="numeric" id="pin" placeholder="Director PIN" autocomplete="current-password">
+    <button class="red">Sign in</button><div id="m" class="err" style="margin-top:8px"></div></form>`;
+  setTimeout(() => $("pin").focus(), 50);
+  $("f").onsubmit = async (e) => { e.preventDefault(); if (await signIn(A, $("pin").value.trim())) location.reload(); else $("m").textContent = "That PIN didn't match."; };
+}
+
+function render(progs, dir) {
+  $("app").innerHTML = progs.map((p) => `<section class="prog" id="pg-${p}">
+    <div class="hd"><img id="lg-${p}" alt="" style="display:none"><div><div class="H nm" id="nm-${p}">${PROGS[p].label}</div><div class="muted" id="ss-${p}"></div></div></div>
+    <div class="now" id="now-${p}"><span class="muted">No game is live.</span></div>
+    <div class="big">
+      <a href="team.html?p=${p}" class="red"><b>Team manager</b><span>Roster · schedule · opponents · brand · ads</span></a>
+      <a href="score.html?p=${p}"><b>Scorer</b><span>iPad · live game</span></a>
+      <a href="graphics.html?p=${p}"><b>Graphics</b><span>Stream overlays</span></a>
+      <a href="announcer.html?p=${p}"><b>Announcer</b><span>Box score + send to screen</span></a>
+      <a href="stats.html?p=${p}"><b>Season stats</b><span>Exports and PNGs</span></a>
+      <a href="live.html?p=${p}"><b>Spectator</b><span>Fan view</span></a>
+    </div>
+    <details><summary>Crew links and QR codes</summary>
+      <p class="sub">Each page follows this program's live game, so these links stay the same all season. Send them by text, AirDrop or QR code.</p>
+      <div id="lk-${p}"></div>
+      ${dir ? `<div class="row" style="margin-top:10px"><button class="ghost" data-reset="${p}">Reset ${PROGS[p].short.toLowerCase()} crew links</button></div>` : ""}
+    </details></section>`).join("") + (dir ? `
+    <h2>Test data</h2>
+    <p class="sub">Fictional opponents (Brightwater, Kestrel Valley, Ironwood Prairie, Stonebrook), test players on both Ozark rosters and three finished games each, so stats, graphics and PNG exports have something to show. Real players and games aren't touched.</p>
+    <div class="card row"><button id="tdLoad">Load test data</button><button id="tdLive">…and a live test game</button><button id="tdDel" class="ghost">Remove test data</button></div>
+    <div class="sub" id="tdOut"></div>` : "");
+  for (const p of progs) {
+    renderLinks($("lk-" + p), hoopsLinks(p, CODES[p] || {}), toast);
+    let stopG = null, gid = "";
+    listen(DOCS.prog(p), async (d) => {
+      const P = fillProg(unpack(d), p);
+      $("nm-" + p).textContent = PROGS[p].label;
+      const rec = P.schedule.filter((x) => x.status === "final");
+      const w = rec.filter((x) => x.res === "W").length, l = rec.filter((x) => x.res === "L").length;
+      $("ss-" + p).textContent = `${P.team.name} ${P.team.mascot} · ${P.season} · ${P.roster.length} players · ${P.schedule.length} games${rec.length ? ` · ${w}-${l}` : ""}`;
+      const src = await logoOf(P.team); $("lg-" + p).src = src; $("lg-" + p).style.display = src ? "block" : "none";
+      if (P.live !== gid) {
+        gid = P.live; if (stopG) (await stopG)(); stopG = null;
+        if (!gid) { const nx = P.schedule.filter((x) => x.status !== "final").sort((a, b) => (a.date || "").localeCompare(b.date || ""))[0];
+          $("now-" + p).innerHTML = `<span class="muted">No game is live.</span>${nx ? `<span>Next: <b>${esc(nx.date)}</b> ${nx.site === "A" ? "at" : "vs"} <b>${esc(nx.opp)}</b></span> <a class="btn" href="team.html?p=${p}#schedule">Start it in the schedule</a>` : ""}`; return; }
+        stopG = listen(DOCS.game(gid), (gd) => {
+          const G = unpack(gd); if (!G) return; const D = derive(G);
+          $("now-" + p).innerHTML = `<span class="pill ${G.status === "final" ? "fin" : "live"}">${G.status === "final" ? "Final" : G.status === "live" ? "Live" : "Ready"}</span>
+            <span class="H sc">${esc(G.t.h.short)} ${D.h} – ${D.a} ${esc(G.t.a.short)}</span><span class="muted">${qLabel(G.q)} · ${fmtClock(clockLeft(G.clock))} · ${esc(G.level)}</span>`;
+        }, () => {}, 4000);
+      }
+    }, () => {}, 4000);
+  }
+  $("app").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-reset]"); if (!b) return;
+    const p = b.dataset.reset;
+    if (!confirm(`Make new ${PROGS[p].label.toLowerCase()} crew links? The old coach, scorer, graphics and announcer links stop working.`)) return;
+    CODES[p] = await newCodes(p); renderLinks($("lk-" + p), hoopsLinks(p, CODES[p]), toast); toast("New links ready");
+  });
+  if (!dir) return;
+  const run = async (btn, label, fn) => { busy(btn, true); $("tdOut").textContent = label + "…"; try { $("tdOut").textContent = await fn(); } catch (err) { $("tdOut").innerHTML = `<span class="err">${esc(label)} failed: ${esc(err && err.message || err)}</span>`; } busy(btn, false); };
+  const T = () => import("/pt/hoops/testdata.js");
+  $("tdLoad").onclick = (e) => run(e.target, "Loading test data", async () => (await T()).loadTestData());
+  $("tdLive").onclick = (e) => { if (!confirm("Make a live test game for boys and girls? Only do this when no real game is being scored.")) return; run(e.target, "Loading test data", async () => (await T()).loadTestData({ live: true })); };
+  $("tdDel").onclick = (e) => { if (!confirm("Remove all basketball test data?")) return; run(e.target, "Removing test data", async () => (await T()).removeTestData()); };
+}
+start();
+</script>
+</body>
+</html>

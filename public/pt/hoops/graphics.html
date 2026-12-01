@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hoops Graphics">
+<meta name="theme-color" content="#0c0c0f">
+<title>Graphics · Krazo Basketball</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<style>
+main{max-width:1400px}
+.lay{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:900px){.lay{grid-template-columns:1fr}}
+.pv{position:relative;width:100%;aspect-ratio:16/9;background:#3d5a2e;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.pv iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0}
+.score{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.score .H{font-size:28px}
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.tg button{padding:14px 8px;font:400 19px Anton,Impact;text-transform:uppercase;border-radius:12px}
+.tg button.on{background:var(--red);border-color:var(--red)}
+.tg button small{display:block;font:600 11px -apple-system,Arial;letter-spacing:.04em;text-transform:none;color:#cfcfd6}
+.pls{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.pls button{padding:8px 4px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.pls button b{font:400 26px/1 Anton,Impact}
+.pls button span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pls button i{font-style:normal;font-size:11px;color:var(--mute)}
+.pls button.on{border-color:#7ee2a0}
+.sug{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sug .tx{flex:1;min-width:0}
+.sug .tx small{display:block;color:var(--mute)}
+.au{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center}
+.au select{padding:6px 8px}
+.seg{display:inline-flex;border:1px solid #34343c;border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:8px 12px}
+.seg button.on{background:#fff;color:#000}
+.posg{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+.posg button{padding:8px 0;font-size:12px}
+.posg button.on{background:#fff;color:#000}
+#stat{font-size:12px}
+.dotx{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-right:5px}
+.dotx.ok{background:var(--ok)}
+</style>
+</head>
+<body>
+<div id="hd"></div>
+<main id="app"><div class="muted">Loading…</div></main>
+<dialog id="dlg"></dialog>
+<script type="module">
+import { PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr } from "/pt/hoops/hoops.js";
+import { gate } from "/pt/hoops/access.js";
+import { $, QS, urlProg, toast, follow, HEAD } from "/pt/hoops/ui.js";
+const p = urlProg();
+$("hd").innerHTML = HEAD("Graphics · " + PROGS[p].short, p, `<span id="stat" class="muted"><span class="dotx" id="ovDot"></span>Overlay</span>`);
+let P = null, G = null, D = null, GF = fillGfx(null), SL = null, skew = null, ADS = [], SEASON = null;
+let side = "", picked = null, seenEv = null; const SUG = [];
+
+// ---------- saving ----------
+let saving = false, again = false;
+async function save() {
+  if (!G) return; GF.v = Date.now();
+  if (saving) { again = true; return; } saving = true;
+  try { await write(DOCS.gfx(G.id), pack(GF)); } catch (e) { toast("Couldn't reach the overlay doc. Retrying…"); setTimeout(save, 2500); }
+  saving = false; if (again) { again = false; save(); }
+}
+const set = (fn) => { fn(); save(); paint(); };
+const fire = (f) => set(() => (GF.fire = { ...f, n: (GF.fire.n || 0) + 1, at: Date.now() }));
+
+// ---------- layout ----------
+function shell() {
+  $("app").innerHTML = `
+  <div class="lay">
+    <div>
+      <div class="card"><div class="score"><span class="H" id="sc"></span><span class="muted" id="sc2"></span><div class="sp"></div><label><input type="checkbox" id="pvOn"> Preview</label></div>
+        <div class="pv" id="pv" style="margin-top:10px;display:none"><iframe id="pvf" title="Overlay preview"></iframe></div></div>
+      <div class="card"><div class="lbl">On screen</div><div class="tg">
+        <button data-sh="bug">Scorebug</button><button data-sh="spon">Sponsor bug<small>rotates sponsors</small></button><button data-clear>Clear all<small>cards + lower thirds</small></button>
+      </div></div>
+      <div class="card"><div class="lbl">Full-screen cards (one at a time, tap again to take it off)</div><div class="tg" id="cards"></div>
+        <div class="row" style="margin-top:8px"><label class="f">Ad for the ad card<select id="adSel"></select></label><label class="f">Opponent record (matchup card)<input id="oppRec" placeholder="e.g. 5-2" style="width:110px"></label></div></div>
+      <div class="card"><div class="row"><div class="lbl" style="margin:0;flex:1">Players</div><div class="seg" id="sideSeg"></div></div>
+        <div class="pls" id="pls" style="margin-top:10px"></div>
+        <div id="plAct" style="margin-top:10px"></div></div>
+      <div class="card"><div class="lbl">Lower third</div>
+        <div class="row"><input id="ltH" placeholder="Tag (optional), e.g. Senior night" style="flex:1 1 160px"><input id="ltT" placeholder="Title" style="flex:2 1 200px"><input id="ltS" placeholder="Second line" style="flex:2 1 200px"></div>
+        <div class="row" style="margin-top:8px"><button id="ltFlash" class="red">Show for 8 seconds</button><button id="ltHold">Hold on screen</button><div class="sp"></div><span class="muted" id="ltState"></span></div>
+        <div class="row" id="ltRecent" style="margin-top:8px"></div></div>
+    </div>
+    <div>
+      <div class="card"><div class="row"><div class="lbl" style="margin:0;flex:1">Auto graphics</div><label><input type="checkbox" id="pause"> Pause all</label></div>
+        <div class="au" id="auto" style="margin-top:10px"></div>
+        <label style="display:block;margin-top:10px"><input type="checkbox" id="annOk"> Announcer can send graphics</label></div>
+      <div class="card"><div class="lbl">Ready to fire</div><p class="sub" style="margin:0 0 6px">Plays set to "Ask" land here. Plays set to "Auto" show here after they fire.</p><div id="sug"></div></div>
+      <div class="card"><div class="lbl">Scorebug position + size</div>
+        <div class="row"><div class="posg" id="pos"></div><div style="flex:1;min-width:160px"><label class="f">Size <span id="scV"></span><input type="range" id="scl" min="0.6" max="1.4" step="0.05"></label>
+          <div class="row" style="margin-top:6px"><button class="sm" data-n="x,-10">◀</button><button class="sm" data-n="x,10">▶</button><button class="sm" data-n="y,10">▲</button><button class="sm" data-n="y,-10">▼</button><button class="sm ghost" data-n="0">Reset</button></div></div></div>
+        <label style="display:block;margin-top:10px"><input type="checkbox" id="flip"> Away team first on the scorebug</label></div>
+      <div class="card"><div class="lbl">Look for this game</div>
+        <div class="row"><label class="f" style="flex:1">Package<select id="pkg"><option value="">Program brand</option>${Object.entries(PACKAGES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("")}</select></label>
+          <label class="f">Accent<input type="color" id="acc"></label><label class="f">Font<select id="fnt"><option value="">Brand font</option>${FONTS.map((f) => `<option>${f}</option>`).join("")}</select></label></div>
+        <div class="row" style="margin-top:8px"><button class="ghost sm" id="lookReset">Use the program brand</button><a class="btn" href="team.html?p=${p}#brand" style="padding:6px 10px;font-size:13px">Edit program brand</a></div></div>
+      <div class="card"><div class="lbl">Images for social</div><p class="sub" style="margin:0 0 8px">Clean PNGs from this game in your graphics package.</p>
+        <div class="row" id="pngs"></div><div class="row" style="margin-top:8px"><label><input type="radio" name="sz" value="post" checked> 1080×1350 post</label><label><input type="radio" name="sz" value="wide"> 1920×1080</label><label><input type="radio" name="sz" value="sq"> 1080×1080</label></div></div>
+    </div>
+  </div>`;
+  $("cards").innerHTML = Object.entries(CARDS).map(([k, l]) => `<button data-card="${k}">${l}</button>`).join("");
+  $("pos").innerHTML = ["tl", "tc", "tr", "bl", "bc", "br"].map((k) => `<button data-pos="${k}">${{ tl: "↖", tc: "↑", tr: "↗", bl: "↙", bc: "↓", br: "↘" }[k]}</button>`).join("");
+  $("auto").innerHTML = Object.entries(AUTO).map(([k, a]) => `<div><b>${a.l}</b><div class="muted" style="font-size:12px">${a.d}</div></div><select data-au="${k}"><option value="auto">Auto</option><option value="ask">Ask</option><option value="off">Off</option></select>`).join("");
+  $("pngs").innerHTML = [["half", "Halftime"], ["final", "Final"], ["box", "Box score"], ["lead", "Top performers"]].map(([k, l]) => `<button data-png="${k}">${l}</button>`).join("");
+  // events
+  $("app").onclick = (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.sh) set(() => (GF.show[t.dataset.sh] = !GF.show[t.dataset.sh]));
+    else if ("clear" in t.dataset) set(() => { GF.show.card = ""; GF.show.lt = false; GF.fire = { k: "clear", n: (GF.fire.n || 0) + 1, at: Date.now() }; });
+    else if (t.dataset.card) set(() => (GF.show.card = GF.show.card === t.dataset.card ? "" : t.dataset.card));
+    else if (t.dataset.pos) set(() => (GF.layout.pos = t.dataset.pos));
+    else if (t.dataset.n) set(() => { if (t.dataset.n === "0") { GF.layout.x = 0; GF.layout.y = 0; GF.layout.scale = 1; } else { const [k, d] = t.dataset.n.split(","); GF.layout[k] = (+GF.layout[k] || 0) + +d; } });
+    else if (t.dataset.side) { side = t.dataset.side; picked = null; paintPlayers(); }
+    else if (t.dataset.pl) { picked = picked === t.dataset.pl ? null : t.dataset.pl; paintPlayers(); }
+    else if (t.dataset.pf) playerFire(t.dataset.pf);
+    else if (t.dataset.sug !== undefined) { const s = SUG[+t.dataset.sug]; if (s) { fire({ k: "auto", t: s.t }); s.done = true; paintSug(); } }
+    else if (t.dataset.png) makePng(t.dataset.png);
+    else if (t.dataset.rlt !== undefined) { const r = recentLt()[+t.dataset.rlt]; if (r) { $("ltH").value = r.hl || ""; $("ltT").value = r.t1 || ""; $("ltS").value = r.t2 || ""; } }
+  };
+  $("auto").addEventListener("change", (e) => { const k = e.target.dataset.au; if (k) set(() => (GF.auto[k] = e.target.value)); });
+  $("pause").onchange = () => set(() => (GF.pause = $("pause").checked));
+  $("annOk").onchange = () => set(() => (GF.ann = $("annOk").checked));
+  $("flip").onchange = () => set(() => (GF.flip = $("flip").checked));
+  $("scl").oninput = () => { $("scV").textContent = Math.round($("scl").value * 100) + "%"; };
+  $("scl").onchange = () => set(() => (GF.layout.scale = +$("scl").value));
+  $("adSel").onchange = () => set(() => (GF.ad = $("adSel").value));
+  $("oppRec").onchange = () => set(() => (GF.oppRec = $("oppRec").value.trim()));
+  $("pkg").onchange = () => set(() => (GF.look = $("pkg").value ? { pkg: $("pkg").value } : {}));
+  $("acc").onchange = () => set(() => (GF.look = { ...GF.look, acc: $("acc").value }));
+  $("fnt").onchange = () => set(() => (GF.look = { ...GF.look, font: $("fnt").value }));
+  $("lookReset").onclick = () => set(() => (GF.look = {}));
+  $("ltFlash").onclick = () => { const o = ltVals(); if (!o.t1 && !o.t2) return; rememberLt(o); fire({ k: "lt", ...o, ms: 8000 }); toast("Sent"); };
+  $("ltHold").onclick = () => { const o = ltVals(); if (GF.show.lt) return set(() => (GF.show.lt = false)); if (!o.t1 && !o.t2) return; rememberLt(o); set(() => { GF.lt = { hl: o.hl, title: o.t1, sub: o.t2 }; GF.show.lt = true; }); };
+  $("pvOn").checked = innerWidth > 900 && localStorage.getItem("krazo-hoops-pv") !== "0";
+  $("pvOn").onchange = () => { localStorage.setItem("krazo-hoops-pv", $("pvOn").checked ? "1" : "0"); preview(); };
+  addEventListener("resize", fitPv); preview();
+}
+const ltVals = () => ({ hl: $("ltH").value.trim(), t1: $("ltT").value.trim(), t2: $("ltS").value.trim() });
+const recentLt = () => { try { return JSON.parse(localStorage.getItem("krazo-hoops-lt") || "[]"); } catch { return []; } };
+function rememberLt(o) { const r = recentLt().filter((x) => x.t1 !== o.t1 || x.t2 !== o.t2); r.unshift(o); localStorage.setItem("krazo-hoops-lt", JSON.stringify(r.slice(0, 6))); paintRecent(); }
+function paintRecent() { $("ltRecent").innerHTML = recentLt().map((r, i) => `<button class="sm ghost" data-rlt="${i}">${esc(r.t1 || r.t2)}</button>`).join(""); }
+function preview() {
+  const on = $("pvOn").checked; $("pv").style.display = on ? "block" : "none";
+  if (on && !$("pvf").src) $("pvf").src = `overlay.html?p=${p}&preview&bg`;
+  if (!on) $("pvf").removeAttribute("src");
+  fitPv();
+}
+function fitPv() { const w = $("pv").clientWidth; $("pvf").style.transform = `scale(${w / 1920})`; }
+
+// ---------- painting ----------
+function paint() {
+  if (!G || !$("cards")) return;
+  const v = view(G, D, SL, Date.now(), skew ? skew.off() : 0);
+  $("sc").textContent = `${G.t.h.short} ${v.h} – ${v.a} ${G.t.a.short}`;
+  $("sc2").textContent = G.status === "final" ? "Final" : `${qLabel(v.q)} · ${fmtClock(v.ms)}${v.src === "board" ? " · scoreboard" : ""}`;
+  document.querySelectorAll("[data-sh]").forEach((b) => b.classList.toggle("on", !!GF.show[b.dataset.sh]));
+  document.querySelectorAll("[data-card]").forEach((b) => b.classList.toggle("on", GF.show.card === b.dataset.card));
+  document.querySelectorAll("[data-pos]").forEach((b) => b.classList.toggle("on", (GF.layout.pos || "bc") === b.dataset.pos));
+  document.querySelectorAll("[data-au]").forEach((s) => (s.value = GF.auto[s.dataset.au] || "auto"));
+  $("pause").checked = !!GF.pause; $("annOk").checked = GF.ann !== false; $("flip").checked = !!GF.flip;
+  $("scl").value = GF.layout.scale || 1; $("scV").textContent = Math.round((GF.layout.scale || 1) * 100) + "%";
+  if (document.activeElement !== $("oppRec")) $("oppRec").value = GF.oppRec || "";
+  $("pkg").value = (GF.look && GF.look.pkg) || ""; $("fnt").value = (GF.look && GF.look.font) || "";
+  $("acc").value = theme(P.brand, GF.look).acc;
+  $("adSel").innerHTML = ADS.map((a) => `<option value="${esc(a.id)}" ${GF.ad === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("") || "<option value=''>No sponsors yet</option>";
+  $("ltHold").textContent = GF.show.lt ? "Take it off" : "Hold on screen"; $("ltHold").className = GF.show.lt ? "red" : "";
+  $("ltState").textContent = GF.show.lt ? "Holding: " + (GF.lt.title || GF.lt.sub) : "";
+  paintPlayers();
+}
+function paintPlayers() {
+  if (!G) return;
+  if (!side) side = usSide(G);
+  $("sideSeg").innerHTML = ["h", "a"].map((s) => `<button data-side="${s}" class="${side === s ? "on" : ""}">${esc(G.t[s].short)}</button>`).join("");
+  const on = G.on[side] || [];
+  const ro = [...(G.t[side].roster || [])].sort((a, b) => (on.includes(b.id) - on.includes(a.id)) || (+a.n - +b.n));
+  $("pls").innerHTML = ro.map((x) => { const L = D.P[side][x.id] || blankLine(); return `<button data-pl="${x.id}" class="${picked === x.id ? "on" : ""}" style="${on.includes(x.id) ? "background:#2a2a33" : ""}"><b>${esc(x.n)}</b><span>${esc(shortName(x))}</span><i>${L.pts}p ${L.reb}r ${L.as}a</i></button>`; }).join("") || `<span class="muted">No roster for ${esc(G.t[side].name)}.</span>`;
+  const pl = picked && findPlayer(G, side, picked);
+  if (!pl) { $("plAct").innerHTML = ""; return; }
+  const L = D.P[side][pl.id] || blankLine(), S = SEASON && SEASON.get(pl.id);
+  $("plAct").innerHTML = `<div class="muted" style="margin-bottom:6px">#${esc(pl.n)} ${esc(playerName(pl))} · ${esc(lineStr(L))}${S && S.gp ? ` · season ${per(S, "pts")} ppg` : ""}${pl.bio ? " · " + esc(pl.bio) : ""}</div>
+    <div class="row"><button class="red" data-pf="game">Game card</button>${S && S.gp ? '<button data-pf="season">Season averages</button>' : ""}<button data-pf="intro">Intro (no stats)</button>${pl.bio ? '<button data-pf="bio">Note</button>' : ""}</div>`;
+}
+function playerFire(kind) {
+  const pl = findPlayer(G, side, picked); if (!pl) return;
+  const S = SEASON && SEASON.get(pl.id), team = G.t[side].name, meta = [team, pl.pos, pl.yr, pl.ht].filter(Boolean).join(" · ");
+  if (kind === "game") fire({ k: "player", s: side, p: pl.id, hl: "Tonight" });
+  else if (kind === "season") fire({ k: "player", s: side, p: pl.id, hl: "Season", sub: meta, stats: [["Ppg", per(S, "pts")], ["Rpg", per(S, "reb")], ["Apg", per(S, "as")]] });
+  else if (kind === "intro") fire({ k: "player", s: side, p: pl.id, hl: "", sub: meta, stats: [] });
+  else if (kind === "bio") fire({ k: "player", s: side, p: pl.id, hl: "", sub: pl.bio, stats: [] });
+  toast("Sent to the screen");
+}
+function paintSug() {
+  $("sug").innerHTML = SUG.slice(0, 12).map((s, i) => `<div class="sug"><div class="tx">${esc(s.txt)}<small>${esc(s.when)}${s.mode === "auto" ? " · fired automatically" : ""}</small></div>${s.mode === "auto" || s.done ? `<button class="sm ghost" data-sug="${i}">Again</button>` : `<button class="sm red" data-sug="${i}">Fire</button>`}</div>`).join("") || `<div class="muted">Nothing yet.</div>`;
+}
+function sugText(t) {
+  const pl = t.p ? findPlayer(G, t.s, t.p) : null, nm = pl ? `#${pl.n} ${shortName(pl)}` : G.t[t.s].short;
+  return { three: `Three by ${nm}`, score: `${nm} scores`, mile: `${nm} reaches ${t.n} points`, run: `${G.t[t.s].name} on a ${t.n}-0 run`, foul: `${nm} has ${t.n} fouls`, tm: `Timeout ${G.t[t.s].name}` }[t.kind] || t.kind;
+}
+function onEvents() {
+  if (seenEv === null) { seenEv = new Set(G.ev.map((e) => e.i)); return; }
+  const fresh = G.ev.filter((e) => !seenEv.has(e.i)); fresh.forEach((e) => seenEv.add(e.i));
+  for (const e of fresh.slice(-4)) {
+    const idx = G.ev.indexOf(e), Dk = derive({ ...G, ev: G.ev.slice(0, idx + 1) });
+    for (const t of triggers(G, Dk, e)) {
+      const mode = GF.pause ? "ask" : GF.auto[t.kind] || "auto"; if (mode === "off") continue;
+      if (t.kind === "score" && mode === "auto") continue; // too frequent to list
+      SUG.unshift({ t, mode, txt: sugText(t), when: `${qLabel(e.q)} ${fmtClock(e.c || 0)}` });
+    }
+  }
+  SUG.length = Math.min(SUG.length, 30); paintSug();
+}
+async function makePng(kind) {
+  const sz = document.querySelector("input[name=sz]:checked").value;
+  const { exportPng } = await import("/pt/hoops/png.js");
+  try { await exportPng(kind, G, P, { size: sz, look: GF.look }); } catch (e) { alert("Couldn't make the image: " + e.message); }
+}
+
+// ---------- start ----------
+(async () => {
+  const g = await gate(p, "gfx", "Graphics director");
+  if (g.setup) return (location.href = "/pt/hub.html");
+  shell(); paintRecent();
+  follow(p, {
+    prog: (x) => { P = x; if (!SEASON) loadGames(P).then((gs) => { const s = seasonStats(P, gs); SEASON = new Map(s.players.map((x) => [x.pl.id, x])); paintPlayers(); }); },
+    gameId: (id) => { if (!id) { G = null; $("app").innerHTML = `<div class="card"><div class="H" style="font-size:26px">No live game</div><p class="sub">Start a game from the schedule or the scorer and this page picks it up.</p><a class="btn red" href="team.html?p=${p}#schedule">Schedule</a></div>`; } else if (!$("cards")) shell(); seenEv = null; SUG.length = 0; },
+    game: (x, sk) => { if (!x) return; skew = sk; G = x; D = derive(G); onEvents(); paint(); },
+    gfx: (x) => { if (saving || (GF.v && x.v < GF.v)) return; GF = x; paint(); },
+    sl: (x) => { SL = x; },
+  });
+  listen(DOCS.ads, (d) => { ADS = ((unpack(d) || {}).list) || []; paint(); }, () => {}, 6000);
+  listen("hoops-status-" + p, (d) => { $("ovDot").className = "dotx" + (d && Date.now() - d.alive < 15000 ? " ok" : ""); }, () => {}, 5000);
+  setInterval(() => { if (G && $("sc2")) { const v = view(G, D, SL, Date.now(), skew ? skew.off() : 0); $("sc2").textContent = G.status === "final" ? "Final" : `${qLabel(v.q)} · ${fmtClock(v.ms)}${v.src === "board" ? " · scoreboard" : ""}`; } }, 500);
+})();
+</script>
+</body>
+</html>
