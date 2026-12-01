@@ -7,13 +7,15 @@
 <title>Season stats · Krazo Basketball</title>
 <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/pt/hoops/hoops.css">
+<script>try{var m=localStorage.getItem("krazo-hoops-theme");if(m==="light"||(m==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("light")}catch(e){}</script>
+
 <style>
 .kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .kp div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
 .kp b{display:block;font:400 34px/1.1 Anton,Impact}
 .kp span{font-size:12px;color:var(--mute);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 table.t tbody tr{cursor:pointer}
-table.t th.on{color:#fff}
+table.t th.on{color:var(--fg)}
 .gm{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line);cursor:pointer}
 .gm:last-child{border-bottom:0}
 .gm .o{flex:1}

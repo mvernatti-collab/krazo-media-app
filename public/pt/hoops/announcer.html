@@ -9,6 +9,8 @@
 <title>Announcer · Krazo Basketball</title>
 <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/pt/hoops/hoops.css">
+<script>try{var m=localStorage.getItem("krazo-hoops-theme");if(m==="light"||(m==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("light")}catch(e){}</script>
+
 <style>
 main{max-width:1400px}
 .sb{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px}
@@ -27,10 +29,10 @@ main{max-width:1400px}
 @media (max-width:900px){.lay{grid-template-columns:1fr}}
 table.t td.pn{cursor:pointer;font-weight:600}
 table.t tr.on td:first-child{box-shadow:inset 4px 0 0 var(--tc)}
-table.t tr.sel td{background:#2a2a33}
+table.t tr.sel td{background:var(--card2)}
 .tp{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.35}
 .tp:last-child{border-bottom:0}
-.tp b{color:#fff}
+.tp b{color:var(--fg)}
 .pbp{max-height:420px;overflow:auto}
 .pbp div{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #222228;font-size:14px}
 .pbp div i{font-style:normal;color:var(--mute);width:86px;flex:0 0 auto}

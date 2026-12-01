@@ -11,6 +11,8 @@
 <title>Scorer · Krazo Basketball</title>
 <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/pt/hoops/hoops.css">
+<script>try{var m=localStorage.getItem("krazo-hoops-theme");if(m==="light"||(m==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("light")}catch(e){}</script>
+
 <style>
 /* One screen, no scrolling: iPad landscape first, portrait and laptop work too. */
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
@@ -30,7 +32,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:mani
 #mid{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card);border-radius:12px;padding:4px 10px;min-width:220px}
 #qrow{display:flex;gap:6px;align-items:center}
 #qrow .q{font:400 22px Anton,Impact;padding:0 6px}
-#clk{font:400 46px/1 Anton,Impact;font-variant-numeric:tabular-nums;border:0;background:#0e0e12;border-radius:10px;padding:4px 16px;min-width:150px;color:#fff}
+#clk{font:400 46px/1 Anton,Impact;font-variant-numeric:tabular-nums;border:0;background:var(--field);border-radius:10px;padding:4px 16px;min-width:150px;color:var(--fg)}
 #clk.run{background:#0f3d1f;color:#7ee2a0}
 #ctl{display:flex;gap:4px;margin-top:4px}
 #ctl button{font-size:12px;padding:5px 8px;border-radius:8px}
@@ -109,6 +111,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:mani
 .lp .r1 button{height:46px;font-size:15px;border:2px solid #4a4a54;background:#1a1a20}
 .lp .r1 button.sh{border-color:#ED1C24}
 .lp .r1 button.t3{border-width:3px}
+#L.swipe .lp .r1 button.sh{touch-action:none}
 .lp .r1 button small{font-size:10px;font-weight:600;color:#bbb}
 .lp .r2 button{height:30px;font-size:11px;letter-spacing:.06em;background:transparent;border-color:#3a3a44;color:#d8d8de}
 .lp button.flash{background:#fff!important;color:#000!important}
@@ -128,12 +131,12 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:mani
 .qb button.on{background:#ED1C24;border-color:#ED1C24}
 .mt{width:100%;border-collapse:collapse;font-size:12px}
 .mt td{padding:3px 2px}.mt td.n{text-align:right;font-variant-numeric:tabular-nums}
-.cmp2 div{display:flex;align-items:center;padding:3px 0;border-bottom:1px solid #26262c;font-size:14px}
+.cmp2 div{display:flex;align-items:center;padding:3px 0;border-bottom:1px solid var(--line);font-size:14px}
 .cmp2 div b{width:62px}.cmp2 div b:last-child{text-align:right}
 .cmp2 div span{flex:1;text-align:center;font-size:10px;color:var(--mute);letter-spacing:.1em;font-weight:700}
-.lplay{font-size:12px;padding:5px 0;border-bottom:1px solid #26262c;display:flex;gap:6px;cursor:pointer}
+.lplay{font-size:12px;padding:5px 0;border-bottom:1px solid var(--line);display:flex;gap:6px;cursor:pointer}
 .lplay i{font-style:normal;color:var(--mute);width:62px;flex:0 0 auto}
-#lmid > .mc:first-child{position:sticky;top:0;z-index:2;box-shadow:0 6px 10px #0c0c0f}
+#lmid > .mc:first-child{position:sticky;top:0;z-index:2;box-shadow:0 6px 10px var(--bg)}
 @media (orientation:portrait){
   #lbody{grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 34px;grid-template-rows:minmax(0,1fr) minmax(0,30vh)}
   #sideL{grid-column:1;grid-row:1}#lcolL{grid-column:2;grid-row:1}#lcolR{grid-column:3;grid-row:1}#sideR{grid-column:4;grid-row:1}
@@ -154,7 +157,7 @@ import { PROGS, DOCS, read, write, listen, pack, unpack, esc, uid, derive, EVK, 
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
-import { $, QS, urlProg, toast, follow } from "/pt/hoops/ui.js";
+import { $, QS, urlProg, toast, follow, themeMode, setTheme } from "/pt/hoops/ui.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${LINK_CSS}</style>`);
 const p = urlProg();
 let G = null, D = null, SL = null, P = null, gid = "";
@@ -165,7 +168,9 @@ let subMode = "";      // "" | "h" | "a"
 let LAYOUT = (() => { try { return localStorage.getItem("krazo-hoops-layout") || "list"; } catch { return "grid"; } })();
 const REDO = [];       // undone plays, newest last
 let missMode = false;  // list layout: next shot tap records a miss
-let fixMode = false;   // list layout: taps remove that player's last stat of that kind
+let fixMode = false;
+// how a missed shot is entered on the Rows screen: "both" (hold or swipe down), "hold" or "swipe"
+let MISS = (() => { try { return localStorage.getItem("krazo-hoops-miss") || "both"; } catch { return "both"; } })();   // list layout: taps remove that player's last stat of that kind
 const LS = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const flipKey = () => "krazo-hoops-flip-" + gid;
 
@@ -360,15 +365,17 @@ function mount() { if (LAYOUT === "list") shellList(); else shell(); paint(); }
 // that player between the floor and the bench. REB works out offensive vs defensive from the last miss.
 function shellList() {
   $("app").innerHTML = `<div id="L">
-    <div id="lbar"><span id="dot" class="ok"></span><button id="lUndo">Undo</button><button id="lRedo" class="ghost">Redo</button><button id="lMiss" class="miss">Miss: off</button><button id="lFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="lLay">▦ Grid</button><button class="ghost" id="lMenu">☰ Game</button></div>
+    <div id="lbar"><span id="dot" class="ok"></span><button id="lUndo">Undo</button><button id="lRedo" class="ghost">Redo</button><button id="lMiss" class="miss">Miss: off</button><button id="lFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="lTheme" title="Light or dark screen">◐</button><button class="ghost" id="lLay">▦ Grid</button><button class="ghost" id="lMenu">☰ Game</button></div>
     <div id="lbody"><div class="lside" id="sideL"></div><div class="lcol" id="lcolL"></div><div id="lmid"></div><div class="lcol" id="lcolR"></div><div class="lside" id="sideR"></div></div></div>`;
   $("lUndo").onclick = () => { if (G.ev.length) { undo(); toast("Undid: " + evText(G, REDO[REDO.length - 1])); } };
   $("lRedo").onclick = redo;
   $("lMiss").onclick = () => { missMode = !missMode; fixMode = false; paintList(); };
   $("lFix").onclick = () => { fixMode = !fixMode; missMode = false; paintList(); };
   $("lLay").onclick = () => setLayout("grid");
+  $("lTheme").onclick = () => { setTheme(document.documentElement.classList.contains("light") ? "dark" : "light"); };
   $("lMenu").onclick = menu;
-  // press-and-hold for misses / technicals, tap for everything else
+  // Tap = make. Miss = hold the button, or swipe down on it (setting in Game → Scoring screen).
+  // Hold FOUL = technical.
   let hold = null;
   const fire = (b, long) => {
     const s = b.dataset.s, pid = b.dataset.p || "", k = b.dataset.lk;
@@ -393,12 +400,24 @@ function shellList() {
   };
   const body = $("lbody");
   body.addEventListener("contextmenu", (e) => e.preventDefault());
+  const isShot = (b) => /^[123]$/.test(b.dataset.lk);
   body.addEventListener("pointerdown", (e) => {
     const b = e.target.closest("[data-lk]"); if (!b) return;
-    hold = { b, long: false, t: setTimeout(() => { if (!hold) return; hold.long = true; if (/^[123]$|^pf$/.test(b.dataset.lk) && !fixMode) { fire(b, true); if (navigator.vibrate) navigator.vibrate(30); } }, 480) };
+    const canHold = /^pf$/.test(b.dataset.lk) || (isShot(b) && MISS !== "swipe");
+    hold = { b, long: false, x: e.clientX, y: e.clientY, id: e.pointerId, t: canHold ? setTimeout(() => { if (!hold || hold.b !== b) return; hold.long = true; if (!fixMode) { fire(b, true); if (navigator.vibrate) navigator.vibrate(30); } }, 480) : 0 };
+    if (isShot(b) && MISS !== "hold") { try { b.setPointerCapture(e.pointerId); } catch {} }
+  });
+  body.addEventListener("pointermove", (e) => {
+    if (!hold || hold.long || e.pointerId !== hold.id) return;
+    const dx = e.clientX - hold.x, dy = e.clientY - hold.y;
+    if (isShot(hold.b) && MISS !== "hold" && !fixMode && dy > 26 && dy > Math.abs(dx) * 1.3) {
+      clearTimeout(hold.t); hold.long = true; const b = hold.b;
+      b.style.transform = "translateY(6px)"; setTimeout(() => (b.style.transform = ""), 150);
+      fire(b, true); if (navigator.vibrate) navigator.vibrate(20);
+    } else if (Math.abs(dx) > 14 || Math.abs(dy) > 14) { if (!isShot(hold.b) || MISS === "hold" || dy < 0) { clearTimeout(hold.t); hold.long = true; } }
   });
   const end = (e) => { if (!hold) return; clearTimeout(hold.t); const h = hold; hold = null; if (!h.long && e.type === "pointerup" && h.b.contains(e.target)) fire(h.b, false); };
-  body.addEventListener("pointerup", end); body.addEventListener("pointercancel", end); body.addEventListener("pointerleave", end);
+  body.addEventListener("pointerup", end); body.addEventListener("pointercancel", end);
   $("lmid").onclick = (e) => {
     const t = e.target.closest("[data-to]"); if (t) return timeout(t.dataset.to);
     const q = e.target.closest("[data-q]"); if (q) { const nq = +q.dataset.q; if (nq === G.q) return; if (nq === G.q + 1) return nextQ(); if (confirm(`Switch to ${qLong(nq).toLowerCase()}?`)) change(() => { G.q = nq; G.clock = { ms: periodLen(G, nq), run: false, at: 0 }; }); return; }
@@ -434,6 +453,8 @@ function paintList() {
   $("lMiss").classList.toggle("on", missMode); $("lMiss").textContent = missMode ? "Miss: ON (next shot)" : "Miss: off";
   $("lFix").classList.toggle("on", fixMode); $("lFix").textContent = fixMode ? "Fix: ON · tap a stat to remove one" : "Fix: off";
   $("L").classList.toggle("fixing", fixMode);
+  $("L").classList.toggle("swipe", MISS !== "hold");
+  $("lMiss").title = MISS === "swipe" ? "Or swipe down on a shot" : MISS === "hold" ? "Or hold a shot" : "Or hold / swipe down on a shot";
   const last = G.ev[G.ev.length - 1], lp = last && last.p ? findPlayer(G, last.s, last.p) : null;
   $("lUndo").textContent = last ? `Undo ${EVK[last.k] ? EVK[last.k].short : ""} ${lp ? "#" + lp.n : last && G.t[last.s] ? G.t[last.s].short : ""}` : "Undo";
   $("lRedo").disabled = !REDO.length; $("lRedo").style.opacity = REDO.length ? "1" : ".4";
@@ -457,7 +478,7 @@ function paintList() {
     <div class="mc"><div class="lb">Game flow · ${D.changes} lead change${D.changes === 1 ? "" : "s"} · ${D.ties} tie${D.ties === 1 ? "" : "s"}</div><table class="mt"><tr><td></td>${Array.from({ length: nq }, (_, i) => `<td class="n muted">${qLabel(i + 1)}</td>`).join("")}<td class="n muted">T</td></tr>
       ${[l, r].map((s) => `<tr><td>${esc(G.t[s].short)}</td>${Array.from({ length: nq }, (_, i) => `<td class="n">${i < G.q ? D.byQ[s][i] || 0 : ""}</td>`).join("")}<td class="n"><b>${D[s]}</b></td></tr>`).join("")}</table></div>
     <div class="mc cmp2"><div><b style="color:${esc(G.t[l].color)}">${esc(G.t[l].short)}</b><span></span><b style="color:${esc(G.t[r].color)}">${esc(G.t[r].short)}</b></div>${rows.map(([k, a, b]) => `<div><b>${a}</b><span>${k.toUpperCase()}</span><b>${b}</b></div>`).join("")}</div>
-    <div class="mc"><div class="lb">Last plays · tap to fix</div>${[...D.list].reverse().slice(0, 6).map((e) => `<div class="lplay" data-i="${e.i}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</span></div>`).join("") || '<span class="muted" style="font-size:12px">Tap FT, 2PT or 3PT for a make. Hold it for a miss.</span>'}</div>`;
+    <div class="mc"><div class="lb">Last plays · tap to fix</div>${[...D.list].reverse().slice(0, 6).map((e) => `<div class="lplay" data-i="${e.i}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</span></div>`).join("") || '<span class="muted" style="font-size:12px">Tap FT, 2PT or 3PT for a make. ${MISS === "swipe" ? "Swipe down" : MISS === "hold" ? "Hold it" : "Hold it or swipe down"} for a miss.</span>'}</div>`;
   paintSrc();
 }
 
@@ -508,6 +529,8 @@ async function menuTab(m) {
   const mb = $("mb");
   if (m === "game") {
     mb.innerHTML = `<div class="card"><div class="lbl">Scoring screen (this iPad)</div><div class="row"><button id="lyG" class="${LAYOUT === "grid" ? "red" : ""}">▦ Grid: tap player, then play</button><button id="lyL" class="${LAYOUT === "list" ? "red" : ""}">▤ Rows: buttons on every player</button></div>
+      <div class="row" style="margin-top:10px"><span class="muted" style="width:120px">Missed shots</span><div class="tabs" style="margin:0" id="msG">${[["both", "Hold or swipe down"], ["swipe", "Swipe down"], ["hold", "Hold"]].map(([k, l]) => `<button data-ms="${k}" class="${MISS === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      <div class="row" style="margin-top:8px"><span class="muted" style="width:120px">Screen</span><div class="tabs" style="margin:0" id="thG">${[["dark", "Dark"], ["light", "Light"], ["auto", "Match the iPad"]].map(([k, l]) => `<button data-th="${k}" class="${themeMode() === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
       <div class="row" style="margin-top:8px"><button id="flip">Swap left and right</button></div></div>
     <div class="card"><div class="lbl">Game rules</div><div class="row">
       <label class="f">Quarter (min)<input type="number" id="qlen" value="${(G.qlen || 480000) / 60000}" style="width:80px"></label>
@@ -518,6 +541,8 @@ async function menuTab(m) {
       <button id="csv">Download box score (CSV)</button><a class="btn" href="graphics.html?p=${p}">Graphics</a><a class="btn" href="team.html?p=${p}#schedule">Schedule</a></div>
       <p class="sub" style="margin-top:8px">Finalizing saves the score to the schedule and season stats. The game stays on the stream pages until you start the next one.</p></div>`;
     $("flip").onclick = () => { LS.set(flipKey(), !LS.get(flipKey())); paint(); };
+    $("msG").onclick = (e) => { const b = e.target.closest("[data-ms]"); if (!b) return; MISS = b.dataset.ms; try { localStorage.setItem("krazo-hoops-miss", MISS); } catch {} menuTab("game"); paint(); };
+    $("thG").onclick = (e) => { const b = e.target.closest("[data-th]"); if (!b) return; setTheme(b.dataset.th); menuTab("game"); };
     $("lyG").onclick = () => { $("dlg").close(); setLayout("grid"); }; $("lyL").onclick = () => { $("dlg").close(); setLayout("list"); };
     $("rules").onclick = () => change(() => { G.qlen = Math.max(1, +$("qlen").value) * 60000; G.otlen = Math.max(1, +$("otlen").value) * 60000; G.tol = Math.max(0, +$("tol").value); if (!G.clock.run && !G.ev.some((e) => e.q === G.q)) G.clock.ms = periodLen(G, G.q); });
     $("csv").onclick = () => download(`${G.date || "game"}-${G.t.h.short}-vs-${G.t.a.short}.csv`, gameCsv(G));
