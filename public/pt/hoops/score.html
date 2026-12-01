@@ -83,6 +83,64 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:mani
   #mid{min-width:170px}#clk{font-size:36px;min-width:120px}
 }
 @media (max-height:640px){ .tm img{display:none} .tm .sc{font-size:40px} #clk{font-size:34px} .pl .n{font-size:22px} #acts button{font-size:16px} }
+/* ---------- list layout (one row of buttons per player) ---------- */
+#L{height:100dvh;display:grid;grid-template-rows:auto 1fr;gap:6px;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+#lbar{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#lbar button{white-space:nowrap;padding:9px 12px;font-size:14px}
+#lbar .miss.on{background:#5a1d21;border-color:#ED1C24}
+#L.fixing .lp button,#L.fixing .lside button{border-color:#f59e0b!important;border-style:dashed!important}
+#lbody{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(250px,300px) minmax(0,1fr) 40px;gap:6px;min-height:0}
+.lside{display:flex;flex-direction:column;gap:6px}
+.lside button{flex:1;writing-mode:vertical-rl;transform:rotate(180deg);background:#3a1416;border-color:#5a1d21;font-size:13px;padding:6px 0;border-radius:10px}
+.lcol{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:5px;overscroll-behavior:contain}
+.lhd{display:flex;align-items:center;gap:8px;padding:2px 4px;font:400 20px Anton,Impact;text-transform:uppercase}
+.lhd i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.lp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 7px;display:flex;flex-direction:column;gap:5px}
+.lp.off{opacity:.55}
+.lp .nm{display:flex;align-items:center;gap:8px;min-width:0}
+.lp .nm .no{min-width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;padding:0 6px}
+.lp .nm b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;cursor:pointer}
+.lp .nm .pts{font:400 22px Anton,Impact;min-width:30px;text-align:right}
+.lp .nm .fl{font-size:11px;color:var(--warn);font-weight:700}
+.lp .r1,.lp .r2{display:grid;gap:5px}
+.lp .r1{grid-template-columns:repeat(3,1fr) .8fr .8fr}
+.lp .r2{grid-template-columns:repeat(4,1fr)}
+.lp button{padding:0;border-radius:10px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;touch-action:manipulation;-webkit-touch-callout:none}
+.lp .r1 button{height:46px;font-size:15px;border:2px solid #4a4a54;background:#1a1a20}
+.lp .r1 button.sh{border-color:#ED1C24}
+.lp .r1 button.t3{border-width:3px}
+.lp .r1 button small{font-size:10px;font-weight:600;color:#bbb}
+.lp .r2 button{height:30px;font-size:11px;letter-spacing:.06em;background:transparent;border-color:#3a3a44;color:#d8d8de}
+.lp button.flash{background:#fff!important;color:#000!important}
+#lmid{overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+.mc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.mc .lb{font:700 10px -apple-system,Arial;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+.sc2{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px;text-align:center}
+.sc2 .tn{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc2 .big{font:400 50px/1 Anton,Impact}
+.sc2 .k{font-size:10px;color:var(--mute);letter-spacing:.1em;font-weight:700}
+.sc2 button{font:400 22px Anton,Impact;padding:2px 10px;border-radius:9px;min-width:44px}
+.sc2 .bon{background:#ED1C24;color:#fff;font-size:9px;padding:1px 4px;border-radius:4px;font-weight:800}
+.clk2{display:flex;gap:6px;align-items:center;justify-content:center;margin-top:6px}
+.clk2 #clk{font-size:32px;min-width:110px;padding:4px 10px}
+.qb{display:flex;gap:4px;justify-content:center;margin-top:6px}
+.qb button{min-width:38px;padding:6px 0;border-radius:19px}
+.qb button.on{background:#ED1C24;border-color:#ED1C24}
+.mt{width:100%;border-collapse:collapse;font-size:12px}
+.mt td{padding:3px 2px}.mt td.n{text-align:right;font-variant-numeric:tabular-nums}
+.cmp2 div{display:flex;align-items:center;padding:3px 0;border-bottom:1px solid #26262c;font-size:14px}
+.cmp2 div b{width:62px}.cmp2 div b:last-child{text-align:right}
+.cmp2 div span{flex:1;text-align:center;font-size:10px;color:var(--mute);letter-spacing:.1em;font-weight:700}
+.lplay{font-size:12px;padding:5px 0;border-bottom:1px solid #26262c;display:flex;gap:6px;cursor:pointer}
+.lplay i{font-style:normal;color:var(--mute);width:62px;flex:0 0 auto}
+#lmid > .mc:first-child{position:sticky;top:0;z-index:2;box-shadow:0 6px 10px #0c0c0f}
+@media (orientation:portrait){
+  #lbody{grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 34px;grid-template-rows:minmax(0,1fr) minmax(0,30vh)}
+  #sideL{grid-column:1;grid-row:1}#lcolL{grid-column:2;grid-row:1}#lcolR{grid-column:3;grid-row:1}#sideR{grid-column:4;grid-row:1}
+  #lmid{grid-column:1/5;grid-row:2}
+  .lp .r1{grid-template-columns:repeat(3,1fr)}.lp .r1 button[data-lk=reb],.lp .r1 button[data-lk=pf]{height:34px}
+  .lp .r2{grid-template-columns:repeat(2,1fr)}
+}
 /* setup + picker pages */
 .full{height:100dvh;overflow:auto;padding:16px;user-select:text;-webkit-user-select:text}
 </style>
@@ -104,6 +162,10 @@ let sel = null;        // {s, p} selected player ("" = team)
 let pend = null;       // action waiting for a player: event kind
 let ask = null;        // follow-up: {kind:'ast'|'reb'|'tov', s, ...}
 let subMode = "";      // "" | "h" | "a"
+let LAYOUT = (() => { try { return localStorage.getItem("krazo-hoops-layout") || "list"; } catch { return "grid"; } })();
+const REDO = [];       // undone plays, newest last
+let missMode = false;  // list layout: next shot tap records a miss
+let fixMode = false;   // list layout: taps remove that player's last stat of that kind
 const LS = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const flipKey = () => "krazo-hoops-flip-" + gid;
 
@@ -126,7 +188,7 @@ const V = () => view(G, D, SL, Date.now(), 0);
 function nowClock() { return V().ms; }
 function addEv(k, s, pid, extra = {}) {
   const e = { i: uid(5), k, s, p: pid || "", q: G.q, c: Math.round(nowClock()), at: Date.now(), ...extra };
-  G.ev.push(e); return e;
+  G.ev.push(e); REDO.length = 0; return e;
 }
 
 // ---------- actions ----------
@@ -208,13 +270,13 @@ setInterval(() => { if (G && $("clk")) { const v = V(); $("clk").textContent = f
 // ---------- painting ----------
 const order = () => (LS.get(flipKey()) ? ["a", "h"] : ["h", "a"]);
 const L = {};
-async function logos() { for (const s of ["h", "a"]) { const src = await logoOf(G.t[s]); if (src !== L[s]) { L[s] = src; paintTop(); } } }
+async function logos() { for (const s of ["h", "a"]) { const src = await logoOf(G.t[s]); if (src !== L[s]) { L[s] = src; paint(); } } }
 function shell() {
   $("app").innerHTML = `
   <div id="top"><div class="tm" id="tmL"></div><div id="mid"><div id="qrow"><button class="ghost sm" id="qPrev">◀</button><span class="q" id="qL"></span><button class="ghost sm" id="qNext">▶</button></div>
     <button id="clk">8:00</button><div id="ctl"><button id="cM">−1s</button><button id="cP">+1s</button><button id="cSet">Set</button><button id="arrow" title="Possession arrow">⇄</button></div><div id="src"></div></div><div class="tm r" id="tmR"></div></div>
   <div id="body"><div class="col" id="colL"></div><div id="pad"><div id="who"></div><div id="acts"></div><div id="subs"></div></div><div class="col" id="colR"></div></div>
-  <div id="bot"><span id="dot" class="ok"></span><div id="log"></div><button class="big" id="undo">Undo</button><button class="big ghost" id="menu">☰ Game</button></div>`;
+  <div id="bot"><span id="dot" class="ok"></span><div id="log"></div><button class="big" id="undo">Undo</button><button class="big ghost" id="redo">Redo</button><button class="big ghost" id="lay">▤ Rows</button><button class="big ghost" id="menu">☰ Game</button></div>`;
   $("acts").innerHTML = ACTS.map(([k, a, b, c]) => `<button data-k="${k}" class="${c}">${a}${b ? `<small>${b}</small>` : ""}</button>`).join("");
   $("acts").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) tapAct(b.dataset.k); };
   for (const id of ["colL", "colR"]) $(id).onclick = (e) => { const t = e.target.closest("[data-p]"); if (t) { if (t.dataset.p === "+") return quickAdd(t.dataset.s); if (t.dataset.p === "scan") return scanTeam(t.dataset.s); tapPlayer(t.dataset.s, t.dataset.p); } };
@@ -222,7 +284,8 @@ function shell() {
   $("clk").onclick = clockToggle; $("cM").onclick = () => nudge(-1000); $("cP").onclick = () => nudge(1000); $("cSet").onclick = setClock;
   $("qNext").onclick = nextQ; $("qPrev").onclick = () => { if (G.q > 1 && confirm(`Go back to ${qLong(G.q - 1).toLowerCase()}? (Events stay where they are.)`)) change(() => { G.q--; G.clock = { ms: 0, run: false, at: 0 }; }); };
   $("arrow").onclick = () => change(() => (G.arrow = G.arrow === "h" ? "a" : "h"), { keepSel: true });
-  $("undo").onclick = () => { if (!G.ev.length) return; const e = G.ev[G.ev.length - 1]; if (confirm("Undo: " + evText(G, e) + "?")) { ask = null; change(() => G.ev.pop()); } };
+  $("undo").onclick = () => { if (!G.ev.length) return; const e = G.ev[G.ev.length - 1]; if (confirm("Undo: " + evText(G, e) + "?")) { ask = null; undo(); } };
+  $("redo").onclick = redo; $("lay").onclick = () => setLayout("list");
   $("log").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) editEv(b.dataset.i); };
   $("menu").onclick = menu;
 }
@@ -263,6 +326,7 @@ function tiles(s) {
   return { html, rows };
 }
 function paint() {
+  if (G && LAYOUT === "list") return paintList();
   if (!G || !$("top")) return;
   paintTop();
   const [l, r] = order();
@@ -285,12 +349,126 @@ function paint() {
   $("log").innerHTML = [...D.list].reverse().slice(0, 14).map((e) => `<button data-i="${e.i}" style="border-left-color:${esc(G.t[e.s].color)}">${qLabel(e.q)} ${fmtClock(e.c || 0)} · ${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</button>`).join("") || `<span class="muted" style="font-size:13px;padding:8px">Plays show here. Tap one to delete it.</span>`;
   paintSrc();
 }
+// ---------- undo / redo / layout ----------
+function undo() { if (!G.ev.length) return; REDO.push(G.ev[G.ev.length - 1]); change(() => G.ev.pop()); }
+function redo() { const e = REDO.pop(); if (!e) return; change(() => G.ev.push(e)); }
+function setLayout(l) { LAYOUT = l; try { localStorage.setItem("krazo-hoops-layout", l); } catch {} sel = null; pend = null; ask = null; subMode = ""; mount(); }
+function mount() { if (LAYOUT === "list") shellList(); else shell(); paint(); }
+
+// ---------- list layout: every player gets FT / 2PT / 3PT / REB / FOUL + AST / STL / BLK / TO ----------
+// Tap a shot = made. Hold it (or turn on Miss) = missed. Hold FOUL = technical. Tap a name to move
+// that player between the floor and the bench. REB works out offensive vs defensive from the last miss.
+function shellList() {
+  $("app").innerHTML = `<div id="L">
+    <div id="lbar"><span id="dot" class="ok"></span><button id="lUndo">Undo</button><button id="lRedo" class="ghost">Redo</button><button id="lMiss" class="miss">Miss: off</button><button id="lFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="lLay">▦ Grid</button><button class="ghost" id="lMenu">☰ Game</button></div>
+    <div id="lbody"><div class="lside" id="sideL"></div><div class="lcol" id="lcolL"></div><div id="lmid"></div><div class="lcol" id="lcolR"></div><div class="lside" id="sideR"></div></div></div>`;
+  $("lUndo").onclick = () => { if (G.ev.length) { undo(); toast("Undid: " + evText(G, REDO[REDO.length - 1])); } };
+  $("lRedo").onclick = redo;
+  $("lMiss").onclick = () => { missMode = !missMode; fixMode = false; paintList(); };
+  $("lFix").onclick = () => { fixMode = !fixMode; missMode = false; paintList(); };
+  $("lLay").onclick = () => setLayout("grid");
+  $("lMenu").onclick = menu;
+  // press-and-hold for misses / technicals, tap for everything else
+  let hold = null;
+  const fire = (b, long) => {
+    const s = b.dataset.s, pid = b.dataset.p || "", k = b.dataset.lk;
+    if (k === "name") { const on = G.on[s] || (G.on[s] = []); const i = on.indexOf(pid); change(() => { if (i >= 0) on.splice(i, 1); else on.push(pid); }); return; }
+    if (k === "teamreb") return change(() => addEv(rebKind(s), s, ""));
+    if (k === "teamto") return change(() => addEv("to", s, ""));
+    if (fixMode && k !== "name") {
+      // remove this player's most recent stat of this kind (shots: make or miss)
+      const kinds = k === "reb" ? ["or", "dr"] : k === "pf" ? ["pf", "tf"] : /^[123]$/.test(k) ? [k, k + "x"] : k === "teamreb" ? ["or", "dr"] : k === "teamto" ? ["to"] : [k];
+      const who = k === "teamreb" || k === "teamto" ? "" : pid;
+      for (let i = G.ev.length - 1; i >= 0; i--) { const e = G.ev[i]; if (e.s === s && (e.p || "") === who && kinds.includes(e.k)) { change(() => G.ev.splice(i, 1)); toast("Removed: " + evText(G, e), 1400); return; } }
+      return toast("Nothing to remove there", 1200);
+    }
+    let kind = k;
+    if (k === "1" || k === "2" || k === "3") { if (long || missMode) { kind = k + "x"; missMode = false; } }
+    else if (k === "pf" && long) kind = "tf";
+    else if (k === "reb") kind = rebKind(s);
+    change(() => addEv(kind, s, pid));
+    b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 160);
+    if (kind.endsWith("x")) toast(EVK[kind].l + " · " + shortName(findPlayer(G, s, pid)), 1200);
+    else if (kind === "tf") toast("Technical · " + shortName(findPlayer(G, s, pid)), 1200);
+  };
+  const body = $("lbody");
+  body.addEventListener("contextmenu", (e) => e.preventDefault());
+  body.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("[data-lk]"); if (!b) return;
+    hold = { b, long: false, t: setTimeout(() => { if (!hold) return; hold.long = true; if (/^[123]$|^pf$/.test(b.dataset.lk) && !fixMode) { fire(b, true); if (navigator.vibrate) navigator.vibrate(30); } }, 480) };
+  });
+  const end = (e) => { if (!hold) return; clearTimeout(hold.t); const h = hold; hold = null; if (!h.long && e.type === "pointerup" && h.b.contains(e.target)) fire(h.b, false); };
+  body.addEventListener("pointerup", end); body.addEventListener("pointercancel", end); body.addEventListener("pointerleave", end);
+  $("lmid").onclick = (e) => {
+    const t = e.target.closest("[data-to]"); if (t) return timeout(t.dataset.to);
+    const q = e.target.closest("[data-q]"); if (q) { const nq = +q.dataset.q; if (nq === G.q) return; if (nq === G.q + 1) return nextQ(); if (confirm(`Switch to ${qLong(nq).toLowerCase()}?`)) change(() => { G.q = nq; G.clock = { ms: periodLen(G, nq), run: false, at: 0 }; }); return; }
+    const ev = e.target.closest("[data-i]"); if (ev) return editEv(ev.dataset.i);
+    if (e.target.closest("#clk")) return clockToggle();
+    if (e.target.closest("#lSet")) return setClock();
+    if (e.target.closest("#lArrow")) return change(() => (G.arrow = G.arrow === "h" ? "a" : "h"));
+  };
+}
+function rebKind(s) { for (let i = G.ev.length - 1; i >= 0; i--) { const e = G.ev[i]; if (/x$/.test(e.k)) return e.s === s ? "or" : "dr"; if (EVK[e.k] && EVK[e.k].pts) break; } return "dr"; }
+function playerCard(s, pl, on) {
+  const x = D.P[s][pl.id] || { pts: 0, ftm: 0, fta: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, reb: 0, pf: 0, as: 0, st: 0, bk: 0, to: 0 };
+  const two = { m: x.fgm - x.tpm, a: x.fga - x.tpa }, c = esc(G.t[s].color);
+  const sub = (m, a) => (a ? `<small>${m}/${a}</small>` : "");
+  const B = (k, label, extra = "", cls = "") => `<button data-lk="${k}" data-s="${s}" data-p="${pl.id}" class="${cls}">${label}${extra}</button>`;
+  return `<div class="lp ${on ? "" : "off"}"><div class="nm"><span class="no" style="background:${c}">${esc(pl.n)}</span><b data-lk="name" data-s="${s}" data-p="${pl.id}">${esc(playerName(pl))}</b>${x.pf >= 4 ? `<span class="fl">${x.pf >= 5 ? "FOULED OUT" : x.pf + " FOULS"}</span>` : ""}<span class="pts">${x.pts}</span></div>
+    <div class="r1">${B("1", "FT", sub(x.ftm, x.fta), "sh")}${B("2", "2PT", sub(two.m, two.a), "sh")}${B("3", "3PT", sub(x.tpm, x.tpa), "sh t3")}${B("reb", "REB " + x.reb)}${B("pf", "F" + x.pf)}</div>
+    <div class="r2">${B("as", "AST " + x.as)}${B("st", "STL " + x.st)}${B("bk", "BLK " + x.bk)}${B("to", "TO " + x.to)}</div></div>`;
+}
+function paintList() {
+  if (!$("L")) return;
+  const [l, r] = order(), v = V();
+  for (const [col, side, s] of [["lcolL", "sideL", l], ["lcolR", "sideR", r]]) {
+    const t = G.t[s], on = G.on[s] || [], ro = sortRoster(t.roster || []);
+    const list = [...ro.filter((x) => on.includes(x.id)), ...ro.filter((x) => !on.includes(x.id))];
+    const top = $(col).scrollTop;
+    $(col).innerHTML = `<div class="lhd"><i style="background:${esc(t.color)}"></i>${esc(t.name)}</div>` + list.map((x) => playerCard(s, x, !on.length || on.includes(x.id))).join("") +
+      `<div class="row" style="padding:4px"><button class="sm ghost" data-add="${s}">+ Add #</button><button class="sm ghost" data-scan="${s}">📷 Scan roster</button></div>`;
+    $(col).scrollTop = top;
+    $(col).onclick = (e) => { const a = e.target.closest("[data-add]"); if (a) return quickAdd(a.dataset.add); const sc = e.target.closest("[data-scan]"); if (sc) return scanTeam(sc.dataset.scan); };
+    $(side).innerHTML = `<button data-lk="teamreb" data-s="${s}">${esc(t.short)} Team REB</button><button data-lk="teamto" data-s="${s}">${esc(t.short)} Turnover</button>`;
+  }
+  $("lMiss").classList.toggle("on", missMode); $("lMiss").textContent = missMode ? "Miss: ON (next shot)" : "Miss: off";
+  $("lFix").classList.toggle("on", fixMode); $("lFix").textContent = fixMode ? "Fix: ON · tap a stat to remove one" : "Fix: off";
+  $("L").classList.toggle("fixing", fixMode);
+  const last = G.ev[G.ev.length - 1], lp = last && last.p ? findPlayer(G, last.s, last.p) : null;
+  $("lUndo").textContent = last ? `Undo ${EVK[last.k] ? EVK[last.k].short : ""} ${lp ? "#" + lp.n : last && G.t[last.s] ? G.t[last.s].short : ""}` : "Undo";
+  $("lRedo").disabled = !REDO.length; $("lRedo").style.opacity = REDO.length ? "1" : ".4";
+  // center column
+  const sc = (s) => (s === "h" ? v.h : v.a), fl = (s) => (s === "h" ? v.fh : v.fa), tl = (s) => (s === "h" ? v.th : v.ta), bonus = (s) => fl(s === "h" ? "a" : "h") >= 5;
+  const nq = Math.max(4, G.q);
+  const qbtn = Array.from({ length: nq + (G.q >= 4 ? 1 : 0) }, (_, i) => `<button data-q="${i + 1}" class="${G.q === i + 1 ? "on" : ""}">${i < 4 ? i + 1 : i === 4 ? "OT" : "OT" + (i - 3)}</button>`).join("");
+  const run = D.run, best = ["h", "a"].filter((s) => D.bestRun[s] >= 6).map((s) => `${esc(G.t[s].short)} ${D.bestRun[s]}-0`).join(" · ");
+  const qLeaders = ["h", "a"].map((s) => { const m = {}; for (const e of G.ev) if (e.s === s && e.q === G.q && e.p && EVK[e.k] && EVK[e.k].pts) m[e.p] = (m[e.p] || 0) + EVK[e.k].pts; const top = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; if (!top) return ""; const pl = findPlayer(G, s, top[0]); return pl ? `<div><b style="color:${esc(G.t[s].color)}">${esc(G.t[s].short)}</b> ${esc(shortName(pl))} <b>${top[1]}</b></div>` : ""; }).join("");
+  const A = D.T[l], Bt = D.T[r], pc = (m, a) => (a ? Math.round((m / a) * 100) + "%" : "");
+  const rows = [["Free throws", `${A.ftm}/${A.fta}`, `${Bt.ftm}/${Bt.fta}`], ["2-pointers", `${A.fgm - A.tpm}/${A.fga - A.tpa}`, `${Bt.fgm - Bt.tpm}/${Bt.fga - Bt.tpa}`], ["3-pointers", `${A.tpm}/${A.tpa} ${pc(A.tpm, A.tpa)}`, `${Bt.tpm}/${Bt.tpa} ${pc(Bt.tpm, Bt.tpa)}`], ["Field goals", `${A.fgm}/${A.fga} ${pc(A.fgm, A.fga)}`, `${Bt.fgm}/${Bt.fga} ${pc(Bt.fgm, Bt.fga)}`], ["Rebounds", A.reb, Bt.reb], ["Assists", A.as, Bt.as], ["Turnovers", A.to, Bt.to], ["Steals", A.st, Bt.st]];
+  $("lmid").innerHTML = `
+    <div class="mc"><div class="sc2"><div class="tn">${esc(G.t[l].name)}</div><div></div><div class="tn">${esc(G.t[r].name)}</div>
+      <div class="big">${sc(l)}</div><div></div><div class="big">${sc(r)}</div>
+      <div>${fl(l)}${bonus(l) ? ' <span class="bon">BONUS</span>' : ""}</div><div class="k">FOULS</div><div>${fl(r)}${bonus(r) ? ' <span class="bon">BONUS</span>' : ""}</div>
+      <button data-to="${l}">${tl(l)}</button><div class="k">TIMEOUTS<br><span style="font-weight:500;letter-spacing:0">tap to use</span></div><button data-to="${r}">${tl(r)}</button></div>
+      <div class="clk2"><button id="clk" class="${v.run ? "run" : ""}">${fmtClock(v.ms)}</button><button id="lSet" class="sm ghost">Set</button><button id="lArrow" class="sm ghost" title="Possession arrow">${G.arrow ? (G.arrow === l ? "◀ Poss" : "Poss ▶") : "Arrow"}</button></div>
+      <div class="qb">${qbtn}</div></div>
+    <div class="mc"><div class="lb">Current run</div><div style="font:400 22px Anton,Impact;text-transform:uppercase">${run.s ? `<span style="color:${esc(G.t[run.s].color)}">${esc(G.t[run.s].name)}</span> ${run.n}-0` : "—"}</div>${best ? `<div class="muted" style="font-size:12px">Best runs: ${best}</div>` : ""}</div>
+    ${qLeaders ? `<div class="mc"><div class="lb">Who's hot · ${qLabel(G.q)}</div><div style="font-size:14px">${qLeaders}</div></div>` : ""}
+    <div class="mc"><div class="lb">Game flow · ${D.changes} lead change${D.changes === 1 ? "" : "s"} · ${D.ties} tie${D.ties === 1 ? "" : "s"}</div><table class="mt"><tr><td></td>${Array.from({ length: nq }, (_, i) => `<td class="n muted">${qLabel(i + 1)}</td>`).join("")}<td class="n muted">T</td></tr>
+      ${[l, r].map((s) => `<tr><td>${esc(G.t[s].short)}</td>${Array.from({ length: nq }, (_, i) => `<td class="n">${i < G.q ? D.byQ[s][i] || 0 : ""}</td>`).join("")}<td class="n"><b>${D[s]}</b></td></tr>`).join("")}</table></div>
+    <div class="mc cmp2"><div><b style="color:${esc(G.t[l].color)}">${esc(G.t[l].short)}</b><span></span><b style="color:${esc(G.t[r].color)}">${esc(G.t[r].short)}</b></div>${rows.map(([k, a, b]) => `<div><b>${a}</b><span>${k.toUpperCase()}</span><b>${b}</b></div>`).join("")}</div>
+    <div class="mc"><div class="lb">Last plays · tap to fix</div>${[...D.list].reverse().slice(0, 6).map((e) => `<div class="lplay" data-i="${e.i}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</span></div>`).join("") || '<span class="muted" style="font-size:12px">Tap FT, 2PT or 3PT for a make. Hold it for a miss.</span>'}</div>`;
+  paintSrc();
+}
+
 function editEv(i) {
   const e = G.ev.find((x) => x.i === i); if (!e) return;
   const d = $("dlg");
   d.innerHTML = `<div class="H" style="font-size:24px">${esc(evText(G, e))}</div><p class="sub">${qLabel(e.q)} · ${fmtClock(e.c || 0)}</p>
-    <div class="row"><button class="red" id="eDel">Delete this play</button><div class="sp"></div><button class="ghost" id="eX">Close</button></div>`;
+    ${e.k !== "tm" && e.k !== "adj" ? `<label class="f" style="margin-bottom:12px">Credit to<select id="eWho">${["h", "a"].map((s) => `<optgroup label="${esc(G.t[s].name)}">${sortRoster(G.t[s].roster || []).map((x) => `<option value="${s}:${x.id}" ${e.s === s && e.p === x.id ? "selected" : ""}>#${esc(x.n)} ${esc(playerName(x))}</option>`).join("")}<option value="${s}:" ${e.s === s && !e.p ? "selected" : ""}>${esc(G.t[s].name)} (team)</option></optgroup>`).join("")}</select></label>` : ""}
+    <div class="row"><button class="red" id="eDel">Delete this play</button><div class="sp"></div><button class="ghost" id="eX">Close</button>${e.k !== "tm" && e.k !== "adj" ? '<button id="eSave">Save</button>' : ""}</div>`;
   d.showModal(); $("eX").onclick = () => d.close();
+  if ($("eSave")) $("eSave").onclick = () => { const [s, pid] = $("eWho").value.split(":"); d.close(); change(() => { const x = G.ev.find((y) => y.i === i); if (x) { x.s = s; x.p = pid || ""; } }); toast("Play updated"); };
   $("eDel").onclick = () => { d.close(); change(() => (G.ev = G.ev.filter((x) => x.i !== i))); toast("Deleted"); };
 }
 function quickAdd(s) {
@@ -329,7 +507,8 @@ async function menu() {
 async function menuTab(m) {
   const mb = $("mb");
   if (m === "game") {
-    mb.innerHTML = `<div class="card"><div class="lbl">Teams on screen</div><div class="row"><button id="flip">Swap left and right</button><span class="muted">Only on this iPad</span></div></div>
+    mb.innerHTML = `<div class="card"><div class="lbl">Scoring screen (this iPad)</div><div class="row"><button id="lyG" class="${LAYOUT === "grid" ? "red" : ""}">▦ Grid: tap player, then play</button><button id="lyL" class="${LAYOUT === "list" ? "red" : ""}">▤ Rows: buttons on every player</button></div>
+      <div class="row" style="margin-top:8px"><button id="flip">Swap left and right</button></div></div>
     <div class="card"><div class="lbl">Game rules</div><div class="row">
       <label class="f">Quarter (min)<input type="number" id="qlen" value="${(G.qlen || 480000) / 60000}" style="width:80px"></label>
       <label class="f">Overtime (min)<input type="number" id="otlen" value="${(G.otlen || 240000) / 60000}" style="width:80px"></label>
@@ -339,6 +518,7 @@ async function menuTab(m) {
       <button id="csv">Download box score (CSV)</button><a class="btn" href="graphics.html?p=${p}">Graphics</a><a class="btn" href="team.html?p=${p}#schedule">Schedule</a></div>
       <p class="sub" style="margin-top:8px">Finalizing saves the score to the schedule and season stats. The game stays on the stream pages until you start the next one.</p></div>`;
     $("flip").onclick = () => { LS.set(flipKey(), !LS.get(flipKey())); paint(); };
+    $("lyG").onclick = () => { $("dlg").close(); setLayout("grid"); }; $("lyL").onclick = () => { $("dlg").close(); setLayout("list"); };
     $("rules").onclick = () => change(() => { G.qlen = Math.max(1, +$("qlen").value) * 60000; G.otlen = Math.max(1, +$("otlen").value) * 60000; G.tol = Math.max(0, +$("tol").value); if (!G.clock.run && !G.ev.some((e) => e.q === G.q)) G.clock.ms = periodLen(G, G.q); });
     $("csv").onclick = () => download(`${G.date || "game"}-${G.t.h.short}-vs-${G.t.a.short}.csv`, gameCsv(G));
     if ($("fin")) $("fin").onclick = finalize;
@@ -412,7 +592,7 @@ let shown = "";
       const local = LS.get("krazo-hoops-game-" + x.id);
       if (!G || G.id !== x.id) {
         G = local && local.v > x.v ? local : x; if (G !== x) save();
-        app = true; $("app").onclick = null; shell(); D = derive(G); paint(); logos(); shown = x.id;
+        app = true; $("app").onclick = null; D = derive(G); mount(); logos(); shown = x.id;
         if (!G.on.h.length && !G.on.a.length && !G.ev.length) toast("Tip: use Lineup to mark who's on the floor", 3500);
         return;
       }
