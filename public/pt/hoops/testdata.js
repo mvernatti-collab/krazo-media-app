@@ -57,7 +57,8 @@ export async function loadTestData({ live = false } = {}) {
   for (const p of Object.keys(PROGS)) {
     seed = p === "boys" ? 11 : 23;
     const P = await loadProg(p);
-    if (!P.roster.some((x) => x.test)) P.roster = P.roster.concat(roster(p, 12));
+    // Use the real roster when there is one, so names aren't doubled; test players only fill an empty roster.
+    if (!P.roster.some((x) => !x.test) && !P.roster.some((x) => x.test)) P.roster = P.roster.concat(roster(p, 12));
     for (const [i, o] of OPPS.entries()) if (!P.opps[o.key]) P.opps[o.key] = { ...o, logo: "", roster: roster(p, 10, true, i + 4), test: true };
     const has = new Set(P.schedule.filter((x) => x.test).map((x) => x.oppKey));
     const plan = [["brightwater", "2026-11-24", "H", 0.6], ["kestrel-valley", "2026-11-28", "A", 0.45], ["ironwood-prairie", "2026-12-02", "H", 0.55], ["stonebrook", "2026-12-12", "H", 0.5]];

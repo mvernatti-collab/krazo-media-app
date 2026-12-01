@@ -79,7 +79,7 @@ function shell() {
       <div class="card"><div class="lbl">On screen</div><div class="tg">
         <button data-sh="bug">Scorebug</button><button data-sh="spon">Sponsor bug<small>rotates sponsors</small></button><button data-clear>Clear all<small>cards + lower thirds</small></button>
       </div></div>
-      <div class="card"><div class="lbl">Full-screen cards (one at a time, tap again to take it off)</div><div class="tg" id="cards"></div>
+      <div class="card"><div class="row" style="margin-bottom:8px"><div class="lbl" style="margin:0;flex:1">Cards (one at a time, tap again to take it off)</div><div class="seg" id="sizeSeg"><button data-size="compact">Compact</button><button data-size="full">Full screen</button></div></div><div class="tg" id="cards"></div>
         <div class="row" style="margin-top:8px"><label class="f">Ad for the ad card<select id="adSel"></select></label><label class="f">Opponent record (matchup card)<input id="oppRec" placeholder="e.g. 5-2" style="width:110px"></label></div></div>
       <div class="card"><div class="row"><div class="lbl" style="margin:0;flex:1">Players</div><div class="seg" id="sideSeg"></div></div>
         <div class="pls" id="pls" style="margin-top:10px"></div>
@@ -116,6 +116,7 @@ function shell() {
     if (t.dataset.sh) set(() => (GF.show[t.dataset.sh] = !GF.show[t.dataset.sh]));
     else if ("clear" in t.dataset) set(() => { GF.show.card = ""; GF.show.lt = false; GF.fire = { k: "clear", n: (GF.fire.n || 0) + 1, at: Date.now() }; });
     else if (t.dataset.card) set(() => (GF.show.card = GF.show.card === t.dataset.card ? "" : t.dataset.card));
+    else if (t.dataset.size) set(() => (GF.show.size = t.dataset.size));
     else if (t.dataset.pos) set(() => (GF.layout.pos = t.dataset.pos));
     else if (t.dataset.n) set(() => { if (t.dataset.n === "0") { GF.layout.x = 0; GF.layout.y = 0; GF.layout.scale = 1; } else { const [k, d] = t.dataset.n.split(","); GF.layout[k] = (+GF.layout[k] || 0) + +d; } });
     else if (t.dataset.side) { side = t.dataset.side; picked = null; paintPlayers(); }
@@ -163,6 +164,7 @@ function paint() {
   $("sc2").textContent = G.status === "final" ? "Final" : `${qLabel(v.q)} · ${fmtClock(v.ms)}${v.src === "board" ? " · scoreboard" : ""}`;
   document.querySelectorAll("[data-sh]").forEach((b) => b.classList.toggle("on", !!GF.show[b.dataset.sh]));
   document.querySelectorAll("[data-card]").forEach((b) => b.classList.toggle("on", GF.show.card === b.dataset.card));
+  document.querySelectorAll("[data-size]").forEach((b) => b.classList.toggle("on", (GF.show.size || "full") === b.dataset.size));
   document.querySelectorAll("[data-pos]").forEach((b) => b.classList.toggle("on", (GF.layout.pos || "bc") === b.dataset.pos));
   document.querySelectorAll("[data-au]").forEach((s) => (s.value = GF.auto[s.dataset.au] || "auto"));
   $("pause").checked = !!GF.pause; $("annOk").checked = GF.ann !== false; $("flip").checked = !!GF.flip;

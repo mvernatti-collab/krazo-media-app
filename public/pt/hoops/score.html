@@ -144,6 +144,59 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:mani
   .lp .r1{grid-template-columns:repeat(3,1fr)}.lp .r1 button[data-lk=reb],.lp .r1 button[data-lk=pf]{height:34px}
   .lp .r2{grid-template-columns:repeat(2,1fr)}
 }
+/* ---------- thumbs layout ---------- */
+#T{height:100dvh;display:grid;grid-template-rows:auto 1fr;gap:6px;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+#tbar{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
+#tbar button{white-space:nowrap;padding:9px 12px;font-size:14px}
+#tbar .miss.on{background:#5a1d21;border-color:#ED1C24}
+#tbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,1.05fr) minmax(0,.85fr);grid-template-areas:"pl mid act";gap:8px;min-height:0}
+#T.lefty #tbody{grid-template-columns:minmax(0,.85fr) minmax(250px,1.05fr) minmax(0,1fr);grid-template-areas:"act mid pl"}
+#tPl{grid-area:pl;display:flex;flex-direction:column;gap:6px;min-height:0}
+#tMid{grid-area:mid;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden}
+#tAct{grid-area:act;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:6px;min-height:0}
+.tg{flex:1;display:flex;flex-direction:column;gap:4px;min-height:0}
+.tgh{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.tgh i{width:10px;height:10px;border-radius:50%}
+.tgh b{font:400 18px Anton,Impact;color:var(--fg);text-transform:uppercase}
+.tgh span{flex:1}
+.tgh button{padding:5px 8px;font-size:12px}
+.tgp{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:5px;min-height:0}
+.tgp.all{overflow-y:auto;grid-auto-rows:64px}
+.tgp button{border:2px solid var(--btnline);background:var(--card2);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;min-height:0;border-left:6px solid var(--tc,#888)}
+.tgp button b{font:400 30px/1 Anton,Impact}
+.tgp button span{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tgp button i{font-style:normal;font-size:10px;color:var(--mute)}
+.tgp button.sel{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.tgp button.hint{border-color:#22c55e;box-shadow:inset 0 0 0 2px #22c55e}
+.tgp button.f4 i{color:var(--warn)}
+.tgp button.team{border-left-width:2px;border-style:dashed}
+#tAct button{border-radius:14px;font:400 26px Anton,Impact;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;touch-action:none;-webkit-touch-callout:none;min-height:0}
+#tAct button small{font:600 10px -apple-system,Arial;color:var(--mute)}
+#tAct button.sh{border:2px solid #ED1C24}
+#tAct button.on{outline:3px solid var(--fg)}
+#tAct .clkb{grid-column:1/3;background:var(--field)}
+#tAct .clkb b{font-weight:400;font-size:36px}
+#tAct .clkb.run{background:#0f3d1f;color:#7ee2a0}
+.tprompt{min-height:52px;display:flex;align-items:center;gap:8px}
+.tprompt.on{background:#3a2e10;color:#ffd27a;border-color:#6a5420}
+.tprompt b{flex:1}
+#T.fixing .tgp button{border-style:dashed;border-color:#f59e0b}
+#tMid .mc:last-child{flex:1;overflow:hidden}
+@media (orientation:portrait){ #tbody{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"pl act" "mid mid"} #T.lefty #tbody{grid-template-areas:"act pl" "mid mid"} #tMid{max-height:30vh} }
+html.light #tAct .clkb.run{background:#d9f5e3;color:#0d5a2a}
+html.light .tprompt.on{background:#fff3d6;color:#7a5200}
+html.light #tbar .miss.on{background:#fde3e4;color:#8a1016}
+/* sub sheet */
+.seg2{display:inline-flex;border:1px solid var(--btnline);border-radius:10px;overflow:hidden}
+.seg2 button{border:0;border-radius:0;background:transparent;padding:10px 18px;font:400 20px Anton,Impact}
+.seg2 button.on{background:var(--fg);color:var(--bg)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.sbt{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px}
+.sbt b{font:400 28px/1 Anton,Impact}.sbt span{font-size:12px;font-weight:700}.sbt i{font-style:normal;font-size:11px;color:var(--mute)}
+.sbt.on{border-color:#22c55e;border-width:2px}
+.sbt.out{background:#5a1d21;border-color:#ED1C24}
+.sbt.focus{outline:2px dashed var(--warn)}
+html.light .sbt.out{background:#fde3e4}
 /* setup + picker pages */
 .full{height:100dvh;overflow:auto;padding:16px;user-select:text;-webkit-user-select:text}
 </style>
@@ -153,7 +206,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:mani
 <div id="rec"></div>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { PROGS, DOCS, read, write, listen, pack, unpack, esc, uid, derive, EVK, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
+import { PROGS, DOCS, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
@@ -169,6 +222,9 @@ let LAYOUT = (() => { try { return localStorage.getItem("krazo-hoops-layout") ||
 const REDO = [];       // undone plays, newest last
 let missMode = false;  // list layout: next shot tap records a miss
 let fixMode = false;
+let pendTech = false;
+let THUMB = (() => { try { return localStorage.getItem("krazo-hoops-thumb") || "right"; } catch { return "right"; } })(); // which hand taps the plays
+const benchOpen = { h: false, a: false };
 // how a missed shot is entered on the Rows screen: "both" (hold or swipe down), "hold" or "swipe"
 let MISS = (() => { try { return localStorage.getItem("krazo-hoops-miss") || "both"; } catch { return "both"; } })();   // list layout: taps remove that player's last stat of that kind
 const LS = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -186,14 +242,24 @@ async function save() {
   saving = false;
   if (again) { again = false; save(); }
 }
-function change(fn, { keepSel = false } = {}) { fn(); if (G.status === "pre") G.status = "live"; D = derive(G); if (!keepSel) sel = null; save(); paint(); }
+const clockKey = () => [G.clock.ms, G.clock.run, G.clock.at, G.q].join("|");
+function change(fn, { keepSel = false } = {}) {
+  const c0 = clockKey();
+  fn(); if (G.status === "pre") G.status = "live";
+  // clock or quarter changed: send the tiny clock doc right away, ahead of the full game save
+  if (clockKey() !== c0) { G.cv = Date.now(); write(DOCS.clock(G.id), clockDoc(G)).catch(() => {}); }
+  D = derive(G); if (!keepSel) sel = null; save(); paint();
+}
 
 // ---------- clock + current values ----------
 const V = () => view(G, D, SL, Date.now(), 0);
 function nowClock() { return V().ms; }
 function addEv(k, s, pid, extra = {}) {
   const e = { i: uid(5), k, s, p: pid || "", q: G.q, c: Math.round(nowClock()), at: Date.now(), ...extra };
-  G.ev.push(e); REDO.length = 0; return e;
+  G.ev.push(e); REDO.length = 0;
+  // fouls and timeouts stop the clock (setting: Game → Clock)
+  if ((k === "pf" || k === "tf" || k === "tm") && G.autoStop !== false && G.clock.run) G.clock = { ms: clockLeft(G.clock), run: false, at: 0 };
+  return e;
 }
 
 // ---------- actions ----------
@@ -205,7 +271,7 @@ const ACTS = [
   ["pf", "Foul", "", ""], ["tf", "Tech", "", ""], ["sub", "Lineup", "subs", ""],
 ];
 function doAct(k, who) {
-  if (k === "sub") { subMode = subMode ? "" : (who && who.s) || G.us; sel = null; pend = null; ask = null; return paint(); }
+  if (k === "sub") { sel = null; pend = null; ask = null; paint(); return subSheet((who && who.s) || G.us); }
   const { s, p: pid } = who;
   let keep = k === "1" || k === "1x";
   change(() => { addEv(k, s, pid); }, { keepSel: keep });
@@ -234,7 +300,7 @@ function tapPlayer(s, pid) {
     else if (a.kind === "tov") { if (s === a.s) return change(() => addEv("to", s, pid)); }
     else if (a.kind === "blk") { if (s === a.s) return change(() => addEv("2x", s, pid)); }
   }
-  if (pend) { const k = pend; pend = null; return doAct(k, { s, p: pid }); }
+  if (pend) { let k = pend; pend = null; if (k === "reb") k = rebKind(s); if (k === "pf" && pendTech) { k = "tf"; pendTech = false; } return doAct(k, { s, p: pid }); }
   sel = sel && sel.s === s && sel.p === pid ? null : { s, p: pid };
   paint();
 }
@@ -270,7 +336,11 @@ function nextQ() {
   if (!confirm(`End the ${qLong(G.q).toLowerCase()} and start the ${qLong(nq).toLowerCase()}?`)) return;
   change(() => { G.q = nq; G.clock = { ms: periodLen(G, nq), run: false, at: 0 }; });
 }
-setInterval(() => { if (G && $("clk")) { const v = V(); $("clk").textContent = fmtClock(v.ms); $("clk").classList.toggle("run", v.run); paintSrc(); } }, 100);
+setInterval(() => {
+  if (!G) return;
+  if ($("clk")) { const v = V(); $("clk").textContent = fmtClock(v.ms); $("clk").classList.toggle("run", v.run); paintSrc(); }
+  if ($("tClk")) { const v = V(); $("tClk").innerHTML = `<b>${fmtClock(v.ms)}</b><small>${v.run ? "STOP" : "START"} · ${qLabel(v.q)}</small>`; $("tClk").classList.toggle("run", v.run); paintSrc(); }
+}, 100);
 
 // ---------- painting ----------
 const order = () => (LS.get(flipKey()) ? ["a", "h"] : ["h", "a"]);
@@ -332,6 +402,7 @@ function tiles(s) {
 }
 function paint() {
   if (G && LAYOUT === "list") return paintList();
+  if (G && LAYOUT === "thumb") return paintThumb();
   if (!G || !$("top")) return;
   paintTop();
   const [l, r] = order();
@@ -358,14 +429,14 @@ function paint() {
 function undo() { if (!G.ev.length) return; REDO.push(G.ev[G.ev.length - 1]); change(() => G.ev.pop()); }
 function redo() { const e = REDO.pop(); if (!e) return; change(() => G.ev.push(e)); }
 function setLayout(l) { LAYOUT = l; try { localStorage.setItem("krazo-hoops-layout", l); } catch {} sel = null; pend = null; ask = null; subMode = ""; mount(); }
-function mount() { if (LAYOUT === "list") shellList(); else shell(); paint(); }
+function mount() { if (LAYOUT === "list") shellList(); else if (LAYOUT === "thumb") shellThumb(); else shell(); paint(); }
 
 // ---------- list layout: every player gets FT / 2PT / 3PT / REB / FOUL + AST / STL / BLK / TO ----------
 // Tap a shot = made. Hold it (or turn on Miss) = missed. Hold FOUL = technical. Tap a name to move
 // that player between the floor and the bench. REB works out offensive vs defensive from the last miss.
 function shellList() {
   $("app").innerHTML = `<div id="L">
-    <div id="lbar"><span id="dot" class="ok"></span><button id="lUndo">Undo</button><button id="lRedo" class="ghost">Redo</button><button id="lMiss" class="miss">Miss: off</button><button id="lFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="lTheme" title="Light or dark screen">◐</button><button class="ghost" id="lLay">▦ Grid</button><button class="ghost" id="lMenu">☰ Game</button></div>
+    <div id="lbar"><span id="dot" class="ok"></span><button id="lUndo">Undo</button><button id="lRedo" class="ghost">Redo</button><button id="lMiss" class="miss">Miss: off</button><button id="lFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="lTheme" title="Light or dark screen" style="min-width:44px">◐</button><button class="ghost" id="lLay">▦ Grid</button><button class="ghost" id="lMenu">☰ Game</button></div>
     <div id="lbody"><div class="lside" id="sideL"></div><div class="lcol" id="lcolL"></div><div id="lmid"></div><div class="lcol" id="lcolR"></div><div class="lside" id="sideR"></div></div></div>`;
   $("lUndo").onclick = () => { if (G.ev.length) { undo(); toast("Undid: " + evText(G, REDO[REDO.length - 1])); } };
   $("lRedo").onclick = redo;
@@ -379,7 +450,7 @@ function shellList() {
   let hold = null;
   const fire = (b, long) => {
     const s = b.dataset.s, pid = b.dataset.p || "", k = b.dataset.lk;
-    if (k === "name") { const on = G.on[s] || (G.on[s] = []); const i = on.indexOf(pid); change(() => { if (i >= 0) on.splice(i, 1); else on.push(pid); }); return; }
+    if (k === "name") return subSheet(s, pid);
     if (k === "teamreb") return change(() => addEv(rebKind(s), s, ""));
     if (k === "teamto") return change(() => addEv("to", s, ""));
     if (fixMode && k !== "name") {
@@ -442,12 +513,14 @@ function paintList() {
   const [l, r] = order(), v = V();
   for (const [col, side, s] of [["lcolL", "sideL", l], ["lcolR", "sideR", r]]) {
     const t = G.t[s], on = G.on[s] || [], ro = sortRoster(t.roster || []);
-    const list = [...ro.filter((x) => on.includes(x.id)), ...ro.filter((x) => !on.includes(x.id))];
+    const floor = ro.filter((x) => on.includes(x.id)), bench = ro.filter((x) => !on.includes(x.id));
     const top = $(col).scrollTop;
-    $(col).innerHTML = `<div class="lhd"><i style="background:${esc(t.color)}"></i>${esc(t.name)}</div>` + list.map((x) => playerCard(s, x, !on.length || on.includes(x.id))).join("") +
+    $(col).innerHTML = `<div class="lhd"><i style="background:${esc(t.color)}"></i><span style="flex:1">${esc(t.name)}</span><button class="sm" data-sub="${s}" style="font:600 13px -apple-system,Arial">⇄ Sub</button></div>` +
+      (on.length ? floor.map((x) => playerCard(s, x, true)).join("") + (bench.length ? `<button class="ghost sm" data-bench="${s}" style="margin:2px 0">${benchOpen[s] ? "▾" : "▸"} Bench (${bench.length})</button>` + (benchOpen[s] ? bench.map((x) => playerCard(s, x, false)).join("") : "") : "")
+        : `<div class="muted" style="font-size:12px;padding:2px 4px">Tap ⇄ Sub to set who's on the floor; the bench folds away.</div>` + ro.map((x) => playerCard(s, x, true)).join("")) +
       `<div class="row" style="padding:4px"><button class="sm ghost" data-add="${s}">+ Add #</button><button class="sm ghost" data-scan="${s}">📷 Scan roster</button></div>`;
     $(col).scrollTop = top;
-    $(col).onclick = (e) => { const a = e.target.closest("[data-add]"); if (a) return quickAdd(a.dataset.add); const sc = e.target.closest("[data-scan]"); if (sc) return scanTeam(sc.dataset.scan); };
+    $(col).onclick = (e) => { const a = e.target.closest("[data-add]"); if (a) return quickAdd(a.dataset.add); const sc = e.target.closest("[data-scan]"); if (sc) return scanTeam(sc.dataset.scan); const sb = e.target.closest("[data-sub]"); if (sb) return subSheet(sb.dataset.sub); const bn = e.target.closest("[data-bench]"); if (bn) { benchOpen[bn.dataset.bench] = !benchOpen[bn.dataset.bench]; paintList(); } };
     $(side).innerHTML = `<button data-lk="teamreb" data-s="${s}">${esc(t.short)} Team REB</button><button data-lk="teamto" data-s="${s}">${esc(t.short)} Turnover</button>`;
   }
   $("lMiss").classList.toggle("on", missMode); $("lMiss").textContent = missMode ? "Miss: ON (next shot)" : "Miss: off";
@@ -480,6 +553,109 @@ function paintList() {
     <div class="mc cmp2"><div><b style="color:${esc(G.t[l].color)}">${esc(G.t[l].short)}</b><span></span><b style="color:${esc(G.t[r].color)}">${esc(G.t[r].short)}</b></div>${rows.map(([k, a, b]) => `<div><b>${a}</b><span>${k.toUpperCase()}</span><b>${b}</b></div>`).join("")}</div>
     <div class="mc"><div class="lb">Last plays · tap to fix</div>${[...D.list].reverse().slice(0, 6).map((e) => `<div class="lplay" data-i="${e.i}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</span></div>`).join("") || '<span class="muted" style="font-size:12px">Tap FT, 2PT or 3PT for a make. ${MISS === "swipe" ? "Swipe down" : MISS === "hold" ? "Hold it" : "Hold it or swipe down"} for a miss.</span>'}</div>`;
   paintSrc();
+}
+
+// ---------- thumbs layout: a hand on each side ----------
+// One thumb taps the player, the other taps the play, in either order. On the floor only,
+// so tiles stay big. Swipe down (or hold) a shot for a miss; hold FOUL for a technical.
+const TACTS = [["2", "2PT"], ["3", "3PT"], ["1", "FT"], ["reb", "REB"], ["as", "AST"], ["st", "STL"], ["bk", "BLK"], ["to", "TO"], ["pf", "FOUL"], ["sub", "⇄ SUB"]];
+function shellThumb() {
+  $("app").innerHTML = `<div id="T" class="${THUMB === "left" ? "lefty" : ""}">
+    <div id="tbar"><span id="dot" class="ok"></span><button id="tUndo">Undo</button><button id="tRedo" class="ghost">Redo</button><button id="tFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="tTheme" style="min-width:44px">◐</button><button class="ghost" id="tLay">▤ Rows</button><button class="ghost" id="tMenu">☰ Game</button></div>
+    <div id="tbody"><div id="tPl"></div><div id="tMid"></div><div id="tAct">${TACTS.map(([k, l]) => `<button data-tk="${k}" class="${/^[123]$/.test(k) ? "sh" : ""}">${l}${/^[123]$/.test(k) ? "<small>swipe ↓ miss</small>" : k === "pf" ? "<small>hold: tech</small>" : ""}</button>`).join("")}<button id="tClk" class="clkb"></button></div></div></div>`;
+  $("tUndo").onclick = () => { if (G.ev.length) { undo(); toast("Undid: " + evText(G, REDO[REDO.length - 1])); } };
+  $("tRedo").onclick = redo;
+  $("tFix").onclick = () => { fixMode = !fixMode; paintThumb(); };
+  $("tTheme").onclick = () => setTheme(document.documentElement.classList.contains("light") ? "dark" : "light");
+  $("tLay").onclick = () => setLayout("list"); $("tMenu").onclick = menu;
+  $("tClk").onclick = clockToggle;
+  $("tPl").onclick = (e) => {
+    const b = e.target.closest("[data-tp]"); if (b) { const [s, pid] = b.dataset.tp.split(":"); if (fixMode) return fixLast(s, pid); return tapPlayer(s, pid); }
+    const sb = e.target.closest("[data-sub]"); if (sb) return subSheet(sb.dataset.sub);
+    const to = e.target.closest("[data-to]"); if (to) return timeout(to.dataset.to);
+  };
+  $("tMid").onclick = (e) => { const ev = e.target.closest("[data-i]"); if (ev) return editEv(ev.dataset.i); const sk = e.target.closest("#tSkip"); if (sk) { ask = null; pend = null; sel = null; paintThumb(); } const q = e.target.closest("[data-q]"); if (q) { const nq = +q.dataset.q; if (nq === G.q + 1) return nextQ(); } if (e.target.closest("#tSet")) setClock(); };
+  // gestures on the play buttons
+  let h = null;
+  const act = (k, alt) => {
+    if (k === "sub") return subSheet(sel ? sel.s : G.us);
+    if (fixMode) { toast("Fix mode: tap a player to remove their last play", 1600); return; }
+    let kk = k;
+    if (/^[123]$/.test(k) && alt) kk = k + "x";
+    if (k === "pf" && alt) { kk = "pf"; pendTech = true; }
+    if (k === "reb") { if (sel) return doAct(rebKind(sel.s), sel); ask = null; pend = pend === "reb" ? null : "reb"; return paintThumb(); }
+    if (sel) { if (k === "pf" && alt) { pendTech = false; return doAct("tf", sel); } return doAct(kk, sel); }
+    ask = null; pend = pend === kk ? null : kk; paintThumb();
+    if (alt && /x$/.test(kk)) toast(EVK[kk].l + ": tap the shooter", 1200);
+  };
+  const el = $("tAct");
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  el.addEventListener("pointerdown", (e) => { const b = e.target.closest("[data-tk]"); if (!b) return; try { b.setPointerCapture(e.pointerId); } catch {} const k = b.dataset.tk;
+    h = { b, k, x: e.clientX, y: e.clientY, done: false, t: setTimeout(() => { if (!h || h.done) return; if ((/^[123]$/.test(k) && MISS !== "swipe") || k === "pf") { h.done = true; act(k, true); if (navigator.vibrate) navigator.vibrate(30); } }, 480) }; });
+  el.addEventListener("pointermove", (e) => { if (!h || h.done) return; const dy = e.clientY - h.y, dx = e.clientX - h.x; if (/^[123]$/.test(h.k) && MISS !== "hold" && dy > 26 && dy > Math.abs(dx) * 1.3) { h.done = true; clearTimeout(h.t); act(h.k, true); if (navigator.vibrate) navigator.vibrate(20); } });
+  const end = (e) => { if (!h) return; clearTimeout(h.t); const x = h; h = null; if (!x.done && e.type === "pointerup") act(x.k, false); };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+}
+function fixLast(s, pid) {
+  for (let i = G.ev.length - 1; i >= 0; i--) { const e = G.ev[i]; if (e.s === s && (e.p || "") === pid && e.k !== "tm" && e.k !== "adj") { change(() => G.ev.splice(i, 1)); toast("Removed: " + evText(G, e), 1500); return; } }
+  toast("No plays to remove for that player", 1200);
+}
+function paintThumb() {
+  if (!$("T")) return;
+  const [l, r] = order(), v = V();
+  const hint = (s, pid) => ask && ((ask.kind === "ast" && ask.s === s && pid && pid !== ask.not) || ask.kind === "reb" || ((ask.kind === "tov" || ask.kind === "blk") && ask.s === s));
+  const group = (s) => {
+    const t = G.t[s], on = G.on[s] || [], ro = sortRoster(t.roster || []), list = on.length ? ro.filter((x) => on.includes(x.id)) : ro;
+    const fl = s === "h" ? v.fh : v.fa, bonus = (s === "h" ? v.fa : v.fh) >= 5, tl = s === "h" ? v.th : v.ta;
+    return `<div class="tg"><div class="tgh"><i style="background:${esc(t.color)}"></i><b>${esc(t.short)}</b><span>F${fl}${bonus ? " · BONUS" : ""}</span><button class="sm ghost" data-to="${s}">TO ${tl}</button><button class="sm" data-sub="${s}">⇄ Sub</button></div>
+      <div class="tgp ${on.length ? "" : "all"}">${list.map((x) => { const Lx = D.P[s][x.id] || { pts: 0, pf: 0 }; return `<button data-tp="${s}:${x.id}" class="${sel && sel.s === s && sel.p === x.id ? "sel" : ""} ${hint(s, x.id) ? "hint" : ""} ${Lx.pf >= 4 ? "f4" : ""}" style="--tc:${esc(t.color)}"><b>${esc(x.n)}</b><span>${esc(shortName(x))}</span><i>${Lx.pts}p ${Lx.pf}f</i></button>`; }).join("")}
+      <button data-tp="${s}:" class="team ${sel && sel.s === s && !sel.p ? "sel" : ""} ${ask && ask.kind === "reb" ? "hint" : ""}"><b style="font-size:16px">TEAM</b></button></div></div>`;
+  };
+  $("tPl").innerHTML = group(l) + group(r);
+  $("tAct").querySelectorAll("[data-tk]").forEach((b) => b.classList.toggle("on", pend === b.dataset.tk || pend === b.dataset.tk + "x" || (b.dataset.tk === "reb" && pend === "reb")));
+  $("tClk").innerHTML = `<b>${fmtClock(v.ms)}</b><small>${v.run ? "STOP" : "START"} · ${qLabel(v.q)}</small>`; $("tClk").classList.toggle("run", v.run);
+  $("tFix").classList.toggle("on", fixMode); $("tFix").textContent = fixMode ? "Fix: ON · tap a player" : "Fix: off";
+  $("T").classList.toggle("fixing", fixMode);
+  const last = G.ev[G.ev.length - 1], lp = last && last.p ? findPlayer(G, last.s, last.p) : null;
+  $("tUndo").textContent = last ? `Undo ${EVK[last.k] ? EVK[last.k].short : ""} ${lp ? "#" + lp.n : G.t[last.s] ? G.t[last.s].short : ""}` : "Undo";
+  $("tRedo").disabled = !REDO.length; $("tRedo").style.opacity = REDO.length ? "1" : ".4";
+  const pl = sel && sel.p ? findPlayer(G, sel.s, sel.p) : null;
+  const prompt = ask ? { ast: "Assist? Tap the passer", reb: "Rebound? Tap who got it", tov: "Whose turnover?", blk: "Whose shot was blocked?" }[ask.kind]
+    : pend ? `${pend === "reb" ? "Rebound" : (EVK[pend] || {}).l}: tap the player` : sel ? `${pl ? "#" + pl.n + " " + playerName(pl) : G.t[sel.s].name + " (team)"}: tap the play` : "";
+  const nq = Math.max(4, G.q);
+  $("tMid").innerHTML = `<div class="mc"><div class="sc2"><div class="tn">${esc(G.t[l].name)}</div><div></div><div class="tn">${esc(G.t[r].name)}</div><div class="big">${l === "h" ? v.h : v.a}</div><div class="k">${qLabel(v.q)}</div><div class="big">${r === "h" ? v.h : v.a}</div></div>
+      <div class="qb">${Array.from({ length: nq + (G.q >= 4 ? 1 : 0) }, (_, i) => `<button data-q="${i + 1}" class="${G.q === i + 1 ? "on" : ""}">${i < 4 ? i + 1 : i === 4 ? "OT" : "OT" + (i - 3)}</button>`).join("")}<button id="tSet" class="sm ghost">Set clock</button></div></div>
+    <div class="mc tprompt ${prompt ? "on" : ""}">${prompt ? `<b>${esc(prompt)}</b><button class="sm ghost" id="tSkip">Skip</button>` : `<span class="muted">Tap a player and a play, either order.</span>`}</div>
+    <div class="mc"><div class="lb">Last plays · tap to fix</div>${[...D.list].reverse().slice(0, 7).map((e) => `<div class="lplay" data-i="${e.i}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</span></div>`).join("") || '<span class="muted" style="font-size:12px">Nothing yet.</span>'}</div>`;
+  paintSrc();
+}
+
+// ---------- quick subs: tap who comes out, then who goes in ----------
+function subSheet(s0, focus) {
+  let s = s0, out = null;
+  const d = $("dlg");
+  const draw = () => {
+    const t = G.t[s], on = G.on[s] || [], ro = sortRoster(t.roster || []);
+    const tile = (x, isOn) => { const Lx = D.P[s][x.id] || { pts: 0, pf: 0 }; return `<button class="sbt ${isOn ? "on" : ""} ${out === x.id ? "out" : ""} ${focus === x.id ? "focus" : ""}" data-sp="${x.id}"><b>${esc(x.n)}</b><span>${esc(shortName(x))}</span><i>${Lx.pts}p ${Lx.pf}f</i></button>`; };
+    d.innerHTML = `<div class="row"><div class="seg2">${["h", "a"].map((x) => `<button data-st="${x}" class="${x === s ? "on" : ""}">${esc(G.t[x].short)}</button>`).join("")}</div><div class="sp"></div><button class="red" id="sDone">Done</button></div>
+      <div class="lbl" style="margin-top:12px">On the floor (${on.length}) ${out ? "· now tap who's coming in" : on.length >= 5 ? "· tap who's coming out" : ""}</div>
+      <div class="sgrid">${ro.filter((x) => on.includes(x.id)).map((x) => tile(x, true)).join("") || '<span class="muted">Nobody yet. Tap your five below.</span>'}</div>
+      <div class="lbl" style="margin-top:12px">Bench</div><div class="sgrid">${ro.filter((x) => !on.includes(x.id)).map((x) => tile(x, false)).join("")}</div>
+      <div class="row" style="margin-top:12px"><button class="ghost sm" id="sClear">Clear the floor</button><span class="muted" style="font-size:12px">Tap a floor player twice to sit them without a sub.</span></div>`;
+  };
+  d.onclick = (e) => {
+    const st = e.target.closest("[data-st]"); if (st) { s = st.dataset.st; out = null; return draw(); }
+    if (e.target.closest("#sDone")) { d.close(); d.onclick = null; return; }
+    if (e.target.closest("#sClear")) { change(() => (G.on[s] = []), { keepSel: true }); out = null; return draw(); }
+    const b = e.target.closest("[data-sp]"); if (!b) return;
+    const id = b.dataset.sp, on = G.on[s] || (G.on[s] = []), isOn = on.includes(id);
+    if (isOn) { if (out === id) { change(() => on.splice(on.indexOf(id), 1), { keepSel: true }); out = null; } else out = id; return draw(); }
+    if (out) { change(() => { on.splice(on.indexOf(out), 1, id); }, { keepSel: true }); toast(`In: #${findPlayer(G, s, id).n} · Out: #${findPlayer(G, s, out).n}`, 1300); out = null; return draw(); }
+    if (on.length >= 5) { toast("Tap who's coming out first", 1300); return; }
+    change(() => on.push(id), { keepSel: true }); draw();
+  };
+  d.addEventListener("close", () => (d.onclick = null), { once: true });
+  draw(); if (!d.open) d.showModal();
 }
 
 function editEv(i) {
@@ -528,10 +704,14 @@ async function menu() {
 async function menuTab(m) {
   const mb = $("mb");
   if (m === "game") {
-    mb.innerHTML = `<div class="card"><div class="lbl">Scoring screen (this iPad)</div><div class="row"><button id="lyG" class="${LAYOUT === "grid" ? "red" : ""}">▦ Grid: tap player, then play</button><button id="lyL" class="${LAYOUT === "list" ? "red" : ""}">▤ Rows: buttons on every player</button></div>
+    mb.innerHTML = `<div class="card"><div class="lbl">Scoring screen (this iPad)</div><div class="row"><button id="lyT" class="${LAYOUT === "thumb" ? "red" : ""}">✋ Thumbs: players one side, plays the other</button><button id="lyL" class="${LAYOUT === "list" ? "red" : ""}">▤ Rows: buttons on every player</button><button id="lyG" class="${LAYOUT === "grid" ? "red" : ""}">▦ Grid</button></div>
+      <div class="row" style="margin-top:10px"><span class="muted" style="width:120px">Thumbs: plays on</span><div class="tabs" style="margin:0" id="thH">${[["right", "Right hand"], ["left", "Left hand"]].map(([k, l]) => `<button data-hand="${k}" class="${THUMB === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
       <div class="row" style="margin-top:10px"><span class="muted" style="width:120px">Missed shots</span><div class="tabs" style="margin:0" id="msG">${[["both", "Hold or swipe down"], ["swipe", "Swipe down"], ["hold", "Hold"]].map(([k, l]) => `<button data-ms="${k}" class="${MISS === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
       <div class="row" style="margin-top:8px"><span class="muted" style="width:120px">Screen</span><div class="tabs" style="margin:0" id="thG">${[["dark", "Dark"], ["light", "Light"], ["auto", "Match the iPad"]].map(([k, l]) => `<button data-th="${k}" class="${themeMode() === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
       <div class="row" style="margin-top:8px"><button id="flip">Swap left and right</button></div></div>
+    <div class="card"><div class="lbl">Clock</div>
+      <label style="display:block;margin:4px 0"><input type="checkbox" id="autoStop" ${G.autoStop !== false ? "checked" : ""}> Stop the clock on fouls and timeouts</label>
+      <p class="sub" style="margin:6px 0 0">Space bar starts and stops it on a keyboard. A second person can run it from the Clock link on a phone (Crew links tab). With ScoreLink+ connected, the scoreboard's clock wins.</p></div>
     <div class="card"><div class="lbl">Game rules</div><div class="row">
       <label class="f">Quarter (min)<input type="number" id="qlen" value="${(G.qlen || 480000) / 60000}" style="width:80px"></label>
       <label class="f">Overtime (min)<input type="number" id="otlen" value="${(G.otlen || 240000) / 60000}" style="width:80px"></label>
@@ -543,7 +723,9 @@ async function menuTab(m) {
     $("flip").onclick = () => { LS.set(flipKey(), !LS.get(flipKey())); paint(); };
     $("msG").onclick = (e) => { const b = e.target.closest("[data-ms]"); if (!b) return; MISS = b.dataset.ms; try { localStorage.setItem("krazo-hoops-miss", MISS); } catch {} menuTab("game"); paint(); };
     $("thG").onclick = (e) => { const b = e.target.closest("[data-th]"); if (!b) return; setTheme(b.dataset.th); menuTab("game"); };
-    $("lyG").onclick = () => { $("dlg").close(); setLayout("grid"); }; $("lyL").onclick = () => { $("dlg").close(); setLayout("list"); };
+    $("lyG").onclick = () => { $("dlg").close(); setLayout("grid"); }; $("lyL").onclick = () => { $("dlg").close(); setLayout("list"); }; $("lyT").onclick = () => { $("dlg").close(); setLayout("thumb"); };
+    $("thH").onclick = (e) => { const b = e.target.closest("[data-hand]"); if (!b) return; THUMB = b.dataset.hand; try { localStorage.setItem("krazo-hoops-thumb", THUMB); } catch {} menuTab("game"); if (LAYOUT === "thumb") mount(); };
+    $("autoStop").onchange = () => change(() => (G.autoStop = $("autoStop").checked), { keepSel: true });
     $("rules").onclick = () => change(() => { G.qlen = Math.max(1, +$("qlen").value) * 60000; G.otlen = Math.max(1, +$("otlen").value) * 60000; G.tol = Math.max(0, +$("tol").value); if (!G.clock.run && !G.ev.some((e) => e.q === G.q)) G.clock.ms = periodLen(G, G.q); });
     $("csv").onclick = () => download(`${G.date || "game"}-${G.t.h.short}-vs-${G.t.a.short}.csv`, gameCsv(G));
     if ($("fin")) $("fin").onclick = finalize;
@@ -622,11 +804,13 @@ let shown = "";
         return;
       }
       if (x.v > G.v) { G = x; D = derive(G); paint(); logos(); }
+      else if ((x.cv || 0) > (G.cv || 0)) { G.clock = x.clock; G.q = x.q; G.cv = x.cv; D = derive(G); paint(); }
     },
     sl: (x) => { SL = x; if (G) { paintTop(); paintSrc(); } },
   });
 })();
 let app = false;
+addEventListener("keydown", (e) => { if (e.code === "Space" && G && !e.target.closest("input,textarea,select,dialog")) { e.preventDefault(); clockToggle(); } });
 addEventListener("beforeunload", (e) => { if (saving) { e.preventDefault(); e.returnValue = ""; } });
 </script>
 </body>

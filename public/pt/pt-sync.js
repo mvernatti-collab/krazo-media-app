@@ -69,16 +69,20 @@ async function restSet(id, data) {
 
 // Write a doc in the pt collection.
 export async function write(id, data) {
-  // Firestore's SDK rejects any field set to undefined (REST quietly stores null), so
-  // drop those first. If the SDK write fails or stalls, save over plain REST instead.
+  // Plain REST first: one HTTPS request that answers in a fraction of a second on any
+  // network. The SDK's setDoc waits for its live channel, which on school Wi-Fi can
+  // take seconds per save and queued every play behind the last one. The SDK is the
+  // backup, and the only path for nested values (REST here only encodes flat docs).
+  // Firestore's SDK rejects fields set to undefined, so drop those first.
   const clean = Object.fromEntries(Object.entries(data || {}).filter(([, v]) => v !== undefined));
-  const s = await loadSdk();
-  if (s) {
-    try {
-      return await Promise.race([s.fs.setDoc(s.fs.doc(s.db, "pt", id), clean), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000))]);
-    } catch (e) { console.warn("[pt] SDK write failed, saving over REST", id, e); }
+  const flat = Object.values(clean).every((v) => v === null || typeof v !== "object");
+  if (flat) {
+    try { return await Promise.race([restSet(id, clean), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 6000))]); }
+    catch (e) { console.warn("[pt] REST write failed, trying the SDK", id, e); }
   }
-  return restSet(id, clean);
+  const s = await loadSdk();
+  if (!s) return restSet(id, clean);
+  return Promise.race([s.fs.setDoc(s.fs.doc(s.db, "pt", id), clean), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000))]);
 }
 
 // Listen to a doc in the pt collection. cb(data|null, via) on every change.
