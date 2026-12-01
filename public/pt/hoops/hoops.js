@@ -20,7 +20,7 @@ export const PROGS = { boys: { label: "Boys basketball", short: "Boys", mascot: 
 export const progOk = (p) => (PROGS[p] ? p : "boys");
 export const DOCS = {
   prog: (p) => "hoops-prog-" + p, game: (id) => "hoops-game-" + id, gfx: (id) => "hoops-gfx-" + id,
-  ann: (id) => "hoops-ann-" + id, img: (k) => "hoops-img-" + k, access: (p) => "hoops-access-" + p, ads: "hoops-ads",
+  ann: (id, slot = 1) => "hoops-ann-" + id + (slot > 1 ? "-" + slot : ""), clock: (id) => "hoops-clock-" + id, img: (k) => "hoops-img-" + k, access: (p) => "hoops-access-" + p, ads: "hoops-ads",
 };
 export const other = (s) => (s === "h" ? "a" : "h");
 export const uid = (n = 8) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join("");
@@ -100,6 +100,9 @@ export function newGame(P, entry) {
 }
 export const teamSide = (G, s) => G.t[s];
 export const usSide = (G) => G.us || "h";
+// The clock also lives in its own small doc (hoops-clock-<id>: ms, run, at, q, cv, sent) so a
+// start/stop goes out in one tiny write, and a clock operator's phone can run it.
+export const clockDoc = (G) => ({ ms: Math.round(G.clock.ms), run: !!G.clock.run, at: G.clock.at || 0, q: G.q, cv: G.cv || Date.now(), sent: Date.now() });
 export const qLabel = (q) => (q <= 4 ? "Q" + q : q === 5 ? "OT" : "OT" + (q - 4));
 export const qLong = (q) => (q <= 4 ? ["1st", "2nd", "3rd", "4th"][q - 1] + " quarter" : q === 5 ? "Overtime" : (q - 4) + "OT");
 export const periodLen = (G, q) => (q <= 4 ? G.qlen || QLEN : G.otlen || OTLEN);
@@ -256,10 +259,10 @@ export const AUTO = {
   foul: { l: "Foul trouble", d: "A player picks up a 4th or 5th foul" },
   tm: { l: "Timeouts", d: "Timeout tag with timeouts left" },
 };
-export const CARDS = { open: "Matchup", stats: "Team stats", lead: "Leaders", boxh: "Box score (home)", boxa: "Box score (away)", half: "Halftime", fin: "Final", ad: "Full-screen ad" };
+export const CARDS = { open: "Matchup", stats: "Team stats", lead: "Leaders", half: "Halftime", fin: "Score / final", boxh: "Box score (home)", boxa: "Box score (away)", ad: "Sponsor ad" };
 export function blankGfx() {
   return {
-    v: 0, show: { bug: true, spon: false, lt: false, card: "" }, lt: { title: "", sub: "" }, ad: "",
+    v: 0, show: { bug: true, spon: false, lt: false, card: "", size: "compact" }, lt: { title: "", sub: "" }, ad: "",
     auto: { three: "auto", score: "auto", mile: "auto", run: "auto", foul: "ask", tm: "auto" }, pause: false, ann: true,
     layout: { pos: "bc", scale: 1, x: 0, y: 0 }, look: {}, fire: { n: 0 },
   };

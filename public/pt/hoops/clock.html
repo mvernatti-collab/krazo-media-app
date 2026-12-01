@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hoops Clock">
+<meta name="theme-color" content="#0c0c0f">
+<title>Clock · Krazo Basketball</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<script>try{var m=localStorage.getItem("krazo-hoops-theme");if(m==="light"||(m==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("light")}catch(e){}</script>
+<style>
+html,body{height:100%;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#app{height:100dvh;display:flex;flex-direction:column;gap:10px;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+.sc{display:flex;align-items:center;justify-content:space-between;font:400 26px Anton,Impact;text-transform:uppercase}
+.sc span{color:var(--mute);font:600 13px -apple-system,Arial}
+#big{flex:1;border-radius:22px;border:0;background:var(--field);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+#big b{font:400 min(30vw,180px)/1 Anton,Impact;font-variant-numeric:tabular-nums}
+#big small{font:700 16px -apple-system,Arial;letter-spacing:.2em;color:var(--mute)}
+#big.run{background:#0f3d1f;color:#7ee2a0}
+html.light #big.run{background:#d9f5e3;color:#0d5a2a}
+.ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ctl button{padding:16px 0;font-size:17px}
+.note{font-size:12px;color:var(--mute);text-align:center}
+</style>
+</head>
+<body>
+<div id="app"><div class="muted">Loading…</div></div>
+<script type="module">
+import { PROGS, DOCS, write, derive, view, qLabel, qLong, fmtClock, clockLeft, periodLen, esc } from "/pt/hoops/hoops.js";
+import { gate } from "/pt/hoops/access.js";
+import { $, urlProg, toast, follow } from "/pt/hoops/ui.js";
+const p = urlProg();
+let G = null, D = null, SL = null;
+// Writes only the small clock doc. The scorer, overlay and every page pick it up.
+async function send(clock, q = G.q) {
+  G.clock = clock; G.q = q; G.cv = Date.now(); paint();
+  try { await write(DOCS.clock(G.id), { ms: Math.round(clock.ms), run: !!clock.run, at: clock.at || 0, q, cv: G.cv, sent: Date.now() }); }
+  catch (e) { toast("Couldn't send. Check the connection."); }
+}
+const left = () => clockLeft(G.clock);
+function toggle() { const ms = left(); if (G.clock.run) send({ ms, run: false, at: 0 }); else if (ms > 0) send({ ms, run: true, at: Date.now() }); else nextQ(); }
+function nudge(d) { const ms = Math.max(0, Math.min(periodLen(G, G.q), left() + d)); send({ ms, run: G.clock.run, at: G.clock.run ? Date.now() : 0 }); }
+function setClock() { const t = prompt("Set the clock (m:ss or seconds):", fmtClock(left())); if (!t) return; const m = t.trim().match(/^(\d{1,2}):(\d{2})$/), s = t.trim().match(/^(\d{1,3})(?:\.(\d))?$/); const ms = m ? (+m[1] * 60 + +m[2]) * 1000 : s ? +s[1] * 1000 + (s[2] ? +s[2] * 100 : 0) : null; if (ms === null) return alert("Use m:ss or seconds."); send({ ms: Math.min(ms, periodLen(G, G.q)), run: false, at: 0 }); }
+function nextQ() { const nq = G.q + 1; if (confirm(`Start the ${qLong(nq).toLowerCase()}?`)) send({ ms: periodLen(G, nq), run: false, at: 0 }, nq); }
+function shell() {
+  $("app").innerHTML = `<div class="sc" id="sc"></div><button id="big"><b id="t">8:00</b><small id="st">TAP TO START</small></button>
+    <div class="ctl"><button id="m1">−1s</button><button id="p1">+1s</button><button id="set">Set</button><button id="nq">Next Q</button></div><div class="note" id="note"></div>`;
+  $("big").onclick = toggle; $("m1").onclick = () => nudge(-1000); $("p1").onclick = () => nudge(1000); $("set").onclick = setClock; $("nq").onclick = nextQ;
+}
+function paint() {
+  if (!G || !$("big")) return;
+  const v = view(G, D, SL, Date.now(), 0);
+  $("sc").innerHTML = `${esc(G.t.h.short)} ${v.h} <span>${qLong(v.q)}</span> ${v.a} ${esc(G.t.a.short)}`;
+  $("t").textContent = fmtClock(v.ms); $("big").classList.toggle("run", v.run); $("st").textContent = v.run ? "TAP TO STOP" : v.ms > 0 ? "TAP TO START" : "END OF " + qLabel(v.q) + " · TAP FOR NEXT";
+  $("note").textContent = v.src === "board" ? "The ScoreLink+ scoreboard is running the clock right now." : "Space bar works too on a keyboard.";
+}
+addEventListener("keydown", (e) => { if (e.code === "Space" && G) { e.preventDefault(); toggle(); } });
+(async () => {
+  const g = await gate(p, "score", "Clock");
+  if (g.setup) return (location.href = "/pt/hub.html");
+  follow(p, {
+    gameId: (id) => { if (!id) { G = null; $("app").innerHTML = `<div class="card"><div class="H" style="font-size:26px">No live game</div><p class="sub">This page picks up the game when it starts.</p></div>`; } else if (!$("big")) shell(); },
+    game: (x) => { if (!x) return; if (G && G.id === x.id && (G.cv || 0) > (x.cv || 0)) { x.clock = G.clock; x.q = G.q; x.cv = G.cv; } G = x; D = derive(G); if (!$("big")) shell(); paint(); },
+    sl: (x) => { SL = x; },
+  }, { poll: 700 });
+  setInterval(paint, 100);
+})();
+</script>
+</body>
+</html>

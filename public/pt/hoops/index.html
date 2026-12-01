@@ -76,6 +76,8 @@ function render(progs, dir) {
       <a href="score.html?p=${p}"><b>Scorer</b><span>iPad · live game</span></a>
       <a href="graphics.html?p=${p}"><b>Graphics</b><span>Stream overlays</span></a>
       <a href="announcer.html?p=${p}"><b>Announcer</b><span>Box score + send to screen</span></a>
+      <a href="remote.html?p=${p}"><b>Phone graphics</b><span>Condensed remote</span></a>
+      <a href="clock.html?p=${p}"><b>Clock</b><span>Phone clock operator</span></a>
       <a href="stats.html?p=${p}"><b>Season stats</b><span>Exports and PNGs</span></a>
       <a href="live.html?p=${p}"><b>Spectator</b><span>Fan view</span></a>
     </div>
@@ -85,7 +87,7 @@ function render(progs, dir) {
       ${dir ? `<div class="row" style="margin-top:10px"><button class="ghost" data-reset="${p}">Reset ${PROGS[p].short.toLowerCase()} crew links</button></div>` : ""}
     </details></section>`).join("") + (dir ? `
     <h2>Test data</h2>
-    <p class="sub">Fictional opponents (Brightwater, Kestrel Valley, Ironwood Prairie, Stonebrook), test players on both Ozark rosters and three finished games each, so stats, graphics and PNG exports have something to show. Real players and games aren't touched.</p>
+    <p class="sub">Fictional opponents (Brightwater, Kestrel Valley, Ironwood Prairie, Stonebrook) and three finished games each, played by your real roster (test players only if a roster is empty), so stats, graphics and PNG exports have something to show. Real players and games aren't touched.</p>
     <div class="card row"><button id="tdLoad">Load test data</button><button id="tdLive">…and a live test game</button><button id="tdDel" class="ghost">Remove test data</button></div>
     <div class="sub" id="tdOut"></div>` : "");
   for (const p of progs) {

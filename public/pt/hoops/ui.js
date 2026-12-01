@@ -15,29 +15,44 @@ export const busy = (b, on) => { if (!b) return; b.disabled = on; b.style.opacit
 export function follow(p, on = {}, opts = {}) {
   const fixed = QS.get("g") || "";
   let gid = null, stops = [];
-  const skew = makeSkew();
+  const gsk = makeSkew();
+  const sk0 = { off: () => 0, evOff: () => gsk.off(), see() {} };
   let slStop = null;
   const stopAll = () => { stops.forEach((s) => s.then((f) => f && f())); stops = []; if (slStop) slStop.then((f) => f && f()); slStop = null; };
+  // Clock times are written in the sender's clock. Every game handed to a page has its
+  // clock moved into this device's time, so pages read it with no correction (skew.off() = 0).
+  // skew.evOff() is the scorer's offset, for judging how old a play is.
+  const csk = makeSkew(); let CK = null, lastG = null;
+  const local = (G) => {
+    if (!G) return G;
+    const g = { ...G };
+    if (g.clock) g.clock = { ...g.clock, at: g.clock.run ? g.clock.at + gsk.off() : g.clock.at };
+    if (CK && (CK.cv || 0) > (g.cv || 0)) { g.clock = { ms: CK.ms, run: !!CK.run, at: CK.run ? CK.at + csk.off() : 0 }; g.q = CK.q || g.q; g.cv = CK.cv; }
+    return g;
+  };
   const watch = (id, slCode) => {
-    stopAll(); gid = id; on.gameId && on.gameId(id);
+    stopAll(); gid = id; on.gameId && on.gameId(id); CK = null; lastG = null;
     if (!id) { on.game && on.game(null); return; }
     let lastV = 0, slNow = "";
+    stops.push(listen(DOCS.clock(id), (d) => { if (id !== gid || !d) return; csk.see(d.sent); if (CK && d.cv <= CK.cv) return; CK = d; if (lastG && on.game) on.game(local(lastG), sk0); }, () => {}, opts.poll || 1000, { backup: opts.backup }));
     stops.push(listen(DOCS.game(id), (d) => {
-      if (id !== gid) return; if (d) skew.see(d.sent);
+      if (id !== gid) return; if (d) gsk.see(d.sent);
       const G = unpack(d); if (G && G.v && G.v < lastV) return; if (G) lastV = G.v;
-      on.game && on.game(G, skew);
+      lastG = G;
+      on.game && on.game(local(G), sk0);
       const want = G && G.src === "scorelink" && G.sl ? G.sl : "";
       if (want !== slNow && on.sl) { slNow = want; if (slStop) slStop.then((f) => f && f()); slStop = want ? listen("scorelink-live-" + want, (x) => on.sl(parseScoreLink(x)), () => {}, 1000, { backup: opts.backup }) : null; if (!want) on.sl(null); }
     }, (st) => on.link && on.link(st), opts.poll || 1000, { backup: opts.backup }));
     if (on.gfx) { let gv = 0; stops.push(listen(DOCS.gfx(id), (d) => { const g = unpack(d); if (g && g.v && g.v < gv) return; if (g) gv = g.v; on.gfx(fillGfx(g)); }, () => {}, opts.poll || 1000, { backup: opts.backup })); }
-    if (on.ann) stops.push(listen(DOCS.ann(id), (d) => on.ann(unpack(d)), () => {}, opts.poll || 1000, { backup: opts.backup }));
+    // announcers 1-4 each send from their own doc so two phones never overwrite each other
+    if (on.ann) for (const slot of [1, 2, 3, 4]) stops.push(listen(DOCS.ann(id, slot), (d) => on.ann(unpack(d), slot), () => {}, slot === 1 ? opts.poll || 1000 : (opts.poll || 1000) + 500, { backup: opts.backup }));
   };
   listen(DOCS.prog(p), (d) => {
     const P = fillProg(unpack(d), p); on.prog && on.prog(P);
     const want = fixed || P.live || "";
     if (want !== gid) watch(want);
   }, () => {}, opts.progPoll || 4000, { backup: opts.backup });
-  return { skew, current: () => gid };
+  return { skew: sk0, current: () => gid };
 }
 
 export const HEAD = (title, p, extra = "") => `<header class="top"><a href="/pt/hoops/index.html?p=${p}"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">${title}</div><div class="sp"></div>${extra}<button class="ghost sm" data-theme-toggle title="Light or dark screen">◐</button></header>`;

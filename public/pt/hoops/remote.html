@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hoops Graphics">
+<meta name="theme-color" content="#0c0c0f">
+<title>Graphics remote · Krazo Basketball</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<script>try{var m=localStorage.getItem("krazo-hoops-theme");if(m==="light"||(m==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("light")}catch(e){}</script>
+<style>
+/* Phone graphics remote: everything one thumb away. */
+body{user-select:none;-webkit-user-select:none}
+.top{position:sticky;top:0;z-index:5;background:var(--head);padding:max(8px,env(safe-area-inset-top)) 10px 8px;border-bottom:1px solid var(--line)}
+.top .sc{display:flex;align-items:center;gap:8px;font:400 24px Anton,Impact;text-transform:uppercase}
+.top .sc span{font:600 12px -apple-system,Arial;color:var(--mute)}
+.top .sc .dot{width:9px;height:9px;border-radius:50%;background:#555}.top .sc .dot.ok{background:var(--ok)}
+.tg3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.tg3 button,.tg2 button{padding:12px 4px;font-size:14px;border-radius:12px}
+.tg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button.on{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important}
+main{padding:10px;max-width:640px}
+.sec{margin:14px 0 6px;font:700 11px -apple-system,Arial;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;gap:8px}
+.sec .sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--btnline);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:7px 12px;font-size:13px}
+.seg button.sel{background:var(--fg);color:var(--bg)}
+.pl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pl button{padding:8px 2px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:1px;border-left:5px solid var(--tc)}
+.pl button b{font:400 24px/1 Anton,Impact}
+.pl button span{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pl button i{font-style:normal;font-size:10px;color:var(--mute)}
+.sug{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sug div{flex:1}
+.sug small{display:block;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="top"><div class="sc"><span class="dot" id="ovDot"></span><b id="sc">…</b><span id="sc2"></span><div class="sp" style="flex:1"></div><button class="ghost sm" data-theme-toggle>◐</button></div>
+  <div class="tg3"><button data-sh="bug">Scorebug</button><button data-sh="spon">Sponsors</button><button id="clear">Clear all</button></div></div>
+<main id="app"><div class="muted">Loading…</div></main>
+<script type="module">
+import { PROGS, DOCS, CARDS, AUTO, write, listen, pack, unpack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, usSide, loadGames, seasonStats, per } from "/pt/hoops/hoops.js";
+import { gate } from "/pt/hoops/access.js";
+import { $, urlProg, toast, follow } from "/pt/hoops/ui.js";
+const p = urlProg();
+let P = null, G = null, D = null, GF = fillGfx(null), SL = null, side = "", mode = "game", SEASON = null, seen = null;
+const SUG = [];
+let saving = false, again = false;
+async function save() { if (!G) return; GF.v = Date.now(); if (saving) { again = true; return; } saving = true; try { await write(DOCS.gfx(G.id), pack(GF)); } catch (e) { toast("Couldn't reach the overlay. Retrying…"); setTimeout(save, 2000); } saving = false; if (again) { again = false; save(); } }
+const set = (fn) => { fn(); save(); paint(); };
+const fire = (f, msg = "On screen") => { set(() => (GF.fire = { ...f, n: (GF.fire.n || 0) + 1, at: Date.now() })); toast(msg, 1000); };
+function shell() {
+  $("app").innerHTML = `
+    <div class="sec">Cards<div class="sp"></div><div class="seg" id="size"><button data-size="compact">Compact</button><button data-size="full">Full screen</button></div></div>
+    <div class="tg2" id="cards">${Object.entries(CARDS).map(([k, l]) => `<button data-card="${k}">${l}</button>`).join("")}</div>
+    <div class="sec">Players<div class="sp"></div><div class="seg" id="mode"><button data-mode="game">Tonight</button><button data-mode="season">Season</button><button data-mode="intro">Intro</button></div></div>
+    <div class="seg" id="side" style="margin-bottom:6px"></div><div class="pl" id="pl"></div>
+    <div class="sec">Ready to fire<div class="sp"></div><label style="text-transform:none;letter-spacing:0;font-weight:600"><input type="checkbox" id="pause"> Pause autos</label></div><div id="sug"></div>
+    <div class="sec">Lower third</div>
+    <div class="row"><input id="t1" placeholder="Title" style="flex:1 1 140px"><input id="t2" placeholder="Second line" style="flex:1 1 140px"><button class="red" id="ltGo">Send</button></div>
+    <div class="sec">Auto graphics</div><div id="auto"></div>`;
+  $("app").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.card) set(() => (GF.show.card = GF.show.card === b.dataset.card ? "" : b.dataset.card));
+    else if (b.dataset.size) set(() => (GF.show.size = b.dataset.size));
+    else if (b.dataset.mode) { mode = b.dataset.mode; paint(); }
+    else if (b.dataset.side) { side = b.dataset.side; paint(); }
+    else if (b.dataset.pl) firePlayer(b.dataset.pl);
+    else if (b.dataset.sug !== undefined) { const s = SUG[+b.dataset.sug]; if (s) { fire({ k: "auto", t: s.t }); s.done = true; paintSug(); } }
+    else if (b.dataset.au) { const k = b.dataset.au, order = ["auto", "ask", "off"]; set(() => (GF.auto[k] = order[(order.indexOf(GF.auto[k] || "auto") + 1) % 3])); }
+  };
+  $("pause").onchange = () => set(() => (GF.pause = $("pause").checked));
+  $("ltGo").onclick = () => { const t1 = $("t1").value.trim(), t2 = $("t2").value.trim(); if (t1 || t2) fire({ k: "lt", t1, t2, ms: 8000 }); };
+}
+function firePlayer(pid) {
+  const pl = findPlayer(G, side, pid); if (!pl) return;
+  const S = SEASON && SEASON.get(pid), meta = [G.t[side].name, pl.pos, pl.yr, pl.ht].filter(Boolean).join(" · ");
+  if (mode === "season" && S && S.gp) fire({ k: "player", s: side, p: pid, hl: "Season", sub: meta, stats: [["Ppg", per(S, "pts")], ["Rpg", per(S, "reb")], ["Apg", per(S, "as")]] }, "#" + pl.n + " season");
+  else if (mode === "intro") fire({ k: "player", s: side, p: pid, hl: "", sub: pl.bio || meta, stats: [] }, "#" + pl.n + " intro");
+  else fire({ k: "player", s: side, p: pid, hl: "Tonight" }, "#" + pl.n + " tonight");
+}
+function paint() {
+  if (!G || !$("cards")) return;
+  const v = view(G, D, SL, Date.now(), 0);
+  $("sc").textContent = `${G.t.h.short} ${v.h} – ${v.a} ${G.t.a.short}`; $("sc2").textContent = G.status === "final" ? "Final" : `${qLabel(v.q)} ${fmtClock(v.ms)}`;
+  document.querySelectorAll("[data-sh]").forEach((b) => b.classList.toggle("on", !!GF.show[b.dataset.sh]));
+  document.querySelectorAll("[data-card]").forEach((b) => b.classList.toggle("on", GF.show.card === b.dataset.card));
+  document.querySelectorAll("[data-size]").forEach((b) => b.classList.toggle("sel", (GF.show.size || "full") === b.dataset.size));
+  document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("sel", mode === b.dataset.mode));
+  if (!side) side = usSide(G);
+  $("side").innerHTML = ["h", "a"].map((s) => `<button data-side="${s}" class="${side === s ? "sel" : ""}">${esc(G.t[s].short)}</button>`).join("");
+  const on = G.on[side] || [];
+  const ro = (G.t[side].roster || []).map((pl) => ({ pl, L: D.P[side][pl.id] || blankLine() }))
+    .filter(({ pl, L }) => on.includes(pl.id) || Object.values(L).some((x) => x) || mode !== "game")
+    .sort((a, b) => (on.includes(b.pl.id) - on.includes(a.pl.id)) || b.L.pts - a.L.pts || +a.pl.n - +b.pl.n);
+  $("pl").innerHTML = ro.map(({ pl, L }) => `<button data-pl="${pl.id}" style="--tc:${esc(G.t[side].color)}"><b>${esc(pl.n)}</b><span>${esc(shortName(pl))}</span><i>${L.pts}p ${L.reb}r ${L.as}a</i></button>`).join("") || '<span class="muted">Nobody on the floor or with stats yet.</span>';
+  $("pause").checked = !!GF.pause;
+  $("auto").innerHTML = `<div class="tg2">${Object.entries(AUTO).map(([k, a]) => `<button data-au="${k}">${a.l}: <b>${(GF.auto[k] || "auto").toUpperCase()}</b></button>`).join("")}</div>`;
+}
+function paintSug() { $("sug").innerHTML = SUG.slice(0, 8).map((s, i) => `<div class="sug"><div>${esc(s.txt)}<small>${esc(s.when)}${s.mode === "auto" ? " · fired" : ""}</small></div><button class="sm ${s.mode === "auto" || s.done ? "ghost" : "red"}" data-sug="${i}">${s.mode === "auto" || s.done ? "Again" : "Fire"}</button></div>`).join("") || '<span class="muted" style="font-size:13px">Plays set to Ask land here.</span>'; }
+function onEvents() {
+  if (seen === null) { seen = new Set(G.ev.map((e) => e.i)); return; }
+  const fresh = G.ev.filter((e) => !seen.has(e.i)); fresh.forEach((e) => seen.add(e.i));
+  for (const e of fresh.slice(-4)) {
+    const Dk = derive({ ...G, ev: G.ev.slice(0, G.ev.indexOf(e) + 1) });
+    for (const t of triggers(G, Dk, e)) {
+      const m = GF.pause ? "ask" : GF.auto[t.kind] || "auto"; if (m === "off" || (t.kind === "score" && m === "auto")) continue;
+      const pl = t.p ? findPlayer(G, t.s, t.p) : null, nm = pl ? `#${pl.n} ${shortName(pl)}` : G.t[t.s].short;
+      SUG.unshift({ t, mode: m, when: `${qLabel(e.q)} ${fmtClock(e.c || 0)}`, txt: { three: `Three by ${nm}`, score: `${nm} scores`, mile: `${nm}: ${t.n} points`, run: `${G.t[t.s].short} ${t.n}-0 run`, foul: `${nm}: ${t.n} fouls`, tm: `Timeout ${G.t[t.s].short}` }[t.kind] });
+    }
+  }
+  SUG.length = Math.min(SUG.length, 20); paintSug();
+}
+document.querySelector(".top").onclick = (e) => { const b = e.target.closest("button"); if (!b || !G) return; if (b.dataset.sh) set(() => (GF.show[b.dataset.sh] = !GF.show[b.dataset.sh])); if (b.id === "clear") set(() => { GF.show.card = ""; GF.show.lt = false; GF.fire = { k: "clear", n: (GF.fire.n || 0) + 1, at: Date.now() }; }); };
+(async () => {
+  const g = await gate(p, "gfx", "Graphics remote");
+  if (g.setup) return (location.href = "/pt/hub.html");
+  follow(p, {
+    prog: (x) => { P = x; if (!SEASON) loadGames(P).then((gs) => { SEASON = new Map(seasonStats(P, gs).players.map((y) => [y.pl.id, y])); }); },
+    gameId: (id) => { seen = null; SUG.length = 0; if (!id) { G = null; $("app").innerHTML = `<div class="card"><b>No live game.</b><p class="sub">This picks up the game when it starts.</p></div>`; } else if (!$("cards")) shell(); },
+    game: (x) => { if (!x) return; G = x; D = derive(G); if (!$("cards")) shell(); onEvents(); paint(); paintSug(); },
+    gfx: (x) => { if (saving || (GF.v && x.v < GF.v)) return; GF = x; paint(); },
+    sl: (x) => { SL = x; },
+  }, { poll: 800 });
+  listen("hoops-status-" + p, (d) => { $("ovDot").className = "dot" + (d && Date.now() - d.alive < 15000 ? " ok" : ""); }, () => {}, 5000);
+  setInterval(() => { if (G && $("sc2") && G.status !== "final") { const v = view(G, D, SL, Date.now(), 0); $("sc2").textContent = `${qLabel(v.q)} ${fmtClock(v.ms)}`; } }, 500);
+})();
+</script>
+</body>
+</html>
