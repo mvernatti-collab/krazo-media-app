@@ -41,7 +41,7 @@ export function renderLinks(el, links, toast = () => {}) {
     <div class="t">${esc(l.title)} ${l.crew ? '<i>crew link</i>' : l.view ? '<i class="v">view only</i>' : ""}</div>
     <div class="w">${esc(l.who)}</div>
     <div class="u">${esc(l.url)}</div>
-    <div class="b"><button data-a="copy">Copy</button>${navigator.share ? '<button data-a="share">Share</button>' : ""}${l.noqr ? "" : '<button data-a="qr">QR code</button>'}<a href="${esc(l.url)}" target="_blank" rel="noopener">Open ↗</a></div>
+    <div class="b"><button data-a="copy">Copy</button>${navigator.share ? '<button data-a="share">Share</button>' : ""}${l.noqr ? "" : '<button data-a="qr">QR code</button>'}${l.download ? `<a href="${esc(l.url)}" download>Download ⬇</a>` : `<a href="${esc(l.url)}" target="_blank" rel="noopener">Open ↗</a>`}</div>
     <div class="q">${l.noqr ? "" : qrSvg(l.url)}</div></div>`).join("")}</div>`;
   el.onclick = async (e) => {
     const b = e.target.closest("[data-a]"); if (!b) return;

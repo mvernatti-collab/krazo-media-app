@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0f">
+<title>Season stats · Krazo Basketball</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<style>
+.kp{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kp div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kp b{display:block;font:400 34px/1.1 Anton,Impact}
+.kp span{font-size:12px;color:var(--mute);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+table.t tbody tr{cursor:pointer}
+table.t th.on{color:#fff}
+.gm{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line);cursor:pointer}
+.gm:last-child{border-bottom:0}
+.gm .o{flex:1}
+</style>
+</head>
+<body>
+<div id="hd"></div>
+<main>
+  <div class="row" style="margin-bottom:8px"><label class="f">Level<select id="lvl"></select></label><div class="sp"></div><span class="muted" id="st"></span></div>
+  <div class="kp" id="kp"></div>
+  <div class="tabs" id="tabs"><button data-t="players" class="on">Players</button><button data-t="games">Games</button><button data-t="team">Team</button></div>
+  <section id="t-players">
+    <div class="row" style="margin-bottom:8px"><div class="tabs" style="margin:0" id="mode"><button data-m="avg" class="on">Per game</button><button data-m="tot">Totals</button></div><div class="sp"></div><button id="csvP">Download CSV</button></div>
+    <div class="card scroll" style="padding:0"><table class="t" id="pt"></table></div>
+    <p class="sub">Tap a player for their game log. Tap a column to sort.</p>
+  </section>
+  <section id="t-games" style="display:none"><div class="card" style="padding:0" id="gl"></div></section>
+  <section id="t-team" style="display:none"><div class="card scroll" id="tt"></div></section>
+</main>
+<dialog id="dlg"></dialog>
+<script type="module">
+import { PROGS, DOCS, read, unpack, esc, derive, loadProg, loadGames, seasonStats, per, pct, playerName, sortRoster, blankLine, usSide, other, csv, download, gameCsv, BOX_HEAD, boxRow, qLabel } from "/pt/hoops/hoops.js";
+import { $, QS, urlProg, toast, HEAD } from "/pt/hoops/ui.js";
+const p = urlProg();
+$("hd").innerHTML = HEAD("Season stats · " + PROGS[p].short, p, `<a class="btn" href="index.html?p=${p}">Basketball</a>`);
+let P = null, GAMES = [], S = null, mode = "avg", sortK = "pts", lvl = "Varsity";
+const COLS = [["gp", "GP"], ["pts", "PTS"], ["reb", "REB"], ["or", "OREB"], ["as", "AST"], ["st", "STL"], ["bk", "BLK"], ["to", "TO"], ["pf", "PF"], ["fg", "FG%"], ["tp", "3P%"], ["tpm", "3PM"], ["ft", "FT%"]];
+const val = (x, k) => k === "fg" ? (x.fga ? x.fgm / x.fga : -1) : k === "tp" ? (x.tpa ? x.tpm / x.tpa : -1) : k === "ft" ? (x.fta ? x.ftm / x.fta : -1) : k === "gp" ? x.gp : mode === "avg" && x.gp ? x[k] / x.gp : x[k];
+const show = (x, k) => k === "fg" ? pct(x.fgm, x.fga) : k === "tp" ? pct(x.tpm, x.tpa) : k === "ft" ? pct(x.ftm, x.fta) : k === "gp" ? x.gp : mode === "avg" ? per(x, k) : x[k];
+
+function build() {
+  const games = GAMES.filter((g) => (g.level || "Varsity") === lvl);
+  S = seasonStats(P, games);
+  const g = S.gp || 1;
+  $("kp").innerHTML = `<div><b>${S.W}-${S.L}</b><span>Record</span></div><div><b>${(S.pf / g).toFixed(1)}</b><span>Points per game</span></div><div><b>${(S.pa / g).toFixed(1)}</b><span>Allowed per game</span></div><div><b>${pct(S.team.fgm, S.team.fga)}</b><span>Field goal %</span></div><div><b>${pct(S.team.tpm, S.team.tpa)}</b><span>3-point %</span></div><div><b>${(S.team.reb / g).toFixed(1)}</b><span>Rebounds per game</span></div>`;
+  paintPlayers(); paintGames(games); paintTeam();
+}
+function paintPlayers() {
+  const rows = S.players.filter((x) => x.gp || P.roster.some((r) => r.id === x.pl.id)).sort((a, b) => val(b, sortK) - val(a, sortK) || +a.pl.n - +b.pl.n);
+  $("pt").innerHTML = `<thead><tr><th>#</th><th>Player</th>${COLS.map(([k, l]) => `<th class="n s ${k === sortK ? "on" : ""}" data-k="${k}">${l}${k === sortK ? " ▾" : ""}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((x) => `<tr data-id="${x.pl.id}"><td class="n">${esc(x.pl.n)}</td><td>${esc(playerName(x.pl))}</td>${COLS.map(([k]) => `<td class="n">${show(x, k)}</td>`).join("")}</tr>`).join("") + "</tbody>" ||
+    `<tr><td class="muted">No finished games yet.</td></tr>`;
+}
+function paintGames(games) {
+  const list = [...games].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  $("gl").innerHTML = list.map((G) => { const D = derive(G), s = usSide(G), o = other(s), r = D[s] > D[o] ? "W" : D[s] < D[o] ? "L" : "T";
+    return `<div class="gm" data-g="${G.id}"><b style="width:90px">${esc(G.date || "")}</b><div class="o">${G.site === "A" ? "at" : "vs"} ${esc(G.t[o].name)}<div class="muted" style="font-size:12px">${esc(G.level)}${G.status !== "final" ? " · in progress" : ""}</div></div><span class="pill ${G.status === "final" ? "fin" : "live"}">${G.status === "final" ? r : "Live"} ${D[s]}-${D[o]}</span></div>`; }).join("") || `<div class="muted" style="padding:14px">No games yet.</div>`;
+}
+function paintTeam() {
+  const T = S.team, O = S.opp, g = S.gp || 1;
+  const r = (l, a, b) => `<tr><td>${l}</td><td class="n">${a}</td><td class="n">${b}</td></tr>`;
+  $("tt").innerHTML = `<table class="t"><tr><th></th><th class="n">${esc(P.team.name)}</th><th class="n">Opponents</th></tr>
+    ${r("Points per game", (S.pf / g).toFixed(1), (S.pa / g).toFixed(1))}${r("Field goals", `${T.fgm}-${T.fga} (${pct(T.fgm, T.fga)})`, `${O.fgm}-${O.fga} (${pct(O.fgm, O.fga)})`)}
+    ${r("3-pointers", `${T.tpm}-${T.tpa} (${pct(T.tpm, T.tpa)})`, `${O.tpm}-${O.tpa} (${pct(O.tpm, O.tpa)})`)}${r("Free throws", `${T.ftm}-${T.fta} (${pct(T.ftm, T.fta)})`, `${O.ftm}-${O.fta} (${pct(O.ftm, O.fta)})`)}
+    ${r("Rebounds per game", (T.reb / g).toFixed(1), (O.reb / g).toFixed(1))}${r("Off. rebounds per game", (T.or / g).toFixed(1), (O.or / g).toFixed(1))}${r("Assists per game", (T.as / g).toFixed(1), (O.as / g).toFixed(1))}
+    ${r("Steals per game", (T.st / g).toFixed(1), (O.st / g).toFixed(1))}${r("Turnovers per game", (T.to / g).toFixed(1), (O.to / g).toFixed(1))}${r("Fouls per game", (T.pf / g).toFixed(1), (O.pf / g).toFixed(1))}</table>`;
+}
+function playerLog(id) {
+  const x = S.players.find((y) => y.pl.id === id); if (!x) return;
+  const d = $("dlg");
+  d.innerHTML = `<div class="row"><div class="H" style="font-size:26px;flex:1">#${esc(x.pl.n)} ${esc(playerName(x.pl))}</div><button class="ghost" id="x">Close</button></div>
+    <p class="sub">${esc([x.pl.pos, x.pl.yr, x.pl.ht].filter(Boolean).join(" · "))} · ${x.gp} games · ${per(x, "pts")} ppg · ${per(x, "reb")} rpg · ${per(x, "as")} apg</p>
+    <div class="scroll"><table class="t"><tr><th>Date</th><th>Opponent</th><th>Result</th><th class="n">PTS</th><th class="n">FG</th><th class="n">3PT</th><th class="n">FT</th><th class="n">REB</th><th class="n">AST</th><th class="n">STL</th><th class="n">PF</th></tr>
+    ${x.log.map((g) => `<tr><td>${esc(g.date)}</td><td>${esc(g.opp)}</td><td>${esc(g.res)}</td><td class="n"><b>${g.L.pts}</b></td><td class="n">${g.L.fgm}-${g.L.fga}</td><td class="n">${g.L.tpm}-${g.L.tpa}</td><td class="n">${g.L.ftm}-${g.L.fta}</td><td class="n">${g.L.reb}</td><td class="n">${g.L.as}</td><td class="n">${g.L.st}</td><td class="n">${g.L.pf}</td></tr>`).join("")}</table></div>`;
+  d.showModal(); $("x").onclick = () => d.close();
+}
+function boxView(id) {
+  const G = GAMES.find((g) => g.id === id); if (!G) return;
+  const D = derive(G), d = $("dlg");
+  const tbl = (s) => `<div class="lbl" style="margin-top:12px">${esc(G.t[s].name)} ${D[s]}</div><div class="scroll"><table class="t"><tr>${BOX_HEAD.map((h, i) => `<th class="${i > 1 ? "n" : ""}">${h}</th>`).join("")}</tr>${sortRoster(G.t[s].roster || []).map((pl) => ({ pl, L: D.P[s][pl.id] || blankLine() })).filter(({ L }) => Object.values(L).some((v) => v)).map(({ pl, L }) => `<tr>${boxRow(pl, L).map((v, i) => `<td class="${i > 1 ? "n" : ""}">${esc(v)}</td>`).join("")}</tr>`).join("")}<tr class="tot">${boxRow(null, D.T[s]).map((v, i) => `<td class="${i > 1 ? "n" : ""}">${i === 1 ? "Totals" : esc(v)}</td>`).join("")}</tr></table></div>`;
+  d.style.maxWidth = "min(1100px,96vw)";
+  d.innerHTML = `<div class="row"><div class="H" style="font-size:26px;flex:1">${esc(G.t.h.name)} ${D.h} – ${D.a} ${esc(G.t.a.name)}</div><button class="ghost" id="x">Close</button></div>
+    <p class="sub">${esc(G.date || "")} · ${esc(G.level)} · ${Array.from({ length: Math.max(4, G.q) }, (_, i) => `${qLabel(i + 1)} ${D.byQ.h[i] || 0}-${D.byQ.a[i] || 0}`).join(" · ")}</p>
+    <div class="row"><button id="csvG">Box score CSV</button><select id="pz"><option value="post">1080×1350 post</option><option value="wide">1920×1080</option><option value="sq">1080×1080</option></select>${[["final", "Final PNG"], ["half", "Stat line PNG"], ["box", "Box score PNG"], ["lead", "Top performers PNG"]].map(([k, l]) => `<button data-png="${k}">${l}</button>`).join("")}</div>
+    ${tbl("h")}${tbl("a")}`;
+  d.showModal(); $("x").onclick = () => d.close();
+  $("csvG").onclick = () => download(`${G.date || "game"}-${G.t.h.short}-vs-${G.t.a.short}.csv`, gameCsv(G));
+  d.querySelectorAll("[data-png]").forEach((b) => (b.onclick = async () => { const { exportPng } = await import("/pt/hoops/png.js"); try { await exportPng(b.dataset.png, G, P, { size: $("pz").value }); } catch (e) { alert("Couldn't make the image: " + e.message); } }));
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); for (const t of ["players", "games", "team"]) $("t-" + t).style.display = t === b.dataset.t ? "block" : "none"; };
+$("mode").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; mode = b.dataset.m; document.querySelectorAll("#mode button").forEach((x) => x.classList.toggle("on", x === b)); paintPlayers(); };
+$("pt").onclick = (e) => { const h = e.target.closest("[data-k]"); if (h) { sortK = h.dataset.k; return paintPlayers(); } const r = e.target.closest("[data-id]"); if (r) playerLog(r.dataset.id); };
+$("gl").onclick = (e) => { const r = e.target.closest("[data-g]"); if (r) boxView(r.dataset.g); };
+$("lvl").onchange = () => { lvl = $("lvl").value; build(); };
+$("csvP").onclick = () => {
+  const head = ["Number", "Player", "GP", "PTS", "PPG", "REB", "RPG", "OREB", "DREB", "AST", "APG", "STL", "BLK", "TO", "PF", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "FTM", "FTA", "FT%"];
+  const rows = S.players.filter((x) => x.gp).sort((a, b) => b.pts - a.pts).map((x) => [x.pl.n, playerName(x.pl), x.gp, x.pts, per(x, "pts"), x.reb, per(x, "reb"), x.or, x.dr, x.as, per(x, "as"), x.st, x.bk, x.to, x.pf, x.fgm, x.fga, pct(x.fgm, x.fga), x.tpm, x.tpa, pct(x.tpm, x.tpa), x.ftm, x.fta, pct(x.ftm, x.fta)]);
+  download(`${p}-${lvl.toLowerCase().replace(/\s/g, "")}-${P.season}-stats.csv`, csv([head, ...rows]));
+};
+(async () => {
+  $("st").textContent = "Loading games…";
+  P = await loadProg(p);
+  GAMES = await loadGames(P);
+  const lv = [...new Set(GAMES.map((g) => g.level || "Varsity"))]; if (!lv.includes("Varsity")) lv.unshift("Varsity");
+  $("lvl").innerHTML = lv.map((l) => `<option>${esc(l)}</option>`).join("");
+  $("st").textContent = `${GAMES.filter((g) => g.status === "final").length} finished games`;
+  build();
+  if (QS.get("g")) { document.querySelector('[data-t="games"]').click(); boxView(QS.get("g")); }
+})();
+</script>
+</body>
+</html>

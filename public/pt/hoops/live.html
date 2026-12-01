@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0f">
+<title>Live · Ozark Basketball</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<style>
+main{max-width:760px}
+.big{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.big .r{display:flex;align-items:center;gap:12px;padding:6px 0}
+.big .r img{width:48px;height:48px;object-fit:contain}
+.big .r .ph{width:48px;height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center;font:400 16px Anton,Impact;color:#fff}
+.big .r .n{flex:1;font:400 26px Anton,Impact;text-transform:uppercase;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big .r .n small{display:block;font:500 12px -apple-system,Arial;text-transform:none;color:var(--mute)}
+.big .r .s{font:400 56px/1 Anton,Impact}
+.big .st{display:flex;justify-content:space-between;align-items:center;margin-top:8px;color:var(--mute);font-weight:600}
+.big .st b{font:400 28px Anton,Impact;color:#fff}
+.seg{display:flex;gap:6px;margin:12px 0}
+.seg button{flex:1}.seg button.on{background:#fff;color:#000}
+.pbp div{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #222228;font-size:14px}
+.pbp div i{font-style:normal;color:var(--mute);width:78px;flex:0 0 auto}
+.pbp div b{margin-left:auto}
+.gl{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.gl:last-child{border-bottom:0}
+</style>
+</head>
+<body>
+<div id="hd"></div>
+<main id="app"><div class="muted">Loading…</div></main>
+<script type="module">
+import { PROGS, esc, derive, view, qLabel, qLong, fmtClock, playerName, blankLine, sortRoster, evText, logoOf } from "/pt/hoops/hoops.js";
+import { $, urlProg, follow } from "/pt/hoops/ui.js";
+const p = urlProg();
+$("hd").innerHTML = `<header class="top"><img src="/pt/krazo.png" alt="Krazo Media"><div class="H tt">${PROGS[p].label}</div></header>`;
+let P = null, G = null, D = null, SL = null, skew = null, tab = "box", side = "";
+const L = { h: "", a: "" };
+function paint() {
+  const sched = P ? [...P.schedule].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) : [];
+  const schedHtml = `<div class="card"><div class="lbl">${esc(P ? P.season : "")} schedule</div>${sched.map((x) => `<div class="gl"><b style="width:74px">${x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</b><span style="flex:1">${x.site === "A" ? "at" : "vs"} ${esc(x.opp)} <span class="muted">${x.level !== "Varsity" ? esc(x.level) : ""}</span></span>${x.status === "final" ? `<span class="pill fin">${x.res} ${x.us}-${x.them}</span>` : P.live === x.id ? '<span class="pill live">Live</span>' : ""}</div>`).join("") || '<span class="muted">No games yet.</span>'}</div>`;
+  if (!G) { $("app").innerHTML = `<div class="big"><div class="H" style="font-size:26px">No game live right now</div></div>` + schedHtml; return; }
+  const v = view(G, D, SL, Date.now(), skew ? skew.off() : 0);
+  if (!side) side = G.us || "h";
+  const row = (s) => `<div class="r">${L[s] ? `<img src="${L[s]}" alt="">` : `<span class="ph" style="background:${esc(G.t[s].color)}">${esc(G.t[s].short)}</span>`}<div class="n">${esc(G.t[s].name)}<small>Fouls ${s === "h" ? v.fh : v.fa} · Timeouts ${s === "h" ? v.th : v.ta}</small></div><div class="s">${s === "h" ? v.h : v.a}</div></div>`;
+  const ro = sortRoster(G.t[side].roster || []).map((pl) => ({ pl, x: D.P[side][pl.id] || blankLine() })).filter(({ x }) => Object.values(x).some((y) => y));
+  const n = Math.max(4, G.q);
+  $("app").innerHTML = `<div class="big">${row("h")}${row("a")}<div class="st"><span>${G.status === "final" ? "" : qLong(v.q)}</span><b id="clk">${G.status === "final" ? "Final" : fmtClock(v.ms)}</b></div></div>
+    <div class="card scroll"><table class="t"><tr><th></th>${Array.from({ length: n }, (_, i) => `<th class="n">${qLabel(i + 1)}</th>`).join("")}<th class="n">T</th></tr>${["h", "a"].map((s) => `<tr><td>${esc(G.t[s].short)}</td>${Array.from({ length: n }, (_, i) => `<td class="n">${i < G.q ? D.byQ[s][i] || 0 : ""}</td>`).join("")}<td class="n"><b>${D[s]}</b></td></tr>`).join("")}</table></div>
+    <div class="seg"><button data-tab="box" class="${tab === "box" ? "on" : ""}">Box score</button><button data-tab="pbp" class="${tab === "pbp" ? "on" : ""}">Play by play</button></div>
+    ${tab === "box" ? `<div class="seg">${["h", "a"].map((s) => `<button data-side="${s}" class="${side === s ? "on" : ""}">${esc(G.t[s].name)}</button>`).join("")}</div>
+      <div class="card scroll"><table class="t"><tr><th>Player</th><th class="n">PTS</th><th class="n">REB</th><th class="n">AST</th><th class="n">3PT</th><th class="n">PF</th></tr>${ro.map(({ pl, x }) => `<tr><td>#${esc(pl.n)} ${esc(playerName(pl))}</td><td class="n"><b>${x.pts}</b></td><td class="n">${x.reb}</td><td class="n">${x.as}</td><td class="n">${x.tpm}</td><td class="n">${x.pf}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No stats yet.</td></tr>'}</table></div>`
+      : `<div class="card pbp">${[...D.list].reverse().slice(0, 80).map((e) => `<div><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}</span>${e.pts ? `<b>${e.h}–${e.a}</b>` : ""}</div>`).join("") || '<span class="muted">No plays yet.</span>'}</div>`}` + schedHtml;
+}
+$("app").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.tab) tab = b.dataset.tab; if (b.dataset.side) side = b.dataset.side; paint(); };
+follow(p, {
+  prog: (x) => { P = x; paint(); },
+  gameId: (id) => { if (!id) { G = null; paint(); } },
+  game: async (x, sk) => { if (!x) return; skew = sk; G = x; D = derive(G); [L.h, L.a] = await Promise.all([logoOf(G.t.h), logoOf(G.t.a)]); paint(); },
+  sl: (x) => { SL = x; },
+}, { poll: 2000 });
+setInterval(() => { if (G && $("clk") && G.status !== "final") $("clk").textContent = fmtClock(view(G, D, SL, Date.now(), skew ? skew.off() : 0).ms); }, 250);
+</script>
+</body>
+</html>

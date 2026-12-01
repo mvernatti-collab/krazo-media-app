@@ -1,0 +1,46 @@
+/* Krazo Hoops app pages (not the overlay). Dark, touch-first, works on phone, iPad and laptop. */
+:root{--red:#ED1C24;--bg:#0c0c0f;--card:#17171c;--card2:#1e1e24;--line:#2b2b32;--mute:#9a9aa3;--ok:#22c55e;--warn:#f59e0b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:#fff;font-family:-apple-system,Helvetica,Arial,sans-serif}
+body{padding-bottom:env(safe-area-inset-bottom)}
+.H{font-family:Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em;font-weight:400}
+header.top{position:sticky;top:0;z-index:5;background:#0c0c0ff2;border-bottom:1px solid var(--line);padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header.top img{height:28px;display:block}
+header.top .tt{font-size:22px}
+.sp{flex:1}
+main{padding:14px;max-width:1200px;margin:0 auto}
+h2{font:400 28px Anton,Impact,sans-serif;text-transform:uppercase;margin:20px 0 4px}
+.sub{color:var(--mute);margin:0 0 12px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+button,input,select,textarea{font:inherit;color:#fff;background:#24242b;border:1px solid #34343c;border-radius:10px;padding:10px 12px}
+textarea{width:100%;min-height:110px;font:13px Menlo,monospace}
+button{cursor:pointer;font-weight:600}
+button:disabled{cursor:default}
+button.red,.btn.red{background:var(--red);border-color:var(--red)}
+button.ghost{background:transparent}
+button.sm{padding:6px 10px;font-size:13px}
+a.btn{display:inline-block;font-weight:600;color:#fff;background:#24242b;border:1px solid #34343c;border-radius:10px;padding:10px 12px;text-decoration:none}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input{min-width:0}
+input[type=color]{padding:2px;width:46px;height:40px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);font-weight:600;letter-spacing:.04em}
+.lbl{font:700 12px -apple-system,Arial;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:999px;font-weight:700;display:none;z-index:200}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
+.tabs button{background:transparent;border-color:var(--line)}
+.tabs button.on{background:#fff;color:#000;border-color:#fff}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{font:700 11px -apple-system,Arial;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:default}
+table.t th.s{cursor:pointer}
+table.t td{padding:8px 6px;border-bottom:1px solid #222228;white-space:nowrap}
+table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums}
+table.t tr.tot td{font-weight:700;background:#1b1b21}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pill{display:inline-block;font:700 11px -apple-system,Arial;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:#24242b;color:#cfcfd6}
+.pill.live{background:var(--red);color:#fff}.pill.fin{background:#12351f;color:#7ee2a0}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid #0006}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.muted{color:var(--mute)}
+.err{color:#ff9a9a}
+dialog{background:var(--card);color:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;max-width:min(640px,94vw);width:100%}
+dialog::backdrop{background:#000b}

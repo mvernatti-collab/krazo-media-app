@@ -1,0 +1,330 @@
+// Krazo Hoops: shared data model for the basketball pages.
+//
+// Firestore docs (collection pt), each written as pack() = {json, v, sent}:
+//   hoops-prog-<boys|girls>  program: team brand, roster, schedule, opponent library, live game id
+//   hoops-game-<id>          one game: teams + rosters, event list, quarter, clock, on-court, source
+//   hoops-gfx-<id>           graphics director state for that game (what's on screen, auto rules, layout)
+//   hoops-ann-<id>           announcer "send to screen" commands for that game
+//   hoops-ads                sponsor / ad list (shared by both programs)
+//   hoops-img-<key>          one uploaded logo or ad image (data URL) per doc
+//   hoops-access-<prog>      crew share codes per program (flat)
+// Box scores are never stored: they're rebuilt from the event list, so deleting
+// any event fixes every total after it.
+import { read, write, listen } from "/pt/pt-sync.js";
+export { read, write, listen };
+
+export const pack = (s) => ({ json: JSON.stringify(s), v: s.v || Date.now(), sent: Date.now() });
+export const unpack = (d) => { if (!d || !d.json) return null; try { return JSON.parse(d.json); } catch { return null; } };
+
+export const PROGS = { boys: { label: "Boys basketball", short: "Boys", mascot: "Tigers" }, girls: { label: "Girls basketball", short: "Girls", mascot: "Lady Tigers" } };
+export const progOk = (p) => (PROGS[p] ? p : "boys");
+export const DOCS = {
+  prog: (p) => "hoops-prog-" + p, game: (id) => "hoops-game-" + id, gfx: (id) => "hoops-gfx-" + id,
+  ann: (id) => "hoops-ann-" + id, img: (k) => "hoops-img-" + k, access: (p) => "hoops-access-" + p, ads: "hoops-ads",
+};
+export const other = (s) => (s === "h" ? "a" : "h");
+export const uid = (n = 8) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join("");
+// No ?? or ?. anywhere the overlay loads: Production Truck's older WebKit rejects the whole file.
+export const nz = (a, b) => (a === null || a === undefined ? b : a);
+export const esc = (s) => String(nz(s, "")).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+export const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "team";
+
+// ---- Graphics packages ----
+// A package is a starting look; every value can be changed per program (brand) and per game.
+export const PACKAGES = {
+  tiger: { label: "Tiger (black + red)", dark: "#0d0d10", mid: "#17171c", lite: "#24242b", text: "#ffffff", sub: "#b9b9c2", acc: "#ED1C24", font: "Anton" },
+  clean: { label: "Clean (white panels)", dark: "#ffffff", mid: "#f1f1f4", lite: "#e2e2e8", text: "#111114", sub: "#55555f", acc: "#ED1C24", font: "Oswald" },
+  bold: { label: "Bold (team color panels)", dark: "#7a0c10", mid: "#9b1116", lite: "#ED1C24", text: "#ffffff", sub: "#ffd4d6", acc: "#111111", font: "Anton" },
+  night: { label: "Night (navy + gold)", dark: "#0b1530", mid: "#13214a", lite: "#1d2f63", text: "#ffffff", sub: "#a9b6d8", acc: "#f2b51c", font: "Bebas Neue" },
+};
+export const FONTS = ["Anton", "Oswald", "Bebas Neue", "Teko"];
+export const FONT_CSS = "https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;700&family=Bebas+Neue&family=Teko:wght@500;700&display=swap";
+// The look for a game: package, then the program's brand edits, then this game's edits.
+export function theme(brand = {}, over = {}) {
+  const pk = PACKAGES[over.pkg || brand.pkg] || PACKAGES.tiger;
+  const t = { ...pk };
+  for (const src of [brand, over]) for (const k of ["dark", "mid", "lite", "text", "sub", "acc", "font"]) if (src && src[k]) t[k] = src[k];
+  return t;
+}
+
+// ---- Program ----
+export function defaultProg(p) {
+  return {
+    v: 0, prog: p, season: seasonLabel(),
+    team: { name: "Ozark", short: "OZK", mascot: PROGS[p].mascot, color: "#ED1C24", color2: "#0d0d10", logo: "" },
+    brand: { pkg: "tiger", acc: "", font: "", handle: "@ozarkmotigers" },
+    roster: [], schedule: [], opps: {}, live: "",
+  };
+}
+export function seasonLabel(d = new Date()) { const y = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-${String(y + 1).slice(2)}`; }
+export async function loadProg(p) { const x = unpack(await read(DOCS.prog(p)).catch(() => null)); return fillProg(x, p); }
+export function fillProg(x, p) { const d = defaultProg(p); if (!x) return d; return { ...d, ...x, team: { ...d.team, ...(x.team || {}) }, brand: { ...d.brand, ...(x.brand || {}) }, roster: x.roster || [], schedule: x.schedule || [], opps: x.opps || {} }; }
+export async function saveProg(P) { P.v = Date.now(); await write(DOCS.prog(P.prog), pack(P)); return P; }
+export const playerName = (pl) => (pl ? [pl.f, pl.l].filter(Boolean).join(" ") || "#" + pl.n : "");
+export const shortName = (pl) => (pl ? pl.l || pl.f || "#" + pl.n : "");
+// "23 Jake Miller G Sr 6-2" lines or CSV rows → players. Accepts commas or tabs.
+export function parseRoster(text) {
+  const out = [];
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.trim(); if (!line || /^(#|no|num|number)\b.*name/i.test(line)) continue;
+    let parts = line.includes(",") || line.includes("\t") ? line.split(/[,\t]/).map((x) => x.trim()) : null;
+    let n = "", f = "", l = "", pos = "", yr = "", ht = "";
+    if (parts && parts.length >= 3) { [n, f, l, pos = "", yr = "", ht = ""] = parts; }
+    else {
+      const m = line.match(/^#?(\d{1,2})\s*[-.)]?\s+(.+)$/); if (!m) continue; n = m[1];
+      const words = m[2].split(/\s+/);
+      const tail = []; while (words.length > 2 && /^(G|F|C|PG|SG|SF|PF|G\/F|F\/C|Fr|So|Jr|Sr|\d-\d{1,2}|\d'\d{1,2}"?)$/i.test(words[words.length - 1])) tail.unshift(words.pop());
+      f = words.shift() || ""; l = words.join(" ");
+      for (const t of tail) { if (/^(Fr|So|Jr|Sr)$/i.test(t)) yr = t; else if (/\d/.test(t)) ht = t; else pos = t.toUpperCase(); }
+    }
+    n = String(n).replace(/^#/, "").trim(); if (!/^\d{1,2}$/.test(n) && n !== "00") continue;
+    out.push({ id: uid(6), n, f, l, pos, yr, ht, bio: "" });
+  }
+  return out;
+}
+export const sortRoster = (r) => [...r].sort((a, b) => (+a.n - +b.n) || String(a.n).length - String(b.n).length);
+
+// ---- Game ----
+export const QLEN = 8 * 60000, OTLEN = 4 * 60000;
+export function newGame(P, entry) {
+  const opp = (entry.oppKey && P.opps[entry.oppKey]) || { name: entry.opp || "Opponent", short: (entry.opp || "OPP").slice(0, 4).toUpperCase(), color: "#1F4FA0", logo: "", roster: [] };
+  const us = { name: P.team.name, short: P.team.short, color: P.team.color, logo: P.team.logo, mascot: P.team.mascot, roster: sortRoster(P.roster).map((x) => ({ ...x })) };
+  const them = { name: opp.name, short: opp.short, color: opp.color, logo: opp.logo || "", mascot: opp.mascot || "", roster: sortRoster(opp.roster || []).map((x) => ({ ...x })), key: entry.oppKey || "" };
+  const usSide = entry.site === "A" ? "a" : "h";
+  return {
+    v: Date.now(), id: entry.id, prog: P.prog, date: entry.date || "", time: entry.time || "", level: entry.level || "Varsity", site: entry.site || "H",
+    us: usSide, t: usSide === "h" ? { h: us, a: them } : { h: them, a: us },
+    ev: [], q: 1, qlen: QLEN, otlen: OTLEN, clock: { ms: QLEN, run: false, at: 0 }, arrow: "", on: { h: [], a: [] },
+    status: "pre", src: "ipad", sl: "", tol: 5, title: entry.title || "",
+  };
+}
+export const teamSide = (G, s) => G.t[s];
+export const usSide = (G) => G.us || "h";
+export const qLabel = (q) => (q <= 4 ? "Q" + q : q === 5 ? "OT" : "OT" + (q - 4));
+export const qLong = (q) => (q <= 4 ? ["1st", "2nd", "3rd", "4th"][q - 1] + " quarter" : q === 5 ? "Overtime" : (q - 4) + "OT");
+export const periodLen = (G, q) => (q <= 4 ? G.qlen || QLEN : G.otlen || OTLEN);
+export function clockLeft(c, now = Date.now()) { if (!c) return 0; return c.run ? Math.max(0, c.ms - Math.max(0, now - c.at)) : Math.max(0, c.ms); }
+export function fmtClock(ms) {
+  if (ms < 60000) { const t = Math.floor(ms / 100) / 10; return t.toFixed(1); }
+  const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+export const findPlayer = (G, s, pid) => (G.t[s].roster || []).find((x) => x.id === pid) || null;
+
+// Event kinds. Each event: {i, k, s, p, q, c, at} (p = player id or "" for team).
+export const EVK = {
+  "2": { l: "2PT made", pts: 2, short: "2PT" }, "3": { l: "3PT made", pts: 3, short: "3PT" }, "1": { l: "Free throw made", pts: 1, short: "FT" },
+  "2x": { l: "2PT missed", short: "2PT miss" }, "3x": { l: "3PT missed", short: "3PT miss" }, "1x": { l: "Free throw missed", short: "FT miss" },
+  or: { l: "Off. rebound", short: "OREB" }, dr: { l: "Def. rebound", short: "DREB" }, as: { l: "Assist", short: "AST" }, st: { l: "Steal", short: "STL" },
+  bk: { l: "Block", short: "BLK" }, to: { l: "Turnover", short: "TO" }, pf: { l: "Foul", short: "FOUL" }, tf: { l: "Technical", short: "TECH" },
+  tm: { l: "Timeout", short: "TIMEOUT" }, adj: { l: "Score adjust", short: "ADJ" },
+};
+export const blankLine = () => ({ pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, or: 0, dr: 0, reb: 0, as: 0, st: 0, bk: 0, to: 0, pf: 0, tf: 0 });
+function addTo(L, e) {
+  switch (e.k) {
+    case "2": L.fgm++; L.fga++; L.pts += 2; break; case "3": L.fgm++; L.fga++; L.tpm++; L.tpa++; L.pts += 3; break;
+    case "1": L.ftm++; L.fta++; L.pts += 1; break; case "2x": L.fga++; break; case "3x": L.fga++; L.tpa++; break; case "1x": L.fta++; break;
+    case "or": L.or++; L.reb++; break; case "dr": L.dr++; L.reb++; break; case "as": L.as++; break; case "st": L.st++; break;
+    case "bk": L.bk++; break; case "to": L.to++; break; case "pf": L.pf++; break; case "tf": L.tf++; L.pf++; break;
+  }
+}
+// Rebuild everything from the event list.
+export function derive(G) {
+  const sc = { h: 0, a: 0 }, byQ = { h: [], a: [] }, fouls = { h: {}, a: {} }, tos = { h: 0, a: 0 };
+  const P = { h: {}, a: {} }, T = { h: blankLine(), a: blankLine() };
+  for (const s of ["h", "a"]) for (const pl of G.t[s].roster || []) P[s][pl.id] = blankLine();
+  let run = { s: "", n: 0, o: 0 }, best = { h: 0, a: 0 }, lead = { h: 0, a: 0 }, changes = 0, ties = 0, prevLeader = "";
+  const list = [];
+  for (const e of G.ev || []) {
+    const q = e.q || 1, qi = q - 1, k = EVK[e.k] || {};
+    let pts = 0;
+    if (e.k === "adj") { pts = e.n || 0; sc[e.s] = Math.max(0, sc[e.s] + pts); }
+    else if (k.pts) pts = k.pts;
+    if (e.k !== "adj" && pts) sc[e.s] += pts;
+    if (pts) {
+      byQ[e.s][qi] = (byQ[e.s][qi] || 0) + pts;
+      if (pts > 0) { if (run.s === e.s) run.n += pts; else run = { s: e.s, n: pts, o: 0 }; }
+      lead.h = Math.max(lead.h, sc.h - sc.a); lead.a = Math.max(lead.a, sc.a - sc.h);
+      const ld = sc.h > sc.a ? "h" : sc.a > sc.h ? "a" : "";
+      if (ld && prevLeader && ld !== prevLeader) changes++;
+      if (!ld && pts > 0) ties++;
+      if (ld) prevLeader = ld;
+    }
+    if (e.k === "tm") tos[e.s]++;
+    if ((e.k === "pf" || e.k === "tf") && e.p) { const b = Math.min(q, 4); fouls[e.s][b] = (fouls[e.s][b] || 0) + 1; }
+    if (e.k !== "tm" && e.k !== "adj") { addTo(T[e.s], e); if (e.p && P[e.s][e.p]) addTo(P[e.s][e.p], e); else if (e.p) { P[e.s][e.p] = blankLine(); addTo(P[e.s][e.p], e); } }
+    list.push({ ...e, pts, h: sc.h, a: sc.a, run: { ...run } });
+  }
+  for (const s of ["h", "a"]) best[s] = 0;
+  // biggest run each side
+  let cur = { s: "", n: 0 };
+  for (const e of list) if (e.pts > 0) { if (cur.s === e.s) cur.n += e.pts; else cur = { s: e.s, n: e.pts }; best[cur.s] = Math.max(best[cur.s], cur.n); }
+  return { h: sc.h, a: sc.a, byQ, fouls, tos, P, T, list, run, bestRun: best, lead, changes, ties };
+}
+export const teamFouls = (D, s, q) => D.fouls[s][Math.min(q, 4)] || 0;
+export const inBonus = (D, s, q) => teamFouls(D, other(s), q) >= 5; // s shoots bonus free throws
+export const pct = (m, a) => (a ? Math.round((m / a) * 100) + "%" : "—");
+export const lineStr = (L) => `${L.pts} PTS${L.reb ? " · " + L.reb + " REB" : ""}${L.as ? " · " + L.as + " AST" : ""}${L.st ? " · " + L.st + " STL" : ""}${L.bk ? " · " + L.bk + " BLK" : ""}`;
+export function leaders(G, D, s, n = 3, key = "pts") {
+  return (G.t[s].roster || []).map((pl) => ({ pl, L: D.P[s][pl.id] || blankLine() })).filter((x) => x.L[key] > 0).sort((a, b) => b.L[key] - a.L[key] || b.L.reb - a.L.reb).slice(0, n);
+}
+export function evText(G, e) {
+  const k = EVK[e.k] || { l: e.k }, pl = e.p ? findPlayer(G, e.s, e.p) : null;
+  const who = pl ? `#${pl.n} ${shortName(pl)}` : G.t[e.s].short;
+  if (e.k === "adj") return `${G.t[e.s].short} score adjust ${e.n > 0 ? "+" : ""}${e.n}`;
+  if (e.k === "tm") return `Timeout ${G.t[e.s].short}`;
+  return `${who} · ${k.l}`;
+}
+
+// ---- Score source: ScoreLink+ (through the relay) or the iPad ----
+// The relay writes pt/scorelink-live-<code> = {json, topic, sent, v}. Field names
+// depend on the ScoreLink+ sport template, so this looks for the usual names and
+// reports what it couldn't find. Once a real sample arrives the regexes get pinned down.
+export const STALE_MS = 10000;
+function flat(o, pre = "", out = {}) {
+  if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) flat(v, pre ? pre + "." + k : k, out);
+  else out[pre] = o;
+  return out;
+}
+const num = (v) => { const n = parseInt(String(nz(v, "")).replace(/[^\d-]/g, ""), 10); return Number.isFinite(n) ? n : null; };
+function clockMs(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const s = String(v).trim();
+  let m = s.match(/^(\d{1,2}):(\d{2})(?:\.(\d))?$/); if (m) return (+m[1] * 60 + +m[2]) * 1000 + (m[3] ? +m[3] * 100 : 0);
+  m = s.match(/^(\d{1,2})\.(\d)$/); if (m) return +m[1] * 1000 + +m[2] * 100;
+  m = s.match(/^\d+$/); if (m) { const n = +s; return n > 2000 ? n : n * 1000; }
+  return null;
+}
+export function parseScoreLink(doc) {
+  if (!doc) return null;
+  let raw = doc.json; try { raw = JSON.parse(doc.json); } catch {}
+  const f = flat(typeof raw === "object" ? raw : { value: raw });
+  const keys = Object.keys(f);
+  const pick = (re, not) => { const k = keys.find((x) => re.test(x) && !(not && not.test(x))); return k === undefined ? undefined : f[k]; };
+  const out = {
+    h: num(pick(/home.*(score|points|pts)|(score|points).*home|^hs$|hscore/i, /foul|time|shot/i)),
+    a: num(pick(/(guest|visit|away).*(score|points|pts)|(score|points).*(guest|visit|away)|^gs$|vscore|gscore/i, /foul|time|shot/i)),
+    clock: clockMs(pick(/(game)?clock|time.?(left|rem)|^time$|main.?time/i, /shot|out|tol|timeout/i)),
+    q: num(pick(/period|quarter|qtr|half|^per$/i)),
+    fh: num(pick(/home.*foul|foul.*home/i)), fa: num(pick(/(guest|visit|away).*foul|foul.*(guest|visit|away)/i)),
+    th: num(pick(/home.*(tol|timeout)|(tol|timeout).*home/i)), ta: num(pick(/(guest|visit|away).*(tol|timeout)|(tol|timeout).*(guest|visit|away)/i)),
+    run: (() => { const v = pick(/run|clock.?(state|status|running)/i); return v === undefined ? null : /^(1|true|run|running|on|start)/i.test(String(v)); })(),
+    sent: +doc.sent || 0, keys,
+  };
+  out.ok = out.h !== null && out.a !== null;
+  return out;
+}
+// What to show: the scoreboard when it's the chosen source and fresh, otherwise the iPad.
+export function view(G, D, SL, now = Date.now(), skew = 0) {
+  const ipad = { src: "ipad", h: D.h, a: D.a, q: G.q, ms: clockLeft(G.clock, now - skew), run: !!(G.clock && G.clock.run), fh: teamFouls(D, "h", G.q), fa: teamFouls(D, "a", G.q), th: (G.tol || 5) - D.tos.h, ta: (G.tol || 5) - D.tos.a };
+  if (G.src !== "scorelink" || !SL || !SL.ok) return ipad;
+  if (now - skew - SL.sent > STALE_MS) return { ...ipad, stale: true };
+  return { src: "board", h: SL.h, a: SL.a, q: SL.q || G.q, ms: nz(SL.clock, ipad.ms), run: nz(SL.run, ipad.run), fh: nz(SL.fh, ipad.fh), fa: nz(SL.fa, ipad.fa), th: nz(SL.th, ipad.th), ta: nz(SL.ta, ipad.ta) };
+}
+
+// Clock-skew correction between devices (same approach as wrestling).
+export function makeSkew() {
+  let best = null, at = 0;
+  return { see(sent) { if (!sent) return; const off = Date.now() - sent, t = Date.now(); if (Math.abs(off) > 120000) return; if (best === null || off < best || t - at > 60000) { best = off; at = t; } }, off() { return best === null ? 0 : best; } };
+}
+
+// ---- Images (logos, ads) ----
+const imgCache = {};
+export async function imgSrc(ref) {
+  if (!ref) return "";
+  if (!ref.startsWith("doc:")) return ref;
+  const k = ref.slice(4).split("?")[0];
+  if (!(k in imgCache)) imgCache[k] = read(DOCS.img(k)).then((d) => (d && d.img) || "").catch(() => "");
+  return imgCache[k];
+}
+export const OZARK_LOGO = "/pt/wrestle/img/ozark-paw.png";
+export const logoOf = (team) => imgSrc((team && team.logo) || (team && /^ozark$/i.test(team.name || "") ? OZARK_LOGO : ""));
+export async function saveImage(dataUrl, key = uid(8)) { await write(DOCS.img(key), { img: dataUrl, v: Date.now() }); imgCache[key] = Promise.resolve(dataUrl); return "doc:" + key + "?" + Date.now(); }
+export function shrinkImage(file, max = 300) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/png")); };
+    img.onerror = rej; img.src = url;
+  });
+}
+
+// ---- Graphics state ----
+export const AUTO = {
+  three: { l: "Made 3-pointer", d: "THREE! stinger with the shooter" },
+  score: { l: "Scorer tag", d: "Small tag over the scorebug after every basket" },
+  mile: { l: "Point milestones", d: "Player reaches 10, 20, 30 points" },
+  run: { l: "Scoring runs", d: "A team scores 8 or more in a row" },
+  foul: { l: "Foul trouble", d: "A player picks up a 4th or 5th foul" },
+  tm: { l: "Timeouts", d: "Timeout tag with timeouts left" },
+};
+export const CARDS = { open: "Matchup", stats: "Team stats", lead: "Leaders", boxh: "Box score (home)", boxa: "Box score (away)", half: "Halftime", fin: "Final", ad: "Full-screen ad" };
+export function blankGfx() {
+  return {
+    v: 0, show: { bug: true, spon: false, lt: false, card: "" }, lt: { title: "", sub: "" }, ad: "",
+    auto: { three: "auto", score: "auto", mile: "auto", run: "auto", foul: "ask", tm: "auto" }, pause: false, ann: true,
+    layout: { pos: "bc", scale: 1, x: 0, y: 0 }, look: {}, fire: { n: 0 },
+  };
+}
+export function fillGfx(g) { const b = blankGfx(); if (!g) return b; return { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, auto: { ...b.auto, ...(g.auto || {}) }, layout: { ...b.layout, ...(g.layout || {}) }, look: g.look || {}, fire: g.fire || { n: 0 } }; }
+
+// Auto-graphic triggers for one new event (given the derived state after it).
+export function triggers(G, D, e, prevList) {
+  const out = [];
+  const pl = e.p ? findPlayer(G, e.s, e.p) : null, L = pl ? D.P[e.s][e.p] : null;
+  const k = EVK[e.k] || {};
+  if (k.pts && e.k !== "adj") {
+    if (e.k === "3") out.push({ kind: "three", s: e.s, p: e.p });
+    out.push({ kind: "score", s: e.s, p: e.p, ek: e.k });
+    if (L) for (const m of [10, 20, 30, 40]) if (L.pts >= m && L.pts - k.pts < m) out.push({ kind: "mile", s: e.s, p: e.p, n: m });
+    const last = D.list[D.list.length - 1];
+    if (last && last.run.s === e.s && [8, 12, 16, 20].some((t) => last.run.n >= t && last.run.n - k.pts < t)) out.push({ kind: "run", s: e.s, n: last.run.n });
+  }
+  if ((e.k === "pf" || e.k === "tf") && L && (L.pf === 4 || L.pf === 5)) out.push({ kind: "foul", s: e.s, p: e.p, n: L.pf });
+  if (e.k === "tm") out.push({ kind: "tm", s: e.s, left: (G.tol || 5) - D.tos[e.s] });
+  return out;
+}
+
+// ---- Season stats from finished games ----
+export async function loadGames(P, { all = false } = {}) {
+  const ids = P.schedule.filter((x) => all || x.status === "final" || x.status === "live").map((x) => x.id);
+  const games = await Promise.all(ids.map((id) => read(DOCS.game(id)).then(unpack).catch(() => null)));
+  return games.filter(Boolean);
+}
+export function seasonStats(P, games) {
+  const map = new Map(); // player id → totals
+  for (const pl of P.roster) map.set(pl.id, { pl, gp: 0, ...blankLine(), log: [] });
+  let W = 0, L = 0, pf = 0, pa = 0; const team = blankLine(), opp = blankLine();
+  const done = games.filter((g) => g.status === "final");
+  for (const G of done) {
+    const D = derive(G), s = usSide(G), o = other(s);
+    if (D[s] > D[o]) W++; else if (D[s] < D[o]) L++;
+    pf += D[s]; pa += D[o];
+    for (const k of Object.keys(team)) { team[k] += D.T[s][k]; opp[k] += D.T[o][k]; }
+    for (const gp of G.t[s].roster || []) {
+      const Lg = D.P[s][gp.id]; if (!Lg) continue;
+      const played = Object.values(Lg).some((v) => v > 0) || (G.on && (G.on[s] || []).includes(gp.id));
+      if (!map.has(gp.id)) map.set(gp.id, { pl: gp, gp: 0, ...blankLine(), log: [] });
+      const x = map.get(gp.id); if (!played) continue;
+      x.gp++; for (const k of Object.keys(Lg)) x[k] += Lg[k];
+      x.log.push({ id: G.id, date: G.date, opp: G.t[o].name, res: (D[s] > D[o] ? "W " : D[s] < D[o] ? "L " : "T ") + D[s] + "-" + D[o], L: Lg });
+    }
+  }
+  return { players: [...map.values()], W, L, gp: done.length, pf, pa, team, opp };
+}
+export const per = (x, k) => (x.gp ? (x[k] / x.gp).toFixed(1) : "0.0");
+
+// ---- CSV ----
+export function csv(rows) { return rows.map((r) => r.map((v) => { const s = String(nz(v, "")); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(",")).join("\n"); }
+export function download(name, text, type = "text/csv") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+export const BOX_HEAD = ["#", "Player", "PTS", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "FTM", "FTA", "FT%", "OREB", "DREB", "REB", "AST", "STL", "BLK", "TO", "PF"];
+export const boxRow = (pl, L) => [pl ? pl.n : "", pl ? playerName(pl) : "Team", L.pts, L.fgm, L.fga, pct(L.fgm, L.fga), L.tpm, L.tpa, pct(L.tpm, L.tpa), L.ftm, L.fta, pct(L.ftm, L.fta), L.or, L.dr, L.reb, L.as, L.st, L.bk, L.to, L.pf];
+export function gameCsv(G) {
+  const D = derive(G), rows = [[`${G.t.h.name} ${D.h} - ${D.a} ${G.t.a.name}`, G.date || ""], []];
+  for (const s of ["h", "a"]) {
+    rows.push([G.t[s].name]); rows.push(BOX_HEAD);
+    for (const pl of G.t[s].roster || []) { const L = D.P[s][pl.id]; if (L && Object.values(L).some((v) => v)) rows.push(boxRow(pl, L)); }
+    rows.push(boxRow(null, D.T[s]).map((v, i) => (i === 1 ? "Totals" : v))); rows.push([]);
+  }
+  rows.push(["Play by play"]); rows.push(["Qtr", "Clock", "Event", G.t.h.short, G.t.a.short]);
+  for (const e of D.list) rows.push([qLabel(e.q), fmtClock(e.c || 0), evText(G, e), e.h, e.a]);
+  return csv(rows);
+}
