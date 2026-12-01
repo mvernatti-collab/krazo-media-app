@@ -132,6 +132,7 @@ function hub() {
   renderLinks($("ol"), [
     { title: "Wrestling explainer clips", who: "Rules, scoring and penalty clips for the stream", url: location.origin + "/pt/control.html" },
     { title: "PT browser check", who: "Tests what Production Truck's browser supports", url: location.origin + "/pt/diag.html", noqr: true },
+    { title: "ScoreLink+ relay", who: "Download to a laptop on the ScoreLink+ network, open in Chrome · sends scoreboard data", url: location.origin + "/pt/scorelink/scorelink-relay.html", noqr: true, download: true },
   ], toast);
   $("reset").onclick = async () => {
     if (!confirm("Make new crew links? Anyone using the old scorer, clock or graphics links will need the new ones.")) return;

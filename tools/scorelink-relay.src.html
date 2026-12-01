@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScoreLink+ Relay · Krazo Media</title>
+<style>
+:root{--red:#ED1C24;--bg:#0c0c0f;--card:#17171c;--line:#2b2b32;--mute:#9a9aa3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font-family:-apple-system,Helvetica,Arial,sans-serif}
+header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font:800 20px -apple-system,Arial;letter-spacing:.02em;text-transform:uppercase}
+main{max-width:1000px;margin:0 auto;padding:14px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.lbl{font:700 12px -apple-system,Arial;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,button{font:inherit;color:#fff;background:#24242b;border:1px solid #34343c;border-radius:10px;padding:10px 12px}
+button{cursor:pointer;font-weight:700}
+button.red{background:var(--red);border-color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+.pill{font:700 11px -apple-system,Arial;letter-spacing:.06em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:#222229;color:#bbb}
+.pill.ok{background:#12351f;color:#7ee2a0}.pill.warn{background:#3a2e10;color:#ffd27a}.pill.bad{background:#3a1414;color:#ff9a9a}
+.help{color:var(--mute);font-size:14px;line-height:1.5}
+.help ol{margin:6px 0 0 18px;padding:0}
+.topic{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.topic .t{font:700 14px Menlo,monospace;display:flex;gap:10px;align-items:center}
+.topic .t span{color:var(--mute);font-weight:400}
+pre{background:#0e0e12;border:1px solid var(--line);border-radius:10px;padding:10px;max-height:260px;overflow:auto;font:12px Menlo,monospace;white-space:pre-wrap;word-break:break-all;margin:8px 0 0}
+#log{font:12px Menlo,monospace;color:#cfcfd6;max-height:140px;overflow:auto;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header><b>ScoreLink+ relay</b><span class="pill" id="pSL">ScoreLink: not connected</span><span class="pill" id="pUp">Krazo: idle</span></header>
+<main>
+  <div class="card help">
+    <div class="lbl">Before you start</div>
+    Open this file in <b>Chrome</b> on a laptop that is on the <b>same network as the ScoreLink+</b> and also has internet.
+    <ol>
+      <li>Find the ScoreLink+ address on its little screen (page 1, the <b>eth0</b> or <b>wlan0</b> number, like 192.168.1.8).</li>
+      <li>In the ScoreLink+ settings page (type that address into Chrome, sign in as <b>scorelink / scorelink</b>), make sure the <b>local MQTT server</b> is turned on.</li>
+      <li>Type the address below and press <b>Connect</b>. If Chrome asks to allow access to devices on your local network, choose <b>Allow</b>.</li>
+      <li>No game going? Hold the ScoreLink+ button about 3 seconds until it says <b>Starting Emulate</b> to send practice data.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <div class="lbl">ScoreLink+</div>
+    <div class="row">
+      <input id="ip" placeholder="ScoreLink+ address, e.g. 192.168.1.8" style="flex:1 1 240px">
+      <input id="port" value="8083" style="width:90px" aria-label="Port">
+      <button id="go" class="red">Connect</button>
+      <button id="stop" disabled>Disconnect</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Send to Krazo Media</div>
+    <div class="row">
+      <button id="sample" disabled>Send a data sample</button>
+      <span class="help">Sends the last few messages so the graphics can be matched to your scoreboard. Do this once per sport.</span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input id="code" placeholder="Event code (from the hub)" style="flex:0 1 220px">
+      <button id="live" disabled>Start live feed</button>
+      <span class="help">Streams clock and score to the stream graphics while this page stays open.</span>
+    </div>
+    <div id="log" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Live data from the ScoreLink+</div>
+    <div id="topics" class="help">Nothing yet. Connect above.</div>
+  </div>
+</main>
+
+<script>/*MQTT_JS*/</script>
+<script>
+(function () {
+  var KEY = "AIzaSyCz0pCY92VlNOWlKiCYlXc7Qd98QSTXaU8";
+  var BASE = "https://firestore.googleapis.com/v1/projects/krazo-media-app/databases/(default)/documents/pt/";
+  var $ = function (id) { return document.getElementById(id); };
+  var client = null, topics = {}, liveCode = "", liveTimer = 0, pending = null, sentCount = 0;
+  try { $("ip").value = localStorage.getItem("slr-ip") || ""; $("code").value = localStorage.getItem("slr-code") || ""; } catch (e) {}
+
+  function log(t) { var d = new Date().toLocaleTimeString(); $("log").textContent = d + "  " + t + "\n" + $("log").textContent.slice(0, 4000); }
+  function pill(id, cls, text) { $(id).className = "pill " + cls; $(id).textContent = text; }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+
+  // Firestore REST write of a flat doc (strings / numbers / booleans).
+  function put(id, obj) {
+    var f = {};
+    Object.keys(obj).forEach(function (k) { var v = obj[k];
+      f[k] = typeof v === "number" ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }) : typeof v === "boolean" ? { booleanValue: v } : { stringValue: String(v) }; });
+    return fetch(BASE + encodeURIComponent(id) + "?key=" + KEY, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields: f }) })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r; });
+  }
+
+  function paint() {
+    var keys = Object.keys(topics).sort();
+    if (!keys.length) return;
+    $("topics").innerHTML = keys.map(function (k) { var t = topics[k];
+      return '<div class="topic"><div class="t">' + esc(k) + ' <span>' + t.count + ' messages · ' + (t.rate || 0).toFixed(1) + '/s</span></div><pre>' + esc(t.pretty) + '</pre></div>'; }).join("");
+  }
+  setInterval(function () { var now = Date.now(); Object.keys(topics).forEach(function (k) { var t = topics[k]; t.rate = t.win.filter(function (x) { return now - x < 5000; }).length / 5; }); paint(); }, 1000);
+
+  $("go").onclick = function () {
+    var ip = $("ip").value.trim(), port = $("port").value.trim() || "8083";
+    if (!/^[\w.\-]+$/.test(ip)) { alert("Type the ScoreLink+ address, like 192.168.1.8"); return; }
+    try { localStorage.setItem("slr-ip", ip); } catch (e) {}
+    if (client) client.end(true);
+    pill("pSL", "warn", "ScoreLink: connecting…");
+    client = mqtt.connect("ws://" + ip + ":" + port + "/mqtt", { reconnectPeriod: 3000, connectTimeout: 8000, clientId: "krazo-relay-" + Math.random().toString(16).slice(2, 8) });
+    client.on("connect", function () {
+      pill("pSL", "ok", "ScoreLink: connected"); log("Connected to " + ip + ":" + port);
+      client.subscribe(["bot/+/json", "bot/+/sbdata"]);
+      $("stop").disabled = false; $("sample").disabled = false; $("live").disabled = false;
+    });
+    client.on("reconnect", function () { pill("pSL", "warn", "ScoreLink: reconnecting…"); });
+    client.on("error", function (e) { pill("pSL", "bad", "ScoreLink: error"); log("ScoreLink error: " + (e && e.message || e)); });
+    client.on("close", function () { if (client) pill("pSL", "bad", "ScoreLink: not connected"); });
+    client.on("message", function (topic, buf) {
+      var text = buf.toString(), t = topics[topic] || (topics[topic] = { count: 0, win: [], last: [], pretty: "" });
+      t.count++; t.win.push(Date.now()); if (t.win.length > 200) t.win.shift();
+      t.last.push(text); if (t.last.length > 8) t.last.shift();
+      try { t.pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (e) { t.pretty = text; }
+      if (liveCode && /\/json$/.test(topic)) { pending = { topic: topic, text: text }; }
+    });
+  };
+  $("stop").onclick = function () { if (client) { var c = client; client = null; c.end(true); } pill("pSL", "", "ScoreLink: not connected"); this.disabled = true; };
+
+  $("sample").onclick = function () {
+    var keys = Object.keys(topics);
+    if (!keys.length) { alert("No data yet. Is a game or Emulate running?"); return; }
+    var pack = {}; keys.forEach(function (k) { pack[k] = topics[k].last; });
+    var id = "scorelink-sample-" + new Date().toISOString().replace(/[:.]/g, "-");
+    pill("pUp", "warn", "Krazo: sending…");
+    put(id, { json: JSON.stringify(pack), sent: Date.now(), topics: keys.join(" ") })
+      .then(function () { pill("pUp", "ok", "Krazo: sample sent"); log("Sample sent (" + keys.length + " topics) as " + id); })
+      .catch(function (e) { pill("pUp", "bad", "Krazo: send failed"); log("Couldn't send the sample: " + e.message + ". Check this laptop's internet."); });
+  };
+
+  // Live feed: newest JSON message, at most 4 writes a second.
+  $("live").onclick = function () {
+    if (liveCode) { liveCode = ""; clearInterval(liveTimer); this.textContent = "Start live feed"; pill("pUp", "", "Krazo: idle"); log("Live feed stopped"); return; }
+    var code = $("code").value.trim().toLowerCase();
+    if (!/^[a-z0-9-]{3,40}$/.test(code)) { alert("Enter the event code from the hub."); return; }
+    try { localStorage.setItem("slr-code", code); } catch (e) {}
+    liveCode = code; this.textContent = "Stop live feed"; sentCount = 0; log("Live feed started for " + code);
+    liveTimer = setInterval(function () {
+      if (!pending) return; var p = pending; pending = null;
+      put("scorelink-live-" + liveCode, { json: p.text, topic: p.topic, sent: Date.now(), v: Date.now() })
+        .then(function () { sentCount++; pill("pUp", "ok", "Krazo: live · " + sentCount + " updates"); })
+        .catch(function (e) { pill("pUp", "bad", "Krazo: send failed"); log("Live send failed: " + e.message); });
+    }, 250);
+  };
+})();
+</script>
+</body>
+</html>
