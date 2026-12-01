@@ -94,6 +94,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:mani
 <script type="module">
 import { PROGS, DOCS, read, write, listen, pack, unpack, esc, uid, derive, EVK, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
+import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
 import { $, QS, urlProg, toast, follow } from "/pt/hoops/ui.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${LINK_CSS}</style>`);
@@ -216,7 +217,7 @@ function shell() {
   <div id="bot"><span id="dot" class="ok"></span><div id="log"></div><button class="big" id="undo">Undo</button><button class="big ghost" id="menu">☰ Game</button></div>`;
   $("acts").innerHTML = ACTS.map(([k, a, b, c]) => `<button data-k="${k}" class="${c}">${a}${b ? `<small>${b}</small>` : ""}</button>`).join("");
   $("acts").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) tapAct(b.dataset.k); };
-  for (const id of ["colL", "colR"]) $(id).onclick = (e) => { const t = e.target.closest("[data-p]"); if (t) { if (t.dataset.p === "+") return quickAdd(t.dataset.s); tapPlayer(t.dataset.s, t.dataset.p); } };
+  for (const id of ["colL", "colR"]) $(id).onclick = (e) => { const t = e.target.closest("[data-p]"); if (t) { if (t.dataset.p === "+") return quickAdd(t.dataset.s); if (t.dataset.p === "scan") return scanTeam(t.dataset.s); tapPlayer(t.dataset.s, t.dataset.p); } };
   $("top").onclick = (e) => { const b = e.target.closest("[data-to]"); if (b) timeout(b.dataset.to); };
   $("clk").onclick = clockToggle; $("cM").onclick = () => nudge(-1000); $("cP").onclick = () => nudge(1000); $("cSet").onclick = setClock;
   $("qNext").onclick = nextQ; $("qPrev").onclick = () => { if (G.q > 1 && confirm(`Go back to ${qLong(G.q - 1).toLowerCase()}? (Events stay where they are.)`)) change(() => { G.q--; G.clock = { ms: 0, run: false, at: 0 }; }); };
@@ -257,8 +258,8 @@ function tiles(s) {
     const cls = ["pl", on.includes(x.id) ? "on" : "", Lx.pf >= 5 ? "f5" : Lx.pf >= 4 ? "f4" : "", sel && sel.s === s && sel.p === x.id ? "sel" : "", hintTeam && !(ask.not === x.id) ? "hint" : "", subMode === s ? "subm" : ""].join(" ");
     return `<button class="${cls}" style="--tc:${esc(t.color)}" data-s="${s}" data-p="${x.id}"><span class="n">${esc(x.n)}</span><span class="l">${esc(shortName(x))}</span><span class="x">${Lx.pts}p · ${Lx.pf}f</span></button>`;
   }).join("") + `<button class="pl team ${sel && sel.s === s && sel.p === "" ? "sel" : ""} ${hintTeam && ask.kind === "reb" ? "hint" : ""}" data-s="${s}" data-p=""><span class="n" style="font-size:18px">TEAM</span><span class="x">${esc(t.short)}</span></button>
-    <button class="pl add" data-s="${s}" data-p="+"><span class="n" style="font-size:22px">+</span><span class="x">Add #</span></button>`;
-  const n = list.length + 2, rows = Math.max(5, Math.ceil(n / 3));
+    <button class="pl add" data-s="${s}" data-p="+"><span class="n" style="font-size:22px">+</span><span class="x">Add #</span></button>${(t.roster || []).length < 5 ? `<button class="pl add" data-s="${s}" data-p="scan"><span class="n" style="font-size:22px">📷</span><span class="x">Scan roster</span></button>` : ""}`;
+  const n = list.length + ((t.roster || []).length < 5 ? 3 : 2), rows = Math.max(5, Math.ceil(n / 3));
   return { html, rows };
 }
 function paint() {
@@ -301,6 +302,19 @@ function quickAdd(s) {
   change(() => (G.t[s].roster = sortRoster([...(G.t[s].roster || []), x])));
 }
 
+// Scan a roster sheet into this game (tournaments). Players already on the roster by
+// number keep their stats; an opponent's scan is also saved to the opponent library.
+function scanTeam(s) {
+  openScan({ title: "Scan " + G.t[s].name + " roster", onDone: async (list) => {
+    const cur = (G.t[s].roster || []).map((x) => ({ ...x })), byN = new Map(cur.map((x) => [x.n, x]));
+    let added = 0;
+    for (const x of list) { const y = x.n && byN.get(x.n); if (y) Object.assign(y, { f: x.f || y.f, l: x.l || y.l, pos: x.pos || y.pos, yr: x.yr || y.yr, ht: x.ht || y.ht }); else { cur.push(x); added++; if (x.n) byN.set(x.n, x); } }
+    change(() => (G.t[s].roster = sortRoster(cur)));
+    toast(`${added} added, ${list.length - added} updated`, 2600);
+    if (s !== G.us && G.t[s].key) try { const F = await loadProg(p); if (F.opps[G.t[s].key]) { F.opps[G.t[s].key].roster = G.t[s].roster.map((x) => ({ ...x })); await saveProg(F); } } catch (e) {}
+  } });
+}
+
 // ---------- menu ----------
 async function menu() {
   const d = $("dlg"), v = V();
@@ -331,8 +345,9 @@ async function menuTab(m) {
     if ($("reopen")) $("reopen").onclick = async () => { change(() => (G.status = "live")); await updateSchedule(false); menuTab("game"); };
   } else if (m === "teams") {
     mb.innerHTML = ["h", "a"].map((s) => `<div class="card"><div class="lbl">${esc(G.t[s].name)} roster for this game</div><textarea id="ro-${s}">${esc(sortRoster(G.t[s].roster || []).map((x) => [x.n, x.f, x.l, x.pos, x.yr, x.ht].join(",")).join("\n"))}</textarea>
-      <div class="row" style="margin-top:6px"><label class="f">Color<input type="color" id="co-${s}" value="${esc(G.t[s].color)}"></label><div class="sp"></div><button data-ro="${s}">Save ${esc(G.t[s].short)}</button></div></div>`).join("");
+      <div class="row" style="margin-top:6px"><label class="f">Color<input type="color" id="co-${s}" value="${esc(G.t[s].color)}"></label><button data-scan="${s}">📷 Scan roster</button><div class="sp"></div><button data-ro="${s}">Save ${esc(G.t[s].short)}</button></div></div>`).join("");
     mb.onclick = (e) => {
+      const sc = e.target.closest("[data-scan]"); if (sc) { $("dlg").close(); return scanTeam(sc.dataset.scan); }
       const b = e.target.closest("[data-ro]"); if (!b) return; const s = b.dataset.ro;
       const old = new Map((G.t[s].roster || []).map((x) => [x.n + "|" + (x.l || "").toLowerCase(), x]));
       const list = parseRoster($("ro-" + s).value).map((x) => { const o = old.get(x.n + "|" + (x.l || "").toLowerCase()); return o ? { ...o, ...x, id: o.id, bio: o.bio } : x; });
