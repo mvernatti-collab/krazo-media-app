@@ -40,4 +40,16 @@ export function follow(p, on = {}, opts = {}) {
   return { skew, current: () => gid };
 }
 
-export const HEAD = (title, p, extra = "") => `<header class="top"><a href="/pt/hoops/index.html?p=${p}"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">${title}</div><div class="sp"></div>${extra}</header>`;
+export const HEAD = (title, p, extra = "") => `<header class="top"><a href="/pt/hoops/index.html?p=${p}"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">${title}</div><div class="sp"></div>${extra}<button class="ghost sm" data-theme-toggle title="Light or dark screen">◐</button></header>`;
+
+// ---- light / dark (saved per device; "auto" follows the device setting) ----
+export function themeMode() { try { return localStorage.getItem("krazo-hoops-theme") || "dark"; } catch { return "dark"; } }
+export function applyTheme() {
+  const m = themeMode(), light = m === "light" || (m === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
+  document.documentElement.classList.toggle("light", light);
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = light ? "#f4f4f6" : "#0c0c0f";
+}
+export function setTheme(m) { try { localStorage.setItem("krazo-hoops-theme", m); } catch {} applyTheme(); toast(m === "light" ? "Light screen" : m === "auto" ? "Matching this device" : "Dark screen", 1200); }
+applyTheme();
+try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyTheme); } catch {}
+document.addEventListener("click", (e) => { if (e.target.closest("[data-theme-toggle]")) setTheme(document.documentElement.classList.contains("light") ? "dark" : "light"); });

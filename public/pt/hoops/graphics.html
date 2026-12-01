@@ -9,6 +9,8 @@
 <title>Graphics · Krazo Basketball</title>
 <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/pt/hoops/hoops.css">
+<script>try{var m=localStorage.getItem("krazo-hoops-theme");if(m==="light"||(m==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("light")}catch(e){}</script>
+
 <style>
 main{max-width:1400px}
 .lay{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:start}
@@ -179,7 +181,7 @@ function paintPlayers() {
   $("sideSeg").innerHTML = ["h", "a"].map((s) => `<button data-side="${s}" class="${side === s ? "on" : ""}">${esc(G.t[s].short)}</button>`).join("");
   const on = G.on[side] || [];
   const ro = [...(G.t[side].roster || [])].sort((a, b) => (on.includes(b.id) - on.includes(a.id)) || (+a.n - +b.n));
-  $("pls").innerHTML = ro.map((x) => { const L = D.P[side][x.id] || blankLine(); return `<button data-pl="${x.id}" class="${picked === x.id ? "on" : ""}" style="${on.includes(x.id) ? "background:#2a2a33" : ""}"><b>${esc(x.n)}</b><span>${esc(shortName(x))}</span><i>${L.pts}p ${L.reb}r ${L.as}a</i></button>`; }).join("") || `<span class="muted">No roster for ${esc(G.t[side].name)}.</span>`;
+  $("pls").innerHTML = ro.map((x) => { const L = D.P[side][x.id] || blankLine(); return `<button data-pl="${x.id}" class="${picked === x.id ? "on" : ""}" style="${on.includes(x.id) ? "background:var(--card2)" : ""}"><b>${esc(x.n)}</b><span>${esc(shortName(x))}</span><i>${L.pts}p ${L.reb}r ${L.as}a</i></button>`; }).join("") || `<span class="muted">No roster for ${esc(G.t[side].name)}.</span>`;
   const pl = picked && findPlayer(G, side, picked);
   if (!pl) { $("plAct").innerHTML = ""; return; }
   const L = D.P[side][pl.id] || blankLine(), S = SEASON && SEASON.get(pl.id);
