@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0f">
+<title>Ozark Tigers Basketball · Live scores</title>
+<meta name="description" content="Live scores, box scores and results for Ozark Tigers basketball.">
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<script>try{var m=localStorage.getItem("krazo-hoops-theme");if(m==="light"||(m==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("light")}catch(e){}</script>
+<style>
+main{max-width:820px}
+.hero{display:flex;align-items:center;gap:12px;margin:6px 0 14px}
+.hero img{width:56px;height:56px;object-fit:contain}
+.hero b{font:400 30px/1 Anton,Impact;text-transform:uppercase;display:block}
+.hero span{color:var(--mute);font-size:14px}
+.lg{display:block;text-decoration:none;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.lg .r{display:flex;align-items:center;gap:10px;padding:4px 0}
+.lg .r img,.lg .r .ph{width:40px;height:40px;object-fit:contain;flex:0 0 auto}
+.lg .r .ph{border-radius:8px;display:flex;align-items:center;justify-content:center;font:400 14px Anton,Impact;color:#fff}
+.lg .r .n{flex:1;font:400 24px Anton,Impact;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg .r .s{font:400 40px/1 Anton,Impact}
+.lg .st{display:flex;align-items:center;justify-content:space-between;margin-top:6px;color:var(--mute);font-weight:600;font-size:14px}
+.lg .st .go{color:var(--red)}
+.seg{display:flex;gap:6px;margin:16px 0 8px}
+.seg button{flex:1}.seg button.on{background:var(--fg);color:var(--bg)}
+.gl{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line);color:var(--fg);text-decoration:none}
+.gl:last-child{border-bottom:0}
+.gl .d{width:70px;font-weight:700}
+.gl .o{flex:1;min-width:0}
+.gl .o small{display:block;color:var(--mute);font-size:12px}
+.gl .x{color:var(--mute)}
+</style>
+</head>
+<body>
+<header class="top"><img src="/pt/krazo.png" alt="Krazo Media"><div class="H tt">Live scores</div><div class="sp"></div><button class="ghost sm" data-theme-toggle>◐</button><a class="btn" href="/pt/hoops/index.html" style="padding:7px 10px;font-size:13px">Crew sign in</a></header>
+<main>
+  <div class="hero"><img id="paw" src="/pt/wrestle/img/ozark-paw.png" alt=""><div><b>Ozark Tigers Basketball</b><span>Live games, box scores and results</span></div></div>
+  <div class="lbl">Live now</div>
+  <div id="live"><div class="muted">Checking for live games…</div></div>
+  <div class="seg" id="seg"></div>
+  <div class="row" style="margin-bottom:8px"><select id="lvl"></select><div class="sp"></div><span class="muted" id="rec"></span></div>
+  <div class="card" style="padding:0" id="list"></div>
+</main>
+<script type="module">
+import { PROGS, DOCS, listen, unpack, fillProg, derive, esc, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
+import { $, QS } from "/pt/hoops/ui.js";
+const P = {}, LIVE = {};
+let prog = PROGS[QS.get("p")] ? QS.get("p") : "boys", lvl = "Varsity";
+const fmtD = (d) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "");
+const fmtT = (t) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return ((h + 11) % 12 + 1) + ":" + String(m).padStart(2, "0") + (h < 12 ? " am" : " pm"); };
+async function paintLive() {
+  const cards = [];
+  for (const p of Object.keys(PROGS)) {
+    const x = LIVE[p]; if (!x || !x.G || x.G.status === "final" && Date.now() - (x.G.v || 0) > 6 * 3600e3) continue;
+    const G = x.G, D = derive(G), L = await Promise.all([logoOf(G.t.h), logoOf(G.t.a)]);
+    const row = (s, i) => `<div class="r">${L[i] ? `<img src="${L[i]}" alt="">` : `<span class="ph" style="background:${esc(G.t[s].color)}">${esc(G.t[s].short)}</span>`}<span class="n">${esc(G.t[s].name)}</span><span class="s">${D[s]}</span></div>`;
+    cards.push(`<a class="lg" href="/pt/hoops/live.html?p=${p}&g=${encodeURIComponent(G.id)}"><div class="muted" style="font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase">${esc(PROGS[p].label)} · ${esc(G.level || "")}</div>${row("h", 0)}${row("a", 1)}
+      <div class="st"><span>${G.status === "final" ? "Final" : G.status === "pre" ? "Starting soon" : qLabel(G.q) + " · " + fmtClock(clockLeft(G.clock))}</span><span class="go">Box score & play by play →</span></div></a>`);
+  }
+  $("live").innerHTML = cards.join("") || `<div class="card muted">No games live right now. Results and the schedule are below.</div>`;
+}
+function paintList() {
+  $("seg").innerHTML = Object.entries(PROGS).map(([k, v]) => `<button data-p="${k}" class="${k === prog ? "on" : ""}">${v.label}</button>`).join("");
+  const X = P[prog]; if (!X) return;
+  const lv = [...new Set(X.schedule.map((x) => x.level || "Varsity"))]; if (!lv.includes("Varsity")) lv.unshift("Varsity");
+  if (!lv.includes(lvl)) lvl = "Varsity";
+  $("lvl").innerHTML = lv.map((l) => `<option ${l === lvl ? "selected" : ""}>${esc(l)}</option>`).join("");
+  const list = X.schedule.filter((x) => (x.level || "Varsity") === lvl).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const fin = list.filter((x) => x.status === "final"), w = fin.filter((x) => x.res === "W").length, l = fin.filter((x) => x.res === "L").length;
+  $("rec").textContent = fin.length ? `${w}-${l}` : "";
+  $("list").innerHTML = list.map((x) => {
+    const live = X.live === x.id && x.status !== "final", has = x.status === "final" || live || x.status === "ready";
+    const right = x.status === "final" ? `<span class="pill fin">${x.res} ${x.us}-${x.them}</span>` : live ? '<span class="pill live">Live</span>' : `<span class="x">${esc(fmtT(x.time))}</span>`;
+    const inner = `<span class="d">${esc(fmtD(x.date).replace(/^\w+, /, ""))}</span><span class="o">${x.site === "A" ? "at" : "vs"} ${esc(x.opp)}<small>${esc(fmtD(x.date).split(",")[0])}${x.title ? " · " + esc(x.title) : ""}${x.test ? " · test game" : ""}</small></span>${right}${has ? '<span class="x">›</span>' : ""}`;
+    return has ? `<a class="gl" href="/pt/hoops/live.html?p=${prog}&g=${encodeURIComponent(x.id)}">${inner}</a>` : `<div class="gl">${inner}</div>`;
+  }).join("") || `<div class="muted" style="padding:14px">No ${esc(lvl)} games yet.</div>`;
+}
+$("seg").onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) { prog = b.dataset.p; paintList(); } };
+$("lvl").onchange = () => { lvl = $("lvl").value; paintList(); };
+for (const p of Object.keys(PROGS)) {
+  let gid = "", stop = null;
+  listen(DOCS.prog(p), async (d) => {
+    P[p] = fillProg(unpack(d), p); if (p === prog) paintList();
+    if (p === "boys") { const s = await logoOf(P[p].team); if (s) $("paw").src = s; }
+    if (P[p].live !== gid) { gid = P[p].live; if (stop) (await stop)(); LIVE[p] = null; paintLive();
+      if (gid) stop = listen(DOCS.game(gid), (gd) => { LIVE[p] = { G: unpack(gd) }; paintLive(); }, () => {}, 4000); }
+  }, () => {}, 8000);
+}
+setInterval(paintLive, 1000);
+</script>
+</body>
+</html>

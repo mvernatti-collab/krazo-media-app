@@ -40,7 +40,7 @@ table.t th.on{color:var(--fg)}
 import { PROGS, DOCS, read, unpack, esc, derive, loadProg, loadGames, seasonStats, per, pct, playerName, sortRoster, blankLine, usSide, other, csv, download, gameCsv, BOX_HEAD, boxRow, qLabel } from "/pt/hoops/hoops.js";
 import { $, QS, urlProg, toast, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
-$("hd").innerHTML = HEAD("Season stats · " + PROGS[p].short, p, `<a class="btn" href="index.html?p=${p}">Basketball</a>`);
+$("hd").innerHTML = HEAD("Season stats · " + PROGS[p].short, p, "", "stats");
 let P = null, GAMES = [], S = null, mode = "avg", sortK = "pts", lvl = "Varsity";
 const COLS = [["gp", "GP"], ["pts", "PTS"], ["reb", "REB"], ["or", "OREB"], ["as", "AST"], ["st", "STL"], ["bk", "BLK"], ["to", "TO"], ["pf", "PF"], ["fg", "FG%"], ["tp", "3P%"], ["tpm", "3PM"], ["ft", "FT%"]];
 const val = (x, k) => k === "fg" ? (x.fga ? x.fgm / x.fga : -1) : k === "tp" ? (x.tpa ? x.tpm / x.tpa : -1) : k === "ft" ? (x.fta ? x.ftm / x.fta : -1) : k === "gp" ? x.gp : mode === "avg" && x.gp ? x[k] / x.gp : x[k];

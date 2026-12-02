@@ -54,7 +54,7 @@ import { PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, u
 import { gate } from "/pt/hoops/access.js";
 import { $, QS, urlProg, toast, follow, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
-$("hd").innerHTML = HEAD("Graphics · " + PROGS[p].short, p, `<span id="stat" class="muted"><span class="dotx" id="ovDot"></span>Overlay</span>`);
+$("hd").innerHTML = HEAD("Graphics · " + PROGS[p].short, p, `<span id="stat" class="muted"><span class="dotx" id="ovDot"></span>Overlay</span>`, "gfx");
 let P = null, G = null, D = null, GF = fillGfx(null), SL = null, skew = null, ADS = [], SEASON = null;
 let side = "", picked = null, seenEv = null; const SUG = [];
 

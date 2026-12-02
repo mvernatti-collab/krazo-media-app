@@ -55,7 +55,7 @@ export function follow(p, on = {}, opts = {}) {
   return { skew: sk0, current: () => gid };
 }
 
-export const HEAD = (title, p, extra = "") => `<header class="top"><a href="/pt/hoops/index.html?p=${p}"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">${title}</div><div class="sp"></div>${extra}<button class="ghost sm" data-theme-toggle title="Light or dark screen">◐</button></header>`;
+export const HEAD = (title, p, extra = "", page = "") => `<header class="top"><a href="/pt/hoops/index.html?p=${p}"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">${title}</div><div class="sp"></div>${extra}<button class="ghost sm" data-theme-toggle title="Light or dark screen">◐</button><button class="sm" data-nav="${page}" title="Go to another page">☰ Pages</button></header>`;
 
 // ---- light / dark (saved per device; "auto" follows the device setting) ----
 export function themeMode() { try { return localStorage.getItem("krazo-hoops-theme") || "dark"; } catch { return "dark"; } }
@@ -68,3 +68,65 @@ export function setTheme(m) { try { localStorage.setItem("krazo-hoops-theme", m)
 applyTheme();
 try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", applyTheme); } catch {}
 document.addEventListener("click", (e) => { if (e.target.closest("[data-theme-toggle]")) setTheme(document.documentElement.classList.contains("light") ? "dark" : "light"); });
+
+// ---- One menu on every page: where to go, here or in a new window ----
+// Shows only the pages this device can open (director, person or crew link).
+export const PAGES = [
+  { id: "home", t: "Basketball home", d: "Programs, live games, crew links", url: (p) => `/pt/hoops/index.html?p=${p}`, size: [1100, 900] },
+  { id: "score", t: "Scorer", d: "iPad scoring", need: "score", url: (p) => `/pt/hoops/score.html?p=${p}`, size: [1180, 820] },
+  { id: "clock", t: "Clock", d: "Phone clock operator", need: "score", url: (p) => `/pt/hoops/clock.html?p=${p}`, size: [420, 860] },
+  { id: "gfx", t: "Graphics", d: "Full graphics desk", need: "gfx", url: (p) => `/pt/hoops/graphics.html?p=${p}`, size: [1300, 900] },
+  { id: "remote", t: "Phone graphics", d: "Condensed graphics remote", need: "gfx", url: (p) => `/pt/hoops/remote.html?p=${p}`, size: [420, 900] },
+  { id: "ann", t: "Announcer", d: "Box score, season notes, send graphics", need: "ann", url: (p, a) => `/pt/hoops/announcer.html?p=${p}${a > 1 ? "&a=" + a : ""}`, size: [520, 900], slots: true },
+  { id: "team", t: "Team manager", d: "Roster, schedule, opponents, brand, sponsors", need: "coach", url: (p) => `/pt/hoops/team.html?p=${p}`, size: [1200, 900] },
+  { id: "live", t: "Spectator", d: "Fan view of the live game", url: (p) => `/pt/hoops/live.html?p=${p}`, size: [430, 900] },
+  { id: "stats", t: "Season stats", d: "Players, games, exports", url: (p) => `/pt/hoops/stats.html?p=${p}`, size: [1200, 900] },
+  { id: "public", t: "Public scores page", d: "Live games and past games for anyone", url: () => `/pt/hoops/public.html`, size: [500, 900] },
+  { id: "overlay", t: "PT overlay link", d: "Copy for Production Truck", need: "gfx", url: (p) => `/pt/hoops/overlay.html?p=${p}`, copy: true },
+  { id: "hub", t: "Broadcast Hub", d: "Wrestling, Press Row, tools", need: "director", url: () => `/pt/hub.html`, size: [1200, 900] },
+];
+export function openWindow(url, id, size = [1100, 900]) {
+  const w = window.open(url, "krazo-" + id, `popup=yes,width=${size[0]},height=${size[1]}`);
+  if (!w) location.href = url; else try { w.focus(); } catch {}
+}
+const NAV_CSS = `.knav{position:fixed;inset:0;z-index:9000;background:#0008;display:flex;justify-content:flex-end}
+.knav .pn{width:min(380px,92vw);height:100%;overflow-y:auto;background:var(--card);border-left:1px solid var(--line);padding:max(12px,env(safe-area-inset-top)) 12px 20px;color:var(--fg);font-family:-apple-system,Helvetica,Arial,sans-serif}
+.knav .hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}.knav .hd b{flex:1;font:400 24px Anton,Impact;text-transform:uppercase}
+.knav .sg{display:flex;border:1px solid var(--btnline);border-radius:10px;overflow:hidden;margin-bottom:10px}.knav .sg button{flex:1;border:0;border-radius:0;background:transparent;padding:10px;font-weight:700}.knav .sg button.on{background:var(--fg);color:var(--bg)}
+.knav .it{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
+.knav .it a{flex:1;color:var(--fg);text-decoration:none;min-width:0}.knav .it a b{display:block;font-size:15px}.knav .it a span{font-size:12px;color:var(--mute)}
+.knav .it.cur a b{color:var(--red)}
+.knav .it button{padding:8px 11px;font-size:14px}
+.knav .ft{margin-top:14px;font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}`;
+export async function openNav(cur = "") {
+  if (!document.getElementById("knavCss")) document.head.insertAdjacentHTML("beforeend", `<style id="knavCss">${NAV_CSS}</style>`);
+  const { access, currentPerson, signOutPerson } = await import("/pt/hoops/access.js");
+  const { signOut } = await import("/pt/wrestle/gate.js");
+  const { PROGS } = await import("/pt/hoops/hoops.js");
+  let p = QS.get("p") && PROGS[QS.get("p")] ? QS.get("p") : "boys";
+  const box = document.createElement("div"); box.className = "knav"; document.body.appendChild(box);
+  const close = () => box.remove();
+  box.onclick = (e) => { if (e.target === box) close(); };
+  const draw = async () => {
+    const acc = await access(p), me = await currentPerson();
+    const ok = (pg) => !pg.need || (pg.need === "director" ? acc.director : acc.director || acc.roles.has("coach") || acc.roles.has(pg.need));
+    const items = PAGES.filter(ok);
+    box.innerHTML = `<div class="pn"><div class="hd"><b>Go to</b><button class="ghost sm" data-x>✕</button></div>
+      <div class="sg">${Object.entries(PROGS).map(([k, v]) => `<button data-p="${k}" class="${k === p ? "on" : ""}">${v.short}</button>`).join("")}</div>
+      ${items.map((pg) => `<div class="it ${pg.id === cur ? "cur" : ""}"><a href="${pg.url(p)}" ${pg.copy ? `data-copy="${location.origin + pg.url(p)}"` : ""}><b>${pg.t}</b><span>${pg.d}</span></a>
+        ${pg.copy ? `<button class="sm" data-copy="${location.origin + pg.url(p)}">Copy</button>` : pg.slots ? [1, 2, 3, 4].map((a) => `<button class="sm ghost" data-win="${pg.id}" data-a="${a}" title="Announcer ${a} in a new window">↗${a}</button>`).join("") : `<button class="sm ghost" data-win="${pg.id}" title="Open in a new window">↗</button>`}</div>`).join("")}
+      <div class="ft">${acc.director ? "Signed in as director" : me ? "Signed in as " + me.name : acc.roles.size ? "Crew link" : "Viewing"}
+        ${acc.director || me ? `<button class="sm ghost" data-out>Sign out</button>` : `<a href="/pt/hoops/index.html" style="color:var(--fg)">Sign in</a>`}
+        <button class="sm ghost" data-theme-toggle>◐ Light / dark</button></div></div>`;
+  };
+  box.addEventListener("click", async (e) => {
+    const b = e.target.closest("button,a"); if (!b) return;
+    if (b.dataset.x !== undefined) return close();
+    if (b.dataset.p) { p = b.dataset.p; return draw(); }
+    if (b.dataset.copy) { e.preventDefault(); try { await navigator.clipboard.writeText(b.dataset.copy); toast("Copied"); } catch { prompt("Copy this link:", b.dataset.copy); } return; }
+    if (b.dataset.win) { e.preventDefault(); const pg = PAGES.find((x) => x.id === b.dataset.win); openWindow(pg.url(p, +b.dataset.a || 1), pg.id + (b.dataset.a || "") + p, pg.size); return close(); }
+    if (b.dataset.out !== undefined) { signOutPerson(); signOut(); location.href = "/pt/hoops/index.html"; }
+  });
+  draw();
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-nav]"); if (b) { e.preventDefault(); openNav(b.dataset.nav || ""); } });

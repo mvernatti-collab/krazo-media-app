@@ -20,7 +20,7 @@ export const PROGS = { boys: { label: "Boys basketball", short: "Boys", mascot: 
 export const progOk = (p) => (PROGS[p] ? p : "boys");
 export const DOCS = {
   prog: (p) => "hoops-prog-" + p, game: (id) => "hoops-game-" + id, gfx: (id) => "hoops-gfx-" + id,
-  ann: (id, slot = 1) => "hoops-ann-" + id + (slot > 1 ? "-" + slot : ""), clock: (id) => "hoops-clock-" + id, img: (k) => "hoops-img-" + k, access: (p) => "hoops-access-" + p, ads: "hoops-ads",
+  ann: (id, slot = 1) => "hoops-ann-" + id + (slot > 1 ? "-" + slot : ""), clock: (id) => "hoops-clock-" + id, people: "hoops-people", img: (k) => "hoops-img-" + k, access: (p) => "hoops-access-" + p, ads: "hoops-ads",
 };
 export const other = (s) => (s === "h" ? "a" : "h");
 export const uid = (n = 8) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => "abcdefghjkmnpqrstuvwxyz23456789"[x % 31]).join("");
