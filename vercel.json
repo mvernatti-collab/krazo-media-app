@@ -28,5 +28,16 @@
       "source": "/prx/gridiron2w/:path*",
       "destination": "https://www.pressrowgridiron.com/:path*"
     }
+  ],
+  "headers": [
+    {
+      "source": "/pt/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    }
   ]
 }

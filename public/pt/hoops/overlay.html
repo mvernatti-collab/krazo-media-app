@@ -204,6 +204,7 @@ table.bx tr.tot td{background:var(--lite)}
   <div class="clipbox" id="spBox"><div class="slide" id="sp"><div class="lab">Presented by</div><div class="win2"><div class="in" id="spIn"><img id="spImg" alt=""><span id="spTx"></span></div></div></div></div>
 </div>
 <script type="module">
+const BUILD = 46; // keep in step with OVERLAY_BUILD in hoops.js
 import { holdMs, fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, derive, view, theme, fillProg, fillGfx, qLabel, fmtClock, findPlayer, shortName, playerName, leaders, pct, blankLine, triggers, logoOf, imgSrc, teamFouls, other, usSide } from "/pt/hoops/hoops.js";
 import { follow } from "/pt/hoops/ui.js";
 const QS = new URLSearchParams(location.search);
@@ -525,7 +526,7 @@ function step() {
     $("spIn").style.transform = `translateY(${y}px)`;
   }
   paintBug();
-  if (dbg) dbg.textContent = `hoops overlay · ${p} · ${link} · game ${G ? G.id : "none"} · v${G ? G.v : 0} · frames ${frames} · ${document.visibilityState}`;
+  if (dbg) dbg.textContent = `hoops overlay b${BUILD} · ${p} · ${link} · game ${G ? G.id : "none"} · v${G ? G.v : 0} · frames ${frames} · ${document.visibilityState}`;
 }
 const dbg = QS.has("debug") ? Object.assign(stage.appendChild(document.createElement("div")), { id: "dbg" }) : null;
 applyLook(); applyLayout();
@@ -555,13 +556,15 @@ follow(p, {
   prog: (x) => { P = x; applyLook(); },
   gameId: (id) => { if (!id) { G = null; } fireBase = { gfx: null }; seen = null; },
   game: (x, sk) => onGame(x, sk),
-  gfx: (g) => { if (g.v && GF.v && g.v < GF.v) return; const firstG = !GF.v; GF = g; applyLook(); applyLayout(); onFireDoc("gfx", g); if (firstG) cardKey = ""; },
+  gfx: (g) => { if (g.v && GF.v && g.v < GF.v) return; const firstG = !GF.v;
+    // "Reload overlay" from a control page
+    if (!firstG && (g.rl || 0) > (GF.rl || 0) && !QS.has("preview")) { location.reload(); return; } GF = g; applyLook(); applyLayout(); onFireDoc("gfx", g); if (firstG) cardKey = ""; },
   ann: (a, slot) => onFireDoc("ann" + (slot || 1), a),
   sl: (x) => { SL = x; },
   link: (st) => { link = st; },
 }, { backup: true, poll: 1000 });
 listen(DOCS.ads, (d) => { const x = unpack(d); ADS = (x && x.list) || []; spIdx = -1; }, () => {}, 5000);
-if (!QS.has("preview")) { const beat = () => write("hoops-status-" + p, { alive: Date.now(), game: G ? G.id : "" }).catch(() => {}); setTimeout(beat, 1500); setInterval(beat, 5000); }
+if (!QS.has("preview")) { const beat = () => write("hoops-status-" + p, { alive: Date.now(), game: G ? G.id : "", ver: BUILD }).catch(() => {}); setTimeout(beat, 1500); setInterval(beat, 5000); }
 </script>
 </body>
 </html>
