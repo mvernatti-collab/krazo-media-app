@@ -50,7 +50,7 @@ main{max-width:1400px}
 <main id="app"><div class="muted">Loading…</div></main>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard } from "/pt/hoops/hoops.js";
+import { PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { $, QS, urlProg, toast, follow, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
@@ -141,7 +141,7 @@ function shell() {
   $("fnt").onchange = () => set(() => (GF.look = { ...GF.look, font: $("fnt").value }));
   $("lookReset").onclick = () => set(() => (GF.look = {}));
   $("ltFlash").onclick = () => { const o = ltVals(); if (!o.t1 && !o.t2) return; rememberLt(o); fire({ k: "lt", ...o, ms: 8000 }); toast("Sent"); };
-  $("ltHold").onclick = () => { const o = ltVals(); if (ltHeld(GF)) return set(() => (GF.show.lt = false)); if (!o.t1 && !o.t2) return; rememberLt(o); set(() => { GF.lt = { hl: o.hl, title: o.t1, sub: o.t2 }; GF.show.lt = true; GF.show.ltAt = Date.now(); }); };
+  $("ltHold").onclick = () => { const o = ltVals(); if (ltHeld(GF)) return set(() => (GF.show.lt = false)); if (!o.t1 && !o.t2) return; rememberLt(o); set(() => { GF.lt = { hl: o.hl, title: o.t1, sub: o.t2 }; holdLt(GF); }); };
   $("pvOn").checked = innerWidth > 900 && localStorage.getItem("krazo-hoops-pv") !== "0";
   $("pvOn").onchange = () => { localStorage.setItem("krazo-hoops-pv", $("pvOn").checked ? "1" : "0"); preview(); };
   addEventListener("resize", fitPv); preview();
@@ -188,7 +188,7 @@ function paintTimers() {
   $("ltHold").textContent = lt ? "Take it off" : holdMs(GF) ? "Show it" : "Hold on screen"; $("ltHold").className = lt ? "red" : "";
   $("ltState").textContent = lt ? "Up: " + (GF.lt.title || GF.lt.sub) + (ll ? " · " + ll + "s" : "") : "";
 }
-setInterval(paintTimers, 500);
+setInterval(() => { if (G && expireGfx(GF)) set(() => {}); else paintTimers(); }, 500);
 function paintPlayers() {
   if (!G) return;
   if (!side) side = usSide(G);

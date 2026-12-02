@@ -261,7 +261,8 @@ export async function imgSrc(ref) {
   if (!ref) return "";
   if (!ref.startsWith("doc:")) return ref;
   const k = ref.slice(4).split("?")[0];
-  if (!(k in imgCache)) imgCache[k] = read(DOCS.img(k)).then((d) => (d && d.img) || "").catch(() => "");
+  // A failed or empty read isn't remembered, so the next call tries again.
+  if (!(k in imgCache)) imgCache[k] = read(DOCS.img(k)).then((d) => { const v = (d && d.img) || ""; if (!v) delete imgCache[k]; return v; }).catch(() => { delete imgCache[k]; return ""; });
   return imgCache[k];
 }
 export const OZARK_LOGO = "/pt/wrestle/img/ozark-paw.png";
@@ -302,7 +303,19 @@ export function cardOn(g, now = Date.now()) {
 export function ltHeld(g, now = Date.now()) { const s = g.show, h = holdMs(g); return !!s.lt && (!h || !s.ltAt || now - s.ltAt < h); }
 export function secsLeft(g, at, now = Date.now()) { const h = holdMs(g); return !h || !at ? 0 : Math.max(0, Math.ceil((h - (now - at)) / 1000)); }
 // Tap a card: on (restarts the timer) or off if it's up right now.
-export function toggleCard(g, k) { const up = cardOn(g) === k; g.show.card = up ? "" : k; g.show.cardAt = Date.now(); }
+const MINE = { card: 0, lt: 0 };
+export function toggleCard(g, k) { const up = cardOn(g) === k; g.show.card = up ? "" : k; g.show.cardAt = Date.now(); MINE.card = g.show.cardAt; }
+export function holdLt(g) { g.show.lt = true; g.show.ltAt = Date.now(); MINE.lt = g.show.ltAt; }
+// Control pages take a timed-out card / lower third off in the shared doc, so every overlay
+// (even one that hasn't reloaded) clears it. The device that put it up clears it right on
+// time; any other open control page waits 5 more seconds in case its clock is off.
+export function expireGfx(g, now = Date.now()) {
+  const h = holdMs(g), s = g.show; if (!h) return false; let ch = false;
+  const late = (at, mine) => at && now - at > h + (at === mine ? 300 : 5000);
+  if (s.card && late(s.cardAt, MINE.card)) { s.card = ""; ch = true; }
+  if (s.lt && late(s.ltAt, MINE.lt)) { s.lt = false; ch = true; }
+  return ch;
+}
 export function fillGfx(g) { const b = blankGfx(); if (!g) return b; return { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, auto: { ...b.auto, ...(g.auto || {}) }, layout: { ...b.layout, ...(g.layout || {}) }, look: g.look || {}, fire: g.fire || { n: 0 } }; }
 
 // Auto-graphic triggers for one new event (given the derived state after it).
