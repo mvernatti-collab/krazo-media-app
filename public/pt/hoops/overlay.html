@@ -30,6 +30,7 @@ img.lg{object-fit:contain;display:block}
 #bug .tm .sc{width:112px;display:flex;align-items:center;justify-content:center;font-size:58px;background:var(--dark)}
 #bug .gc{flex:1;display:flex}
 #bug .gc .per{width:86px;display:flex;align-items:center;justify-content:center;font-size:36px;background:var(--acc);color:#fff}
+#bug .gc .shot{width:70px;display:flex;align-items:center;justify-content:center;font-size:40px;background:var(--dark);color:#f2b51c}
 #bug .gc .clk{flex:1;display:flex;align-items:center;justify-content:center;font-size:46px;background:var(--lite)}
 #bug .strip{display:flex;height:32px;background:var(--dark);border-top:3px solid var(--dark)}
 #bug .st{width:350px;display:flex;align-items:center;padding:0 14px;font-size:20px;color:var(--sub);letter-spacing:.06em;white-space:nowrap;overflow:hidden}
@@ -195,7 +196,7 @@ table.bx tr.tot td{background:var(--lite)}
     <div class="clipbox inG" id="tagBox"><div class="slide" id="tag"><div class="sd" id="tagSd"></div><div class="tx" id="tagTx"></div><div class="vl" id="tagVl"></div></div></div>
     <div class="clipbox inG" id="bugBox"><div class="slide" id="bug">
       <div class="main"><div class="tm" id="bT0"><div class="lgb"></div><div class="ab"></div><div class="sc num"></div></div><div class="tm" id="bT1"><div class="lgb"></div><div class="ab"></div><div class="sc num"></div></div>
-        <div class="gc"><div class="per" id="bPer">Q1</div><div class="clk num" id="bClk">8:00</div></div></div>
+        <div class="gc"><div class="per" id="bPer">Q1</div><div class="clk num" id="bClk">8:00</div><div class="shot num" id="bShot" style="display:none"></div></div></div>
       <div class="strip"><div class="st" id="bS0"></div><div class="st" id="bS1"></div><div class="st3" id="bS3"></div></div>
     </div></div>
   </div>
@@ -203,7 +204,7 @@ table.bx tr.tot td{background:var(--lite)}
   <div class="clipbox" id="spBox"><div class="slide" id="sp"><div class="lab">Presented by</div><div class="win2"><div class="in" id="spIn"><img id="spImg" alt=""><span id="spTx"></span></div></div></div></div>
 </div>
 <script type="module">
-import { nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, derive, view, theme, fillProg, fillGfx, qLabel, fmtClock, findPlayer, shortName, playerName, leaders, pct, blankLine, triggers, logoOf, imgSrc, teamFouls, other, usSide } from "/pt/hoops/hoops.js";
+import { fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, derive, view, theme, fillProg, fillGfx, qLabel, fmtClock, findPlayer, shortName, playerName, leaders, pct, blankLine, triggers, logoOf, imgSrc, teamFouls, other, usSide } from "/pt/hoops/hoops.js";
 import { follow } from "/pt/hoops/ui.js";
 const QS = new URLSearchParams(location.search);
 const p = PROGS[QS.get("p")] ? QS.get("p") : "boys";
@@ -274,6 +275,9 @@ function paintBug() {
   $("bPer").textContent = G.status === "final" ? "Final" : qLabel(v.q);
   $("bPer").style.fontSize = G.status === "final" ? "26px" : "36px";
   $("bClk").textContent = G.status === "final" ? "" : fmtClock(v.ms);
+  const shotOn = !!v.sc && v.shot !== null && v.shot !== undefined && G.status !== "final";
+  $("bShot").style.display = shotOn ? "flex" : "none";
+  if (shotOn) { $("bShot").textContent = fmtShot(v.shot); $("bShot").style.color = v.shot <= 5000 ? "#ff5a5f" : "#f2b51c"; }
   const arrow = G.arrow ? (ord[0] === G.arrow ? "◀ Poss" : "Poss ▶") : "";
   $("bS3").textContent = arrow;
 }
@@ -449,17 +453,22 @@ function step() {
   const pnow = performance.now(), dt = Math.min(100, pnow - last); last = pnow; frames++;
   const now = Date.now(), sh = GF.show, dir = LAY.top ? -1 : 1;
   // a card is full screen or compact (over the scorebug); switching slides the old one out first
-  // the director's card wins; otherwise a card flashed by an announcer (compact, timed)
+  // A card flashed by an announcer takes over for its few seconds (in the director's size),
+  // then the director's card (if any) comes back.
   if (TC && now > TC.until) TC = null;
-  const want = !G ? "" : sh.card ? sh.card + (sh.size === "compact" ? "@c" : "") : TC ? TC.c + "@c" : "";
+  const size = sh.size === "full" ? "" : "@c";
+  const want = !G ? "" : TC ? TC.c + size : sh.card ? sh.card + size : "";
   const card = !!want && !want.endsWith("@c"), comp = !!want && want.endsWith("@c"), busy = card || comp;
   if (want !== cardShown) { if ((vis.card <= 0 && vis.cmp <= 0) || !cardShown) { cardShown = want; cardKey = ""; paintCard(true); } }
   else if (frames % 15 === 0) paintCard();
   approach("card", card && cardShown === want, dt, 420);
   Y("card", vis.card, 900); $("card").style.visibility = vis.card > 0 ? "visible" : "hidden";
+  // keep full-screen cards clear of the scorebug
+  const cb = $("cardBox").style, fitK = sh.bug ? (sh.bugFit || 0.86) : 1;
+  cb.transform = `scale(${fitK})`; cb.transformOrigin = LAY.top ? "50% 100%" : "50% 0"; cb.top = sh.bug ? (LAY.top ? 180 : 36) + "px" : "110px";
   approach("cmp", comp && cardShown === want, dt, 360);
   Y("cmp", vis.cmp, 200 * dir); $("cmpBox").style.visibility = vis.cmp > 0 ? "visible" : "hidden";
-  approach("bug", sh.bug && G && !card, dt);
+  approach("bug", sh.bug && G, dt);
   Y("bug", vis.bug, 130 * dir);
   // three stinger
   const tt = thr ? now - thr : 1e9, thrOn = tt < 3300 && !busy;

@@ -182,7 +182,7 @@ function gfxPanel() {
 function paintBar() {
   const v = view(G, D, SL, Date.now(), 0);
   const t = (s, i) => { const fl = s === "h" ? v.fh : v.fa, tl = s === "h" ? v.th : v.ta, bonus = (s === "h" ? v.fa : v.fh) >= 5; return `<div class="t ${i ? "r" : ""}">${L[s] ? `<img src="${L[s]}" alt="">` : ""}<div style="min-width:0"><b>${esc(G.t[s].short)}</b><br><small>F${fl}${bonus ? ' <span class="bon">BONUS</span>' : ""} · TO ${tl}</small></div><span class="s">${s === "h" ? v.h : v.a}</span></div>`; };
-  $("bar").innerHTML = `<button class="sm ghost" data-nav="ann" style="padding:6px 9px">☰</button>` + t("h", 0) + `<div class="m"><b id="clk">${G.status === "final" ? "Final" : fmtClock(v.ms)}</b><span>${G.status === "final" ? "" : qLabel(v.q)}</span></div>` + t("a", 1);
+  $("bar").innerHTML = `<button class="sm ghost" data-nav="ann" style="padding:6px 9px">☰</button>` + `<button class="sm ghost" data-theme-toggle style="padding:6px 9px">◐</button>` + t("h", 0) + `<div class="m"><b id="clk">${G.status === "final" ? "Final" : fmtClock(v.ms)}</b><span>${G.status === "final" ? "" : qLabel(v.q)}</span></div>` + t("a", 1);
 }
 let typing = false, pend = false;
 function notesPanel() {

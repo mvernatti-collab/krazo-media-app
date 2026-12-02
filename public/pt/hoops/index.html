@@ -37,7 +37,7 @@ details summary::before{content:"▸ ";color:var(--mute)}details[open] summary::
 </style>
 </head>
 <body>
-<header class="top"><a href="/pt/hub.html"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">Basketball</div><div class="sp"></div><a class="btn" href="public.html" style="padding:7px 10px;font-size:13px">Public page</a><button id="out" class="ghost sm" style="display:none">Sign out</button><button class="sm" data-nav="home">☰ Pages</button></header>
+<header class="top"><a href="/pt/hub.html"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">Basketball</div><div class="sp"></div><a class="btn" href="public.html" style="padding:7px 10px;font-size:13px">Public page</a><button id="out" class="ghost sm" style="display:none">Sign out</button><button class="sm ghost" data-theme-toggle>◐</button><button class="sm" data-nav="home">☰ Pages</button></header>
 <main id="app"><div class="muted">Loading…</div></main>
 <script type="module">
 import { PROGS, DOCS, read, unpack, fillProg, listen, esc, derive, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
@@ -74,7 +74,7 @@ function login() {
   $("f").onsubmit = async (e) => { e.preventDefault(); const who = await signInAny(A, $("pin").value.trim()); if (!who) return ($("m").textContent = "That PIN didn't match."); if (who !== "director" && !Object.values(who.access || {}).some((r) => r.length)) return ($("m").textContent = "You're signed in, but no pages are turned on for you yet. Ask your director."); location.reload(); };
 }
 
-const TILE = { team: ["Team manager", "Roster · schedule · opponents · brand · ads", "red"], score: ["Scorer", "iPad · live game"], clock: ["Clock", "Phone clock operator"], gfx: ["Graphics", "Stream overlays"], remote: ["Phone graphics", "Condensed remote"], ann: ["Announcer", "Box score + send to screen"], stats: ["Season stats", "Exports and PNGs"], live: ["Spectator", "Fan view"] };
+const TILE = { team: ["Team manager", "Roster · schedule · opponents · brand · ads", "red"], score: ["Scorer", "iPad · live game"], clock: ["Clock", "Phone clock operator"], gfx: ["Graphics", "Stream overlays"], remote: ["Phone graphics", "Condensed remote"], ann: ["Announcer", "Box score + send to screen"], stats: ["Season stats", "Exports and PNGs"], live: ["Fan view", "One game: score, box, play by play"] };
 function tiles(p) {
   return Object.entries(TILE).filter(([id]) => { const pg = PAGES.find((x) => x.id === id); return !pg.need || can(ACC[p], pg.need); })
     .map(([id, [t, d, cls]]) => { const pg = PAGES.find((x) => x.id === id); return `<div class="tile ${cls || ""}"><a href="${pg.url(p)}"><b>${t}</b><span>${d}</span></a><button class="nw" data-win="${id}" data-p="${p}" title="Open in a new window">↗</button></div>`; }).join("");

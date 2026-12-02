@@ -174,7 +174,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:mani
 #tAct button small{font:600 10px -apple-system,Arial;color:var(--mute)}
 #tAct button.sh{border:2px solid #ED1C24}
 #tAct button.on{outline:3px solid var(--fg)}
-#tAct .clkb{grid-column:1/3;background:var(--field)}
+#tAct .clkb{background:var(--field)}
 #tAct .clkb b{font-weight:400;font-size:36px}
 #tAct .clkb.run{background:#0f3d1f;color:#7ee2a0}
 .tprompt{min-height:52px;display:flex;align-items:center;gap:8px}
@@ -203,11 +203,28 @@ html.light .sbt.out{background:#fde3e4}
 .pres button{padding:4px 9px;font-size:12px}
 html.light .pres.me{background:#d9f5e3;color:#0d5a2a}html.light .pres.other{background:#fff3d6;color:#7a5200}
 body.watching #acts,body.watching #lcolL,body.watching #lcolR,body.watching .lside,body.watching #tAct,body.watching #tPl{opacity:.45}
+/* shot clock */
+.shotb{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 10px;border-radius:10px;background:var(--field);min-width:54px;touch-action:none;-webkit-touch-callout:none}
+.shotb b{font:400 26px/1 Anton,Impact;font-variant-numeric:tabular-nums}
+.shotb small{font:700 9px -apple-system,Arial;letter-spacing:.1em;color:var(--mute)}
+.shotb.low b{color:#f59e0b}.shotb.zero b{color:#ED1C24}
+#ctl .shotb{padding:0 8px}#ctl .shotb b{font-size:20px}
+.clkrow{grid-column:1/3;display:flex;gap:6px;min-height:0}
+.clkrow .clkb{flex:1}
+.clkrow #shotWrap{display:flex}
+.clkrow .shotb{min-width:110px;border-radius:14px}.clkrow .shotb b{font-size:40px}
 /* bottom play list, starters, move dialog, graphics sheet */
 .evs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .evs::-webkit-scrollbar{display:none}
-.evs button{flex:0 0 auto;font-size:12px;font-weight:600;padding:9px 11px;border-radius:9px;background:var(--card2);white-space:nowrap;border-left:5px solid #555}
+.evs button{flex:0 0 auto;font-size:12px;font-weight:600;padding:9px 11px;border-radius:9px;background:var(--card2);white-space:nowrap}
+.evs button.ev{border-left:5px solid #555}
+.evs button.ev.on{background:var(--fg);color:var(--bg)}
 .evs button i{font-style:normal;color:var(--mute)}
+.evs .evg{display:inline-flex;gap:4px;flex:0 0 auto;padding:2px;border-radius:12px;background:var(--card)}
+.evs .evb{min-width:46px;font-size:17px;padding:6px 10px}
+.evs .evb.del{color:#ff8a8f}
+.evs .evb:disabled{opacity:.3}
+.evs .evb,#log .evb{border-left-width:1px!important}
 i.star{font-style:normal;color:#f5b301;margin-left:2px;font-size:.8em}
 .lp .nm b i.star{margin:0 4px 0 0}
 .mv{display:flex;align-items:stretch;gap:8px}
@@ -230,7 +247,7 @@ i.star{font-style:normal;color:#f5b301;margin-left:2px;font-size:.8em}
 <div id="rec"></div>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
+import { scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
@@ -274,12 +291,13 @@ async function save() {
   saving = false;
   if (again) { again = false; save(); }
 }
-const clockKey = () => [G.clock.ms, G.clock.run, G.clock.at, G.q].join("|");
+const clockKey = () => [G.clock.ms, G.clock.run, G.clock.at, G.q, G.shot ? G.shot.ms + ":" + G.shot.run + ":" + G.shot.at : ""].join("|");
 function change(fn, { keepSel = false } = {}) {
   if (!amScorer()) { askTakeover(); return; }
   if (PRES && PRES.dev !== DEV) claim(); // the other device went quiet: take it quietly
   const c0 = clockKey();
   fn(); if (G.status === "pre") G.status = "live";
+  syncShot(G);
   // clock or quarter changed: send the tiny clock doc right away, ahead of the full game save
   if (clockKey() !== c0) { G.cv = Date.now(); write(DOCS.clock(G.id), clockDoc(G)).catch(() => {}); }
   D = derive(G); if (!keepSel) sel = null; save(); paint();
@@ -293,6 +311,9 @@ function addEv(k, s, pid, extra = {}) {
   G.ev.push(e); REDO.length = 0;
   // fouls and timeouts stop the clock (setting: Game → Clock)
   if ((k === "pf" || k === "tf" || k === "tm") && G.autoStop !== false && G.clock.run) G.clock = { ms: clockLeft(G.clock), run: false, at: 0 };
+  // shot clock: possession plays reset it to full; fouls bring it up to the short reset
+  const sc = scOf(G);
+  if (sc.on && sc.auto) { if (["2", "3", "2x", "3x", "or", "dr", "st", "to"].includes(k)) resetShot(G, "full"); else if (k === "pf" || k === "tf") resetShot(G, "short"); }
   return e;
 }
 
@@ -368,12 +389,22 @@ function setClock() {
 function nextQ() {
   const nq = G.q + 1;
   if (!confirm(`End the ${qLong(G.q).toLowerCase()} and start the ${qLong(nq).toLowerCase()}?`)) return;
-  change(() => { G.q = nq; G.clock = { ms: periodLen(G, nq), run: false, at: 0 }; });
+  change(() => { G.q = nq; G.clock = { ms: periodLen(G, nq), run: false, at: 0 }; if (scOf(G).on) G.shot = { ms: scOf(G).full, run: false, at: 0 }; });
 }
+// Shot clock button: tap = full reset, hold = short reset.
+function shotTap(long) { if (!scOf(G).on) return; change(() => resetShot(G, long ? "shortExact" : "full"), { keepSel: true }); toast(`Shot clock ${fmtShot(long ? scOf(G).short : scOf(G).full)}`, 800); }
+function bindShot(el) {
+  if (!el) return; let t = null, long = false;
+  el.onpointerdown = () => { long = false; t = setTimeout(() => { long = true; shotTap(true); }, 450); };
+  el.onpointerup = () => { clearTimeout(t); if (!long) shotTap(false); };
+  el.onpointercancel = () => clearTimeout(t); el.oncontextmenu = (e) => e.preventDefault();
+}
+const shotHtml = () => (scOf(G).on ? `<button class="shotb" id="shotB" title="Tap: reset to full · Hold: short reset"><b id="shotT">${fmtShot(V().shot || 0)}</b><small>shot</small></button>` : "");
 setInterval(() => {
   if (!G) return;
   if ($("clk")) { const v = V(); $("clk").textContent = fmtClock(v.ms); $("clk").classList.toggle("run", v.run); paintSrc(); }
   if ($("tClk")) { const v = V(); $("tClk").innerHTML = `<b>${fmtClock(v.ms)}</b><small>${v.run ? "STOP" : "START"} · ${qLabel(v.q)}</small>`; $("tClk").classList.toggle("run", v.run); paintSrc(); }
+  if ($("shotT")) { const v = V(); const sh = v.shot || 0; $("shotT").textContent = fmtShot(sh); $("shotB").classList.toggle("low", sh > 0 && sh <= 5000); $("shotB").classList.toggle("zero", sh <= 0); }
 }, 100);
 
 // ---------- painting ----------
@@ -383,7 +414,7 @@ async function logos() { for (const s of ["h", "a"]) { const src = await logoOf(
 function shell() {
   $("app").innerHTML = `
   <div id="top"><div class="tm" id="tmL"></div><div id="mid"><div id="qrow"><button class="ghost sm" id="qPrev">◀</button><span class="q" id="qL"></span><button class="ghost sm" id="qNext">▶</button></div>
-    <button id="clk">8:00</button><div id="ctl"><button id="cM">−1s</button><button id="cP">+1s</button><button id="cSet">Set</button><button id="arrow" title="Possession arrow">⇄</button></div><div id="src"></div></div><div class="tm r" id="tmR"></div></div>
+    <button id="clk">8:00</button><div id="ctl"><span id="shotWrap"></span><button id="cM">−1s</button><button id="cP">+1s</button><button id="cSet">Set</button><button id="arrow" title="Possession arrow">⇄</button></div><div id="src"></div></div><div class="tm r" id="tmR"></div></div>
   <div id="body"><div class="col" id="colL"></div><div id="pad"><div id="who"></div><div id="acts"></div><div id="subs"></div></div><div class="col" id="colR"></div></div>
   <div id="bot"><span id="dot" class="ok"></span><span class="pres" id="pres"></span><div id="log"></div><button class="big" id="undo">Undo</button><button class="big ghost" id="redo">Redo</button><button class="big ghost" id="lay">▤ Rows</button><button class="big ghost" data-gsheet>🎬 Graphics</button><button class="big ghost" id="menu">⚙ Game</button><button class="big ghost" data-nav="score">☰</button></div>`;
   $("acts").innerHTML = ACTS.map(([k, a, b, c]) => `<button data-k="${k}" class="${c}">${a}${b ? `<small>${b}</small>` : ""}</button>`).join("");
@@ -395,10 +426,11 @@ function shell() {
   $("arrow").onclick = () => change(() => (G.arrow = G.arrow === "h" ? "a" : "h"), { keepSel: true });
   $("undo").onclick = () => { if (!G.ev.length) return; const e = G.ev[G.ev.length - 1]; if (confirm("Undo: " + evText(G, e) + "?")) { ask = null; undo(); } };
   $("redo").onclick = redo; $("lay").onclick = () => setLayout("list");
-  $("log").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) editEv(b.dataset.i); };
+
   $("menu").onclick = menu;
 }
 function paintTop() {
+  if ($("shotWrap") && (!!$("shotB")) !== scOf(G).on) { $("shotWrap").innerHTML = shotHtml(); bindShot($("shotB")); }
   const [l, r] = order(), v = V();
   for (const [id, s] of [["tmL", l], ["tmR", r]]) {
     const t = G.t[s], fl = s === "h" ? v.fh : v.fa, tl = s === "h" ? v.th : v.ta, bonus = (s === "h" ? v.fa : v.fh) >= 5;
@@ -457,7 +489,7 @@ function paint() {
   $("acts").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === pend || (b.dataset.k === "sub" && !!subMode)));
   $("subs").innerHTML = "";
   // log (newest first)
-  $("log").innerHTML = [...D.list].reverse().slice(0, 14).map((e) => `<button data-i="${e.i}" style="border-left-color:${esc(G.t[e.s].color)}">${qLabel(e.q)} ${fmtClock(e.c || 0)} · ${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</button>`).join("") || `<span class="muted" style="font-size:13px;padding:8px">Plays show here. Tap one to delete it.</span>`;
+  paintEvs();
   paintSrc();
 }
 // ---------- undo / redo / layout ----------
@@ -558,7 +590,7 @@ function paintList() {
     $(col).onclick = (e) => { const a = e.target.closest("[data-add]"); if (a) return quickAdd(a.dataset.add); const sc = e.target.closest("[data-scan]"); if (sc) return scanTeam(sc.dataset.scan); const sb = e.target.closest("[data-sub]"); if (sb) return subSheet(sb.dataset.sub); const bn = e.target.closest("[data-bench]"); if (bn) { benchOpen[bn.dataset.bench] = !benchOpen[bn.dataset.bench]; paintList(); } };
     $(side).innerHTML = `<button data-lk="teamreb" data-s="${s}">${esc(t.short)} Team REB</button><button data-lk="teamto" data-s="${s}">${esc(t.short)} Turnover</button>`;
   }
-  paintEvs();
+  paintEvs(); bindShot($("shotB"));
   $("lMiss").classList.toggle("on", missMode); $("lMiss").textContent = missMode ? "Miss: ON (next shot)" : "Miss: off";
   $("lFix").classList.toggle("on", fixMode); $("lFix").textContent = fixMode ? "Fix: ON · tap a stat to remove one" : "Fix: off";
   $("L").classList.toggle("fixing", fixMode);
@@ -580,7 +612,7 @@ function paintList() {
       <div class="big">${sc(l)}</div><div></div><div class="big">${sc(r)}</div>
       <div>${fl(l)}${bonus(l) ? ' <span class="bon">BONUS</span>' : ""}</div><div class="k">FOULS</div><div>${fl(r)}${bonus(r) ? ' <span class="bon">BONUS</span>' : ""}</div>
       <button data-to="${l}">${tl(l)}</button><div class="k">TIMEOUTS<br><span style="font-weight:500;letter-spacing:0">tap to use</span></div><button data-to="${r}">${tl(r)}</button></div>
-      <div class="clk2"><button id="clk" class="${v.run ? "run" : ""}">${fmtClock(v.ms)}</button><button id="lSet" class="sm ghost">Set</button><button id="lArrow" class="sm ghost" title="Possession arrow">${G.arrow ? (G.arrow === l ? "◀ Poss" : "Poss ▶") : "Arrow"}</button></div>
+      <div class="clk2"><button id="clk" class="${v.run ? "run" : ""}">${fmtClock(v.ms)}</button>${shotHtml()}<button id="lSet" class="sm ghost">Set</button><button id="lArrow" class="sm ghost" title="Possession arrow">${G.arrow ? (G.arrow === l ? "◀ Poss" : "Poss ▶") : "Arrow"}</button></div>
       <div class="qb">${qbtn}</div></div>
     <div class="mc"><div class="lb">Current run</div><div style="font:400 22px Anton,Impact;text-transform:uppercase">${run.s ? `<span style="color:${esc(G.t[run.s].color)}">${esc(G.t[run.s].name)}</span> ${run.n}-0` : "—"}</div>${best ? `<div class="muted" style="font-size:12px">Best runs: ${best}</div>` : ""}</div>
     ${qLeaders ? `<div class="mc"><div class="lb">Who's hot · ${qLabel(G.q)}</div><div style="font-size:14px">${qLeaders}</div></div>` : ""}
@@ -598,7 +630,7 @@ const TACTS = [["2", "2PT"], ["3", "3PT"], ["1", "FT"], ["reb", "REB"], ["as", "
 function shellThumb() {
   $("app").innerHTML = `<div id="T" class="${THUMB === "left" ? "lefty" : ""}">
     <div id="tbar"><span id="dot" class="ok"></span><span class="pres" id="pres"></span><button id="tUndo">Undo</button><button id="tRedo" class="ghost">Redo</button><button id="tFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="tTheme" style="min-width:44px">◐</button><button class="ghost" id="tLay">▤ Rows</button><button class="ghost" data-gsheet>🎬</button><button class="ghost" id="tMenu">⚙ Game</button><button class="ghost" data-nav="score">☰</button></div>
-    <div id="tbody"><div id="tPl"></div><div id="tMid"></div><div id="tAct">${TACTS.map(([k, l]) => `<button data-tk="${k}" class="${/^[123]$/.test(k) ? "sh" : ""}">${l}${/^[123]$/.test(k) ? "<small>swipe ↓ miss</small>" : k === "pf" ? "<small>hold: tech</small>" : ""}</button>`).join("")}<button id="tClk" class="clkb"></button></div></div><div class="evs" id="evs"></div></div>`;
+    <div id="tbody"><div id="tPl"></div><div id="tMid"></div><div id="tAct">${TACTS.map(([k, l]) => `<button data-tk="${k}" class="${/^[123]$/.test(k) ? "sh" : ""}">${l}${/^[123]$/.test(k) ? "<small>swipe ↓ miss</small>" : k === "pf" ? "<small>hold: tech</small>" : ""}</button>`).join("")}<div class="clkrow"><button id="tClk" class="clkb"></button><span id="shotWrap"></span></div></div></div><div class="evs" id="evs"></div></div>`;
   $("tUndo").onclick = () => { if (G.ev.length) { undo(); toast("Undid: " + evText(G, REDO[REDO.length - 1])); } };
   $("tRedo").onclick = redo;
   $("tFix").onclick = () => { fixMode = !fixMode; paintThumb(); };
@@ -660,6 +692,7 @@ function paintThumb() {
   $("tUndo").textContent = last ? `Undo ${EVK[last.k] ? EVK[last.k].short : ""} ${lp ? "#" + lp.n : G.t[last.s] ? G.t[last.s].short : ""}` : "Undo";
   $("tRedo").disabled = !REDO.length; $("tRedo").style.opacity = REDO.length ? "1" : ".4";
   paintEvs();
+  if ($("shotWrap") && (!!$("shotB")) !== scOf(G).on) { $("shotWrap").innerHTML = shotHtml(); bindShot($("shotB")); }
   const pl = sel && sel.p ? findPlayer(G, sel.s, sel.p) : null;
   const prompt = ask ? { ast: "Assist? Tap the passer", reb: "Rebound? Tap who got it", tov: "Whose turnover?", blk: "Whose shot was blocked?" }[ask.kind]
     : pend ? `${pend === "reb" ? "Rebound" : (EVK[pend] || {}).l}: tap the player` : sel ? `${pl ? "#" + pl.n + " " + playerName(pl) : G.t[sel.s].name + " (team)"}: tap the play` : "";
@@ -767,11 +800,29 @@ function paintPres() {
 }
 
 // ---------- running play list (bottom) ----------
+// Newest on the left. Tap a play to pick it: ◀ ▶ move it along the list (left = later,
+// right = earlier), ✎ opens the full editor, ✕ deletes. Tap it again to put it down.
+let evSel = "";
 function paintEvs() {
-  const el = $("evs"); if (!el || !G) return;
+  const el = $("evs") || $("log"); if (!el || !G) return;
   const list = [...D.list].reverse().slice(0, 40);
-  el.innerHTML = list.map((e) => `<button data-ev="${e.i}" style="border-left-color:${esc(G.t[e.s].color)}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i> ${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</button>`).join("") || `<span class="muted" style="font-size:12px;padding:8px">Plays show here, newest first. Tap one to fix it or move it.</span>`;
-  el.onclick = (e) => { const b = e.target.closest("[data-ev]"); if (b) editEv(b.dataset.ev); };
+  if (evSel && !G.ev.some((x) => x.i === evSel)) evSel = "";
+  const keep = el.scrollLeft;
+  el.classList.add("evs");
+  el.innerHTML = list.map((e) => {
+    const on = e.i === evSel, idx = G.ev.findIndex((x) => x.i === e.i);
+    const chip = `<button class="ev ${on ? "on" : ""}" data-ev="${e.i}" style="border-left-color:${esc(G.t[e.s].color)}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i> ${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</button>`;
+    return on ? `<span class="evg"><button class="evb" data-mv="later" ${idx >= G.ev.length - 1 ? "disabled" : ""} title="Move later (left)">◀</button>${chip}<button class="evb" data-mv="earlier" ${idx <= 0 ? "disabled" : ""} title="Move earlier (right)">▶</button><button class="evb" data-ed title="Edit">✎</button><button class="evb del" data-dl title="Delete">✕</button></span>` : chip;
+  }).join("") || `<span class="muted" style="font-size:12px;padding:8px">Plays show here, newest first. Tap one to move it with arrows; ✎ to edit.</span>`;
+  el.scrollLeft = keep;
+  el.onclick = (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.ev) { evSel = evSel === b.dataset.ev ? "" : b.dataset.ev; return paintEvs(); }
+    const i = evSel; if (!i) return;
+    if (b.dataset.mv) return change(() => { const j = G.ev.findIndex((x) => x.i === i); const k = b.dataset.mv === "earlier" ? j - 1 : j + 1; if (j >= 0 && k >= 0 && k < G.ev.length) [G.ev[j], G.ev[k]] = [G.ev[k], G.ev[j]]; }, { keepSel: true });
+    if (b.dataset.ed !== undefined) return editEv(i);
+    if (b.dataset.dl !== undefined) { const e = G.ev.find((x) => x.i === i); evSel = ""; change(() => (G.ev = G.ev.filter((x) => x.i !== i))); toast("Deleted: " + evText(G, e), 1500); }
+  };
 }
 // Fix a play: who, what, delete, or move it earlier / later in the list.
 const KIND_GROUPS = [["Shots", ["2", "2x", "3", "3x", "1", "1x"]], ["Other", ["or", "dr", "as", "st", "bk", "to", "pf", "tf"]]];
@@ -869,6 +920,9 @@ async function menuTab(m) {
       <div class="row" style="margin-top:8px"><button id="flip">Swap left and right</button><button id="stBtn">★ Set starters</button></div></div>
     <div class="card"><div class="lbl">Clock</div>
       <label style="display:block;margin:4px 0"><input type="checkbox" id="autoStop" ${G.autoStop !== false ? "checked" : ""}> Stop the clock on fouls and timeouts</label>
+      <div class="row" style="margin-top:10px"><span class="muted" style="width:120px">Shot clock</span><div class="tabs" style="margin:0" id="scG">${[["off", "Off"], ["35", "35"], ["30", "30"], ["custom", "Other"]].map(([k, l]) => { const sc = scOf(G), cur = !sc.on ? "off" : sc.full === 35000 ? "35" : sc.full === 30000 ? "30" : "custom"; return `<button data-sc="${k}" class="${cur === k ? "on" : ""}">${l}</button>`; }).join("")}</div></div>
+      ${scOf(G).on ? `<div class="row" style="margin-top:8px"><label class="f">Short reset (sec)<input type="number" id="scShort" value="${scOf(G).short / 1000}" style="width:80px"></label><label style="align-self:flex-end"><input type="checkbox" id="scAuto" ${scOf(G).auto ? "checked" : ""}> Reset automatically (makes, misses, rebounds, steals, turnovers → full · fouls → short)</label></div>
+      <p class="sub" style="margin:6px 0 0">On the scorer: tap the shot clock for a full reset, hold it for the short reset. It runs and stops with the game clock and shows on the scorebug.</p>` : ""}
       <p class="sub" style="margin:6px 0 0">Space bar starts and stops it on a keyboard. A second person can run it from the Clock link on a phone (Crew links tab). With ScoreLink+ connected, the scoreboard's clock wins.</p></div>
     <div class="card"><div class="lbl">Game rules</div><div class="row">
       <label class="f">Quarter (min)<input type="number" id="qlen" value="${(G.qlen || 480000) / 60000}" style="width:80px"></label>
@@ -885,6 +939,11 @@ async function menuTab(m) {
     $("thG").onclick = (e) => { const b = e.target.closest("[data-th]"); if (!b) return; setTheme(b.dataset.th); menuTab("game"); };
     $("lyG").onclick = () => { $("dlg").close(); setLayout("grid"); }; $("lyL").onclick = () => { $("dlg").close(); setLayout("list"); }; $("lyT").onclick = () => { $("dlg").close(); setLayout("thumb"); };
     $("thH").onclick = (e) => { const b = e.target.closest("[data-hand]"); if (!b) return; THUMB = b.dataset.hand; try { localStorage.setItem("krazo-hoops-thumb", THUMB); } catch {} menuTab("game"); if (LAYOUT === "thumb") mount(); };
+    $("scG").onclick = (e) => { const b = e.target.closest("[data-sc]"); if (!b) return; let v = b.dataset.sc;
+      if (v === "custom") { const t = prompt("Shot clock length in seconds:", String(scOf(G).full / 1000)); if (!t || !(+t > 0)) return; v = t; }
+      change(() => { G.sc = { ...scOf(G), on: v !== "off", full: v === "off" ? scOf(G).full : +v * 1000 }; if (v !== "off") G.shot = { ms: G.sc.full, run: false, at: 0 }; }, { keepSel: true }); menuTab("game"); paint(); };
+    if ($("scShort")) $("scShort").onchange = () => change(() => (G.sc = { ...scOf(G), short: Math.max(1, +$("scShort").value) * 1000 }), { keepSel: true });
+    if ($("scAuto")) $("scAuto").onchange = () => change(() => (G.sc = { ...scOf(G), auto: $("scAuto").checked }), { keepSel: true });
     $("autoStop").onchange = () => change(() => (G.autoStop = $("autoStop").checked), { keepSel: true });
     $("rules").onclick = () => change(() => { G.qlen = Math.max(1, +$("qlen").value) * 60000; G.otlen = Math.max(1, +$("otlen").value) * 60000; G.tol = Math.max(0, +$("tol").value); if (!G.clock.run && !G.ev.some((e) => e.q === G.q)) G.clock.ms = periodLen(G, G.q); });
     $("csv").onclick = () => download(`${G.date || "game"}-${G.t.h.short}-vs-${G.t.a.short}.csv`, gameCsv(G));
@@ -964,7 +1023,7 @@ let shown = "";
         return;
       }
       if (x.v > G.v) { G = x; D = derive(G); paint(); logos(); }
-      else if ((x.cv || 0) > (G.cv || 0)) { G.clock = x.clock; G.q = x.q; G.cv = x.cv; D = derive(G); paint(); }
+      else if ((x.cv || 0) > (G.cv || 0)) { G.clock = x.clock; G.q = x.q; G.cv = x.cv; if (x.shot) G.shot = x.shot; D = derive(G); paint(); }
     },
     sl: (x) => { SL = x; if (G) { paintTop(); paintSrc(); } },
     gfx: (g) => { if (gfxSaving || (GFX.v && g.v < GFX.v)) return; GFX = g; if (LAYOUT === "thumb") paintThumb(); },

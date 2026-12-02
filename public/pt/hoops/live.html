@@ -36,7 +36,7 @@ main{max-width:760px}
 import { PROGS, esc, derive, view, qLabel, qLong, fmtClock, playerName, blankLine, sortRoster, evText, logoOf } from "/pt/hoops/hoops.js";
 import { $, urlProg, follow } from "/pt/hoops/ui.js";
 const p = urlProg();
-$("hd").innerHTML = `<header class="top"><img src="/pt/krazo.png" alt="Krazo Media"><div class="H tt">${PROGS[p].label}</div><div class="sp"></div><a class="btn" href="public.html" style="padding:7px 10px;font-size:13px">All games</a><button class="sm" data-nav="live">☰</button></header>`;
+$("hd").innerHTML = `<header class="top"><img src="/pt/krazo.png" alt="Krazo Media"><div class="H tt">${PROGS[p].label}</div><div class="sp"></div><a class="btn" href="public.html" style="padding:7px 10px;font-size:13px">All games</a><button class="sm ghost" data-theme-toggle>◐</button><button class="sm" data-nav="live">☰</button></header>`;
 let P = null, G = null, D = null, SL = null, skew = null, tab = "box", side = "";
 const L = { h: "", a: "" };
 function paint() {

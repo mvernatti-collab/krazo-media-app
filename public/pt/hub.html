@@ -59,6 +59,7 @@ input{min-width:0}
 .hbtn.red{background:var(--red)}
 @media (max-width:640px){.prow .pn{width:100%}}
 </style>
+<script src="/pt/theme.js"></script>
 </head>
 <body>
 <header>
@@ -175,7 +176,7 @@ function hub() {
   });
   try { const t = sessionStorage.getItem("krazo-hub-tab"); if (t) tab(t); } catch {}
   const wl = wrestlingLinks(A.codes), W = (id) => wl.find((x) => x.id === id).url;
-  $("wlLaunch").innerHTML = lb(W("score"), "Scorer", "red") + lb(W("clock"), "Clock") + lb(W("gfx"), "Graphics") + lb(W("bcast"), "Announcer") + lb(W("fan"), "Spectator") + lb(W("stats"), "Stats") + cp(W("ovl"));
+  $("wlLaunch").innerHTML = lb(W("score"), "Scorer", "red") + lb(W("clock"), "Clock") + lb(W("gfx"), "Graphics") + lb(W("bcast"), "Announcer") + lb(W("fan"), "Fan view") + lb(W("stats"), "Stats") + cp(W("ovl"));
   $("tools").innerHTML = lb("/pt/control.html", "Explainer clips") + lb("/pt/diag.html", "PT browser check") + `<a class="lb" href="/pt/scorelink/scorelink-relay.html" download>ScoreLink+ relay ⬇</a>`;
   hoopsLaunch();
   renderLinks($("wl"), wl, toast);
@@ -234,7 +235,7 @@ const cp = (url) => `<button class="lb ghost" data-copy="${esc(url)}">Copy PT li
 async function hoopsLaunch() {
   const H = await import("/pt/hoops/hoops.js");
   $("hpRows").innerHTML = Object.entries(H.PROGS).map(([p, x]) => `<div class="prow"><div class="pn"><b>${esc(x.short)}</b><span class="now" id="hpNow-${p}">No game live</span></div><div class="lbs">
-    ${lb(`/pt/hoops/score.html?p=${p}`, "Scorer", "red")}${lb(`/pt/hoops/graphics.html?p=${p}`, "Graphics")}${lb(`/pt/hoops/remote.html?p=${p}`, "Phone graphics")}${lb(`/pt/hoops/announcer.html?p=${p}`, "Announcer")}${lb(`/pt/hoops/clock.html?p=${p}`, "Clock")}${lb(`/pt/hoops/live.html?p=${p}`, "Spectator")}${lb(`/pt/hoops/stats.html?p=${p}`, "Stats")}${lb(`/pt/hoops/team.html?p=${p}`, "Roster + schedule")}${cp(location.origin + `/pt/hoops/overlay.html?p=${p}`)}</div></div>`).join("");
+    ${lb(`/pt/hoops/score.html?p=${p}`, "Scorer", "red")}${lb(`/pt/hoops/graphics.html?p=${p}`, "Graphics")}${lb(`/pt/hoops/remote.html?p=${p}`, "Phone graphics")}${lb(`/pt/hoops/announcer.html?p=${p}`, "Announcer")}${lb(`/pt/hoops/clock.html?p=${p}`, "Clock")}${lb(`/pt/hoops/live.html?p=${p}`, "Fan view")}${lb(`/pt/hoops/stats.html?p=${p}`, "Stats")}${lb(`/pt/hoops/team.html?p=${p}`, "Roster + schedule")}${cp(location.origin + `/pt/hoops/overlay.html?p=${p}`)}</div></div>`).join("");
   for (const p of Object.keys(H.PROGS)) {
     let gid = "", stop = null;
     H.listen(H.DOCS.prog(p), async (d) => {
