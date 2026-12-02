@@ -27,7 +27,11 @@ export function follow(p, on = {}, opts = {}) {
     if (!G) return G;
     const g = { ...G };
     if (g.clock) g.clock = { ...g.clock, at: g.clock.run ? g.clock.at + gsk.off() : g.clock.at };
-    if (CK && (CK.cv || 0) > (g.cv || 0)) { g.clock = { ms: CK.ms, run: !!CK.run, at: CK.run ? CK.at + csk.off() : 0 }; g.q = CK.q || g.q; g.cv = CK.cv; }
+    if (g.shot) g.shot = { ...g.shot, at: g.shot.run ? g.shot.at + gsk.off() : g.shot.at };
+    if (CK && (CK.cv || 0) > (g.cv || 0)) {
+      g.clock = { ms: CK.ms, run: !!CK.run, at: CK.run ? CK.at + csk.off() : 0 }; g.q = CK.q || g.q; g.cv = CK.cv;
+      if (CK.sms !== undefined) g.shot = { ms: CK.sms, run: !!CK.srun, at: CK.srun ? CK.sat + csk.off() : 0 };
+    }
     return g;
   };
   const watch = (id, slCode) => {
@@ -86,9 +90,9 @@ export const PAGES = [
   { id: "remote", t: "Phone graphics", d: "Condensed graphics remote", need: "gfx", url: (p) => `/pt/hoops/remote.html?p=${p}`, size: [420, 900] },
   { id: "ann", t: "Announcer", d: "Player stat lines, graphics, season notes", need: "ann", url: (p) => `/pt/hoops/announcer.html?p=${p}`, size: [520, 900] },
   { id: "team", t: "Team manager", d: "Roster, schedule, opponents, brand, sponsors", need: "coach", url: (p) => `/pt/hoops/team.html?p=${p}`, size: [1200, 900] },
-  { id: "live", t: "Spectator", d: "Fan view of the live game", url: (p) => `/pt/hoops/live.html?p=${p}`, size: [430, 900] },
+  { id: "live", t: "Fan view", d: "One game: live score, box score, play by play", url: (p) => `/pt/hoops/live.html?p=${p}`, size: [430, 900] },
   { id: "stats", t: "Season stats", d: "Players, games, exports", url: (p) => `/pt/hoops/stats.html?p=${p}`, size: [1200, 900] },
-  { id: "public", t: "Public scores page", d: "Live games and past games for anyone", url: () => `/pt/hoops/public.html`, size: [500, 900] },
+  { id: "public", t: "Public scores page", d: "Front door for fans: every live and past game", url: () => `/pt/hoops/public.html`, size: [500, 900] },
   { id: "overlay", t: "PT overlay link", d: "Copy for Production Truck", need: "gfx", url: (p) => `/pt/hoops/overlay.html?p=${p}`, copy: true },
   { id: "hub", t: "Broadcast Hub", d: "Wrestling, Press Row, tools", need: "director", url: () => `/pt/hub.html`, size: [1200, 900] },
 ];

@@ -102,7 +102,30 @@ export const teamSide = (G, s) => G.t[s];
 export const usSide = (G) => G.us || "h";
 // The clock also lives in its own small doc (hoops-clock-<id>: ms, run, at, q, cv, sent) so a
 // start/stop goes out in one tiny write, and a clock operator's phone can run it.
-export const clockDoc = (G) => ({ ms: Math.round(G.clock.ms), run: !!G.clock.run, at: G.clock.at || 0, q: G.q, cv: G.cv || Date.now(), sent: Date.now() });
+export const clockDoc = (G) => ({ ms: Math.round(G.clock.ms), run: !!G.clock.run, at: G.clock.at || 0, q: G.q, cv: G.cv || Date.now(), sent: Date.now(),
+  sms: G.shot ? Math.round(G.shot.ms) : 0, srun: !!(G.shot && G.shot.run), sat: (G.shot && G.shot.at) || 0 });
+
+// ---- Shot clock (optional, per game) ----
+// G.sc = { on, full: 35000, short: 20000, auto } · G.shot = { ms, run, at }. It runs and stops with the
+// game clock. With auto on: a make, a missed shot, a rebound, a steal or a turnover resets it to full;
+// a foul raises it to the short reset if it's below that.
+export const SC_DEFAULT = { on: false, full: 35000, short: 20000, auto: true };
+export const scOf = (G) => ({ ...SC_DEFAULT, ...(G.sc || {}) });
+// Keep the shot clock running exactly when the game clock runs (and it has time left).
+export function syncShot(G, now = Date.now()) {
+  if (!scOf(G).on) return;
+  if (!G.shot) G.shot = { ms: scOf(G).full, run: false, at: 0 };
+  const left = clockLeft(G.shot, now), want = !!(G.clock && G.clock.run) && left > 0;
+  if (want && !G.shot.run) G.shot = { ms: left, run: true, at: now };
+  else if (!want && G.shot.run) G.shot = { ms: left, run: false, at: 0 };
+}
+export function resetShot(G, which = "full", now = Date.now()) {
+  const sc = scOf(G); if (!sc.on) return;
+  const ms = which === "short" ? Math.max(sc.short, G.shot ? clockLeft(G.shot, now) : 0) : which === "shortExact" ? sc.short : sc.full;
+  const run = !!(G.clock && G.clock.run);
+  G.shot = { ms, run, at: run ? now : 0 };
+}
+export const fmtShot = (ms) => (ms <= 0 ? "0" : ms < 5000 ? (Math.floor(ms / 100) / 10).toFixed(1) : String(Math.ceil(ms / 1000)));
 export const qLabel = (q) => (q <= 4 ? "Q" + q : q === 5 ? "OT" : "OT" + (q - 4));
 export const qLong = (q) => (q <= 4 ? ["1st", "2nd", "3rd", "4th"][q - 1] + " quarter" : q === 5 ? "Overtime" : (q - 4) + "OT");
 export const periodLen = (G, q) => (q <= 4 ? G.qlen || QLEN : G.otlen || OTLEN);
@@ -210,6 +233,7 @@ export function parseScoreLink(doc) {
     q: num(pick(/period|quarter|qtr|half|^per$/i)),
     fh: num(pick(/home.*foul|foul.*home/i)), fa: num(pick(/(guest|visit|away).*foul|foul.*(guest|visit|away)/i)),
     th: num(pick(/home.*(tol|timeout)|(tol|timeout).*home/i)), ta: num(pick(/(guest|visit|away).*(tol|timeout)|(tol|timeout).*(guest|visit|away)/i)),
+    shot: clockMs(pick(/shot/i)),
     run: (() => { const v = pick(/run|clock.?(state|status|running)/i); return v === undefined ? null : /^(1|true|run|running|on|start)/i.test(String(v)); })(),
     sent: +doc.sent || 0, keys,
   };
@@ -218,10 +242,11 @@ export function parseScoreLink(doc) {
 }
 // What to show: the scoreboard when it's the chosen source and fresh, otherwise the iPad.
 export function view(G, D, SL, now = Date.now(), skew = 0) {
-  const ipad = { src: "ipad", h: D.h, a: D.a, q: G.q, ms: clockLeft(G.clock, now - skew), run: !!(G.clock && G.clock.run), fh: teamFouls(D, "h", G.q), fa: teamFouls(D, "a", G.q), th: (G.tol || 5) - D.tos.h, ta: (G.tol || 5) - D.tos.a };
+  const sc = scOf(G);
+  const ipad = { src: "ipad", sc: sc.on, shot: sc.on && G.shot ? clockLeft(G.shot, now - skew) : null, h: D.h, a: D.a, q: G.q, ms: clockLeft(G.clock, now - skew), run: !!(G.clock && G.clock.run), fh: teamFouls(D, "h", G.q), fa: teamFouls(D, "a", G.q), th: (G.tol || 5) - D.tos.h, ta: (G.tol || 5) - D.tos.a };
   if (G.src !== "scorelink" || !SL || !SL.ok) return ipad;
   if (now - skew - SL.sent > STALE_MS) return { ...ipad, stale: true };
-  return { src: "board", h: SL.h, a: SL.a, q: SL.q || G.q, ms: nz(SL.clock, ipad.ms), run: nz(SL.run, ipad.run), fh: nz(SL.fh, ipad.fh), fa: nz(SL.fa, ipad.fa), th: nz(SL.th, ipad.th), ta: nz(SL.ta, ipad.ta) };
+  return { src: "board", sc: sc.on || SL.shot !== null, shot: nz(SL.shot, ipad.shot), h: SL.h, a: SL.a, q: SL.q || G.q, ms: nz(SL.clock, ipad.ms), run: nz(SL.run, ipad.run), fh: nz(SL.fh, ipad.fh), fa: nz(SL.fa, ipad.fa), th: nz(SL.th, ipad.th), ta: nz(SL.ta, ipad.ta) };
 }
 
 // Clock-skew correction between devices (same approach as wrestling).
@@ -262,11 +287,22 @@ export const AUTO = {
 export const CARDS = { open: "Matchup", stats: "Team stats", lead: "Leaders", half: "Halftime", fin: "Score / final", boxh: "Box score (home)", boxa: "Box score (away)", ad: "Sponsor ad" };
 export function blankGfx() {
   return {
-    v: 0, show: { bug: true, spon: false, lt: false, card: "", size: "compact" }, lt: { title: "", sub: "" }, ad: "",
+    v: 0, hold: 10, show: { bug: true, spon: false, lt: false, card: "", size: "compact" }, lt: { title: "", sub: "" }, ad: "",
     auto: { three: "auto", score: "auto", mile: "auto", run: "auto", foul: "ask", tm: "auto" }, pause: false, ann: true,
     layout: { pos: "bc", scale: 1, x: 0, y: 0 }, look: {}, fire: { n: 0 },
   };
 }
+// Auto timer: how long cards, player cards and lower thirds stay up (seconds, 0 = until cleared).
+export const HOLDS = [[6, "6s"], [10, "10s"], [15, "15s"], [20, "20s"], [30, "30s"], [0, "Stay up"]];
+export const holdMs = (g) => (g && g.hold != null ? +g.hold : 10) * 1000;
+export function cardOn(g, now = Date.now()) {
+  const s = g.show; if (!s.card) return "";
+  const h = holdMs(g); return !h || !s.cardAt || now - s.cardAt < h ? s.card : "";
+}
+export function ltHeld(g, now = Date.now()) { const s = g.show, h = holdMs(g); return !!s.lt && (!h || !s.ltAt || now - s.ltAt < h); }
+export function secsLeft(g, at, now = Date.now()) { const h = holdMs(g); return !h || !at ? 0 : Math.max(0, Math.ceil((h - (now - at)) / 1000)); }
+// Tap a card: on (restarts the timer) or off if it's up right now.
+export function toggleCard(g, k) { const up = cardOn(g) === k; g.show.card = up ? "" : k; g.show.cardAt = Date.now(); }
 export function fillGfx(g) { const b = blankGfx(); if (!g) return b; return { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, auto: { ...b.auto, ...(g.auto || {}) }, layout: { ...b.layout, ...(g.layout || {}) }, look: g.look || {}, fire: g.fire || { n: 0 } }; }
 
 // Auto-graphic triggers for one new event (given the derived state after it).

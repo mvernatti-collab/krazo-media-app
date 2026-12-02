@@ -113,7 +113,7 @@ export function hoopsLinks(p, codes = {}, { crewOnly = false } = {}) {
     { id: "remote", title: "Graphics · phone", who: "Condensed graphics remote: cards, player cards, auto graphics", url: B + "remote.html?p=" + p + k("gfx"), crew: true },
     { id: "clock", title: "Clock · phone", who: "A second person runs the game clock", url: B + "clock.html?p=" + p + k("score"), crew: true },
     { id: "ann", title: "Announcer", who: "Phone: player stat lines + graphics · iPad/laptop: also season notes. Any number of announcers can use it", url: B + "announcer.html?p=" + p + k("ann"), crew: true },
-    { id: "fan", title: "Spectator", view: true, who: "Fans and parents · live score and box score", url: B + "live.html?p=" + p },
+    { id: "fan", title: "Fan view", view: true, who: "Fans and parents · the live game's score, box score and play by play", url: B + "live.html?p=" + p },
     { id: "ovl", title: "PT overlay", view: true, who: "Production Truck · HTML Embed, full screen", url: B + "overlay.html?p=" + p, noqr: true },
     { id: "stats", title: "Season stats", view: true, who: "Roster stats, game log, box scores, exports", url: B + "stats.html?p=" + p },
   ];

@@ -50,7 +50,7 @@ main{max-width:1400px}
 <main id="app"><div class="muted">Loading…</div></main>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr } from "/pt/hoops/hoops.js";
+import { PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { $, QS, urlProg, toast, follow, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
@@ -79,7 +79,7 @@ function shell() {
       <div class="card"><div class="lbl">On screen</div><div class="tg">
         <button data-sh="bug">Scorebug</button><button data-sh="spon">Sponsor bug<small>rotates sponsors</small></button><button data-clear>Clear all<small>cards + lower thirds</small></button>
       </div></div>
-      <div class="card"><div class="row" style="margin-bottom:8px"><div class="lbl" style="margin:0;flex:1">Cards (one at a time, tap again to take it off)</div><div class="seg" id="sizeSeg"><button data-size="compact">Compact</button><button data-size="full">Full screen</button></div></div><div class="tg" id="cards"></div>
+      <div class="card"><div class="row" style="margin-bottom:8px"><div class="lbl" style="margin:0;flex:1">Cards (tap again to take it off)</div><div class="seg" id="sizeSeg"><button data-size="compact">Compact</button><button data-size="full">Full screen</button></div></div><div class="tg" id="cards"></div><div class="row" style="margin-top:8px"><span class="muted" style="font-size:13px">⏱ Auto off after</span><div class="seg" id="holdSeg"></div><span class="muted" style="font-size:12px">cards, player cards, lower thirds</span></div>
         <div class="row" style="margin-top:8px"><label class="f">Ad for the ad card<select id="adSel"></select></label><label class="f">Opponent record (matchup card)<input id="oppRec" placeholder="e.g. 5-2" style="width:110px"></label></div></div>
       <div class="card"><div class="row"><div class="lbl" style="margin:0;flex:1">Players</div><div class="seg" id="sideSeg"></div></div>
         <div class="pls" id="pls" style="margin-top:10px"></div>
@@ -106,7 +106,8 @@ function shell() {
         <div class="row" id="pngs"></div><div class="row" style="margin-top:8px"><label><input type="radio" name="sz" value="post" checked> 1080×1350 post</label><label><input type="radio" name="sz" value="wide"> 1920×1080</label><label><input type="radio" name="sz" value="sq"> 1080×1080</label></div></div>
     </div>
   </div>`;
-  $("cards").innerHTML = Object.entries(CARDS).map(([k, l]) => `<button data-card="${k}">${l}</button>`).join("");
+  $("cards").innerHTML = Object.entries(CARDS).map(([k, l]) => `<button data-card="${k}">${l}<small class="left"></small></button>`).join("");
+  $("holdSeg").innerHTML = HOLDS.map(([s, l]) => `<button data-hold="${s}">${l}</button>`).join("");
   $("pos").innerHTML = ["tl", "tc", "tr", "bl", "bc", "br"].map((k) => `<button data-pos="${k}">${{ tl: "↖", tc: "↑", tr: "↗", bl: "↙", bc: "↓", br: "↘" }[k]}</button>`).join("");
   $("auto").innerHTML = Object.entries(AUTO).map(([k, a]) => `<div><b>${a.l}</b><div class="muted" style="font-size:12px">${a.d}</div></div><select data-au="${k}"><option value="auto">Auto</option><option value="ask">Ask</option><option value="off">Off</option></select>`).join("");
   $("pngs").innerHTML = [["half", "Halftime"], ["final", "Final"], ["box", "Box score"], ["lead", "Top performers"]].map(([k, l]) => `<button data-png="${k}">${l}</button>`).join("");
@@ -115,7 +116,8 @@ function shell() {
     const t = e.target.closest("button"); if (!t) return;
     if (t.dataset.sh) set(() => (GF.show[t.dataset.sh] = !GF.show[t.dataset.sh]));
     else if ("clear" in t.dataset) set(() => { GF.show.card = ""; GF.show.lt = false; GF.fire = { k: "clear", n: (GF.fire.n || 0) + 1, at: Date.now() }; });
-    else if (t.dataset.card) set(() => (GF.show.card = GF.show.card === t.dataset.card ? "" : t.dataset.card));
+    else if (t.dataset.card) set(() => toggleCard(GF, t.dataset.card));
+    else if (t.dataset.hold) set(() => (GF.hold = +t.dataset.hold));
     else if (t.dataset.size) set(() => (GF.show.size = t.dataset.size));
     else if (t.dataset.pos) set(() => (GF.layout.pos = t.dataset.pos));
     else if (t.dataset.n) set(() => { if (t.dataset.n === "0") { GF.layout.x = 0; GF.layout.y = 0; GF.layout.scale = 1; } else { const [k, d] = t.dataset.n.split(","); GF.layout[k] = (+GF.layout[k] || 0) + +d; } });
@@ -139,7 +141,7 @@ function shell() {
   $("fnt").onchange = () => set(() => (GF.look = { ...GF.look, font: $("fnt").value }));
   $("lookReset").onclick = () => set(() => (GF.look = {}));
   $("ltFlash").onclick = () => { const o = ltVals(); if (!o.t1 && !o.t2) return; rememberLt(o); fire({ k: "lt", ...o, ms: 8000 }); toast("Sent"); };
-  $("ltHold").onclick = () => { const o = ltVals(); if (GF.show.lt) return set(() => (GF.show.lt = false)); if (!o.t1 && !o.t2) return; rememberLt(o); set(() => { GF.lt = { hl: o.hl, title: o.t1, sub: o.t2 }; GF.show.lt = true; }); };
+  $("ltHold").onclick = () => { const o = ltVals(); if (ltHeld(GF)) return set(() => (GF.show.lt = false)); if (!o.t1 && !o.t2) return; rememberLt(o); set(() => { GF.lt = { hl: o.hl, title: o.t1, sub: o.t2 }; GF.show.lt = true; GF.show.ltAt = Date.now(); }); };
   $("pvOn").checked = innerWidth > 900 && localStorage.getItem("krazo-hoops-pv") !== "0";
   $("pvOn").onchange = () => { localStorage.setItem("krazo-hoops-pv", $("pvOn").checked ? "1" : "0"); preview(); };
   addEventListener("resize", fitPv); preview();
@@ -163,7 +165,9 @@ function paint() {
   $("sc").textContent = `${G.t.h.short} ${v.h} – ${v.a} ${G.t.a.short}`;
   $("sc2").textContent = G.status === "final" ? "Final" : `${qLabel(v.q)} · ${fmtClock(v.ms)}${v.src === "board" ? " · scoreboard" : ""}`;
   document.querySelectorAll("[data-sh]").forEach((b) => b.classList.toggle("on", !!GF.show[b.dataset.sh]));
-  document.querySelectorAll("[data-card]").forEach((b) => b.classList.toggle("on", GF.show.card === b.dataset.card));
+  paintTimers();
+  document.querySelectorAll("[data-hold]").forEach((b) => b.classList.toggle("on", holdMs(GF) / 1000 === +b.dataset.hold));
+  $("ltFlash").textContent = holdMs(GF) ? `Show for ${holdMs(GF) / 1000} seconds` : "Show for 8 seconds";
   document.querySelectorAll("[data-size]").forEach((b) => b.classList.toggle("on", (GF.show.size || "full") === b.dataset.size));
   document.querySelectorAll("[data-pos]").forEach((b) => b.classList.toggle("on", (GF.layout.pos || "bc") === b.dataset.pos));
   document.querySelectorAll("[data-au]").forEach((s) => (s.value = GF.auto[s.dataset.au] || "auto"));
@@ -173,10 +177,18 @@ function paint() {
   $("pkg").value = (GF.look && GF.look.pkg) || ""; $("fnt").value = (GF.look && GF.look.font) || "";
   $("acc").value = theme(P.brand, GF.look).acc;
   $("adSel").innerHTML = ADS.map((a) => `<option value="${esc(a.id)}" ${GF.ad === a.id ? "selected" : ""}>${esc(a.name)}</option>`).join("") || "<option value=''>No sponsors yet</option>";
-  $("ltHold").textContent = GF.show.lt ? "Take it off" : "Hold on screen"; $("ltHold").className = GF.show.lt ? "red" : "";
-  $("ltState").textContent = GF.show.lt ? "Holding: " + (GF.lt.title || GF.lt.sub) : "";
   paintPlayers();
 }
+// card buttons + lower third: what's up right now and how long it has left
+function paintTimers() {
+  if (!$("cards")) return;
+  const up = cardOn(GF), left = secsLeft(GF, GF.show.cardAt);
+  document.querySelectorAll("[data-card]").forEach((b) => { const on = up === b.dataset.card; b.classList.toggle("on", on); const s = b.querySelector(".left"); if (s) s.textContent = on && left ? "⏱ " + left + "s" : on ? "up" : ""; });
+  const lt = ltHeld(GF), ll = secsLeft(GF, GF.show.ltAt);
+  $("ltHold").textContent = lt ? "Take it off" : holdMs(GF) ? "Show it" : "Hold on screen"; $("ltHold").className = lt ? "red" : "";
+  $("ltState").textContent = lt ? "Up: " + (GF.lt.title || GF.lt.sub) + (ll ? " · " + ll + "s" : "") : "";
+}
+setInterval(paintTimers, 500);
 function paintPlayers() {
   if (!G) return;
   if (!side) side = usSide(G);
