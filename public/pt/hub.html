@@ -52,6 +52,9 @@ input{min-width:0}
 .lb{display:inline-block;font:600 14px -apple-system,Arial;color:#fff;background:#24242b;border:1px solid #34343c;border-radius:10px;padding:10px 13px;text-decoration:none;cursor:pointer}
 .lb.red{background:var(--red);border-color:var(--red)}
 .lb.ghost{background:transparent}
+.lbw{display:inline-flex}
+.lbw .lb:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.lbw .nw{border-top-left-radius:0;border-bottom-left-radius:0;border-left:0;padding:10px 9px;opacity:.85}
 .hbtn{display:inline-block;color:#fff;text-decoration:none;font-weight:700;padding:12px 16px;border-radius:10px;background:#24242b}
 .hbtn.red{background:var(--red)}
 @media (max-width:640px){.prow .pn{width:100%}}
@@ -116,7 +119,7 @@ function hub() {
     <div class="htabs" id="htabs"><button data-ht="launch" class="on">Launch</button><button data-ht="share">Crew links + QR</button><button data-ht="pr">Press Row</button><button data-ht="setup">Setup</button></div>
 
     <section data-hs="launch">
-      <div class="sport"><div class="sh"><span class="H">Basketball</span><a href="/pt/hoops/index.html">Coach + crew links, QR codes →</a></div><div id="hpRows"></div></div>
+      <div class="sport"><div class="sh"><span class="H">Basketball</span><a href="/pt/hoops/public.html">Public page →</a><a href="/pt/hoops/index.html">People, crew links, QR codes →</a></div><div id="hpRows"></div></div>
       <div class="sport"><div class="sh"><span class="H">Wrestling</span><a href="#" data-goto="share">Crew links, QR codes →</a></div>
         <div class="prow"><div class="pn"><b>Dual</b><span class="now" id="now">Waiting for the scorer</span></div><div class="lbs" id="wlLaunch"></div></div></div>
       <div class="sport"><div class="sh"><span class="H">Press Row</span><a href="#" data-goto="pr">Add or edit links →</a></div><div id="prq"></div></div>
@@ -167,6 +170,7 @@ function hub() {
   $("htabs").onclick = (e) => { const b = e.target.closest("[data-ht]"); if (b) tab(b.dataset.ht); };
   $("app").addEventListener("click", async (e) => {
     const g = e.target.closest("[data-goto]"); if (g) { e.preventDefault(); tab(g.dataset.goto); scrollTo(0, 0); return; }
+    const w = e.target.closest("[data-win]"); if (w) { const u = w.dataset.win, phone = /remote|clock|announcer|live|public/.test(u); const win = window.open(u, "krazo-" + u.replace(/\W+/g, ""), `popup=yes,width=${phone ? 440 : 1240},height=${phone ? 900 : 860}`); if (!win) location.href = u; return; }
     const c = e.target.closest("[data-copy]"); if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); toast("PT link copied"); } catch { prompt("Copy this link:", c.dataset.copy); } }
   });
   try { const t = sessionStorage.getItem("krazo-hub-tab"); if (t) tab(t); } catch {}
@@ -224,7 +228,8 @@ function hub() {
 }
 
 // ---- Launch tab ----
-const lb = (href, label, cls = "") => `<a class="lb ${cls}" href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+// Tap opens here; ↗ opens its own window (handy for running scorer, graphics and preview side by side).
+const lb = (href, label, cls = "") => `<span class="lbw"><a class="lb ${cls}" href="${esc(href)}">${esc(label)}</a><button class="lb nw ${cls}" data-win="${esc(href)}" title="Open ${esc(label)} in a new window">↗</button></span>`;
 const cp = (url) => `<button class="lb ghost" data-copy="${esc(url)}">Copy PT link</button>`;
 async function hoopsLaunch() {
   const H = await import("/pt/hoops/hoops.js");

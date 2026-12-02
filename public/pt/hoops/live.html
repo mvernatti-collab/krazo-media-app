@@ -36,12 +36,12 @@ main{max-width:760px}
 import { PROGS, esc, derive, view, qLabel, qLong, fmtClock, playerName, blankLine, sortRoster, evText, logoOf } from "/pt/hoops/hoops.js";
 import { $, urlProg, follow } from "/pt/hoops/ui.js";
 const p = urlProg();
-$("hd").innerHTML = `<header class="top"><img src="/pt/krazo.png" alt="Krazo Media"><div class="H tt">${PROGS[p].label}</div></header>`;
+$("hd").innerHTML = `<header class="top"><img src="/pt/krazo.png" alt="Krazo Media"><div class="H tt">${PROGS[p].label}</div><div class="sp"></div><a class="btn" href="public.html" style="padding:7px 10px;font-size:13px">All games</a><button class="sm" data-nav="live">☰</button></header>`;
 let P = null, G = null, D = null, SL = null, skew = null, tab = "box", side = "";
 const L = { h: "", a: "" };
 function paint() {
   const sched = P ? [...P.schedule].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) : [];
-  const schedHtml = `<div class="card"><div class="lbl">${esc(P ? P.season : "")} schedule</div>${sched.map((x) => `<div class="gl"><b style="width:74px">${x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</b><span style="flex:1">${x.site === "A" ? "at" : "vs"} ${esc(x.opp)} <span class="muted">${x.level !== "Varsity" ? esc(x.level) : ""}</span></span>${x.status === "final" ? `<span class="pill fin">${x.res} ${x.us}-${x.them}</span>` : P.live === x.id ? '<span class="pill live">Live</span>' : ""}</div>`).join("") || '<span class="muted">No games yet.</span>'}</div>`;
+  const schedHtml = `<div class="card"><div class="lbl">${esc(P ? P.season : "")} schedule</div>${sched.map((x) => `<${x.status === "final" || (P && P.live === x.id) ? `a href="/pt/hoops/live.html?p=${p}&g=${encodeURIComponent(x.id)}" style="color:inherit;text-decoration:none"` : "div"} class="gl"><b style="width:74px">${x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</b><span style="flex:1">${x.site === "A" ? "at" : "vs"} ${esc(x.opp)} <span class="muted">${x.level !== "Varsity" ? esc(x.level) : ""}</span></span>${x.status === "final" ? `<span class="pill fin">${x.res} ${x.us}-${x.them}</span>` : P.live === x.id ? '<span class="pill live">Live</span>' : ""}</${x.status === "final" || (P && P.live === x.id) ? "a" : "div"}>`).join("") || '<span class="muted">No games yet.</span>'}</div>`;
   if (!G) { $("app").innerHTML = `<div class="big"><div class="H" style="font-size:26px">No game live right now</div></div>` + schedHtml; return; }
   const v = view(G, D, SL, Date.now(), skew ? skew.off() : 0);
   if (!side) side = G.us || "h";

@@ -92,7 +92,7 @@ import { openScan } from "/pt/hoops/scan.js";
 import { $, QS, urlProg, toast, busy, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
 document.title = PROGS[p].label + " · Team manager";
-$("hd").innerHTML = HEAD("Team manager · " + PROGS[p].short, p, `<a class="btn" href="index.html?p=${p}">Back</a>`);
+$("hd").innerHTML = HEAD("Team manager · " + PROGS[p].short, p, "", "team");
 let P = null;
 
 // Each save re-reads the program and changes only its own section, so it never

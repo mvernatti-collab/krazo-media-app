@@ -351,7 +351,7 @@ function shell() {
   <div id="top"><div class="tm" id="tmL"></div><div id="mid"><div id="qrow"><button class="ghost sm" id="qPrev">◀</button><span class="q" id="qL"></span><button class="ghost sm" id="qNext">▶</button></div>
     <button id="clk">8:00</button><div id="ctl"><button id="cM">−1s</button><button id="cP">+1s</button><button id="cSet">Set</button><button id="arrow" title="Possession arrow">⇄</button></div><div id="src"></div></div><div class="tm r" id="tmR"></div></div>
   <div id="body"><div class="col" id="colL"></div><div id="pad"><div id="who"></div><div id="acts"></div><div id="subs"></div></div><div class="col" id="colR"></div></div>
-  <div id="bot"><span id="dot" class="ok"></span><div id="log"></div><button class="big" id="undo">Undo</button><button class="big ghost" id="redo">Redo</button><button class="big ghost" id="lay">▤ Rows</button><button class="big ghost" id="menu">☰ Game</button></div>`;
+  <div id="bot"><span id="dot" class="ok"></span><div id="log"></div><button class="big" id="undo">Undo</button><button class="big ghost" id="redo">Redo</button><button class="big ghost" id="lay">▤ Rows</button><button class="big ghost" id="menu">⚙ Game</button><button class="big ghost" data-nav="score">☰</button></div>`;
   $("acts").innerHTML = ACTS.map(([k, a, b, c]) => `<button data-k="${k}" class="${c}">${a}${b ? `<small>${b}</small>` : ""}</button>`).join("");
   $("acts").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) tapAct(b.dataset.k); };
   for (const id of ["colL", "colR"]) $(id).onclick = (e) => { const t = e.target.closest("[data-p]"); if (t) { if (t.dataset.p === "+") return quickAdd(t.dataset.s); if (t.dataset.p === "scan") return scanTeam(t.dataset.s); tapPlayer(t.dataset.s, t.dataset.p); } };
@@ -436,7 +436,7 @@ function mount() { if (LAYOUT === "list") shellList(); else if (LAYOUT === "thum
 // that player between the floor and the bench. REB works out offensive vs defensive from the last miss.
 function shellList() {
   $("app").innerHTML = `<div id="L">
-    <div id="lbar"><span id="dot" class="ok"></span><button id="lUndo">Undo</button><button id="lRedo" class="ghost">Redo</button><button id="lMiss" class="miss">Miss: off</button><button id="lFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="lTheme" title="Light or dark screen" style="min-width:44px">◐</button><button class="ghost" id="lLay">▦ Grid</button><button class="ghost" id="lMenu">☰ Game</button></div>
+    <div id="lbar"><span id="dot" class="ok"></span><button id="lUndo">Undo</button><button id="lRedo" class="ghost">Redo</button><button id="lMiss" class="miss">Miss: off</button><button id="lFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="lTheme" title="Light or dark screen" style="min-width:44px">◐</button><button class="ghost" id="lLay">▦ Grid</button><button class="ghost" id="lMenu">⚙ Game</button><button class="ghost" data-nav="score">☰</button></div>
     <div id="lbody"><div class="lside" id="sideL"></div><div class="lcol" id="lcolL"></div><div id="lmid"></div><div class="lcol" id="lcolR"></div><div class="lside" id="sideR"></div></div></div>`;
   $("lUndo").onclick = () => { if (G.ev.length) { undo(); toast("Undid: " + evText(G, REDO[REDO.length - 1])); } };
   $("lRedo").onclick = redo;
@@ -551,7 +551,7 @@ function paintList() {
     <div class="mc"><div class="lb">Game flow · ${D.changes} lead change${D.changes === 1 ? "" : "s"} · ${D.ties} tie${D.ties === 1 ? "" : "s"}</div><table class="mt"><tr><td></td>${Array.from({ length: nq }, (_, i) => `<td class="n muted">${qLabel(i + 1)}</td>`).join("")}<td class="n muted">T</td></tr>
       ${[l, r].map((s) => `<tr><td>${esc(G.t[s].short)}</td>${Array.from({ length: nq }, (_, i) => `<td class="n">${i < G.q ? D.byQ[s][i] || 0 : ""}</td>`).join("")}<td class="n"><b>${D[s]}</b></td></tr>`).join("")}</table></div>
     <div class="mc cmp2"><div><b style="color:${esc(G.t[l].color)}">${esc(G.t[l].short)}</b><span></span><b style="color:${esc(G.t[r].color)}">${esc(G.t[r].short)}</b></div>${rows.map(([k, a, b]) => `<div><b>${a}</b><span>${k.toUpperCase()}</span><b>${b}</b></div>`).join("")}</div>
-    <div class="mc"><div class="lb">Last plays · tap to fix</div>${[...D.list].reverse().slice(0, 6).map((e) => `<div class="lplay" data-i="${e.i}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</span></div>`).join("") || '<span class="muted" style="font-size:12px">Tap FT, 2PT or 3PT for a make. ${MISS === "swipe" ? "Swipe down" : MISS === "hold" ? "Hold it" : "Hold it or swipe down"} for a miss.</span>'}</div>`;
+    <div class="mc"><div class="lb">Last plays · tap to fix</div>${[...D.list].reverse().slice(0, 6).map((e) => `<div class="lplay" data-i="${e.i}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</span></div>`).join("") || `<span class="muted" style="font-size:12px">Tap FT, 2PT or 3PT for a make. ${MISS === "swipe" ? "Swipe down" : MISS === "hold" ? "Hold it" : "Hold it or swipe down"} for a miss.</span>`}</div>`;
   paintSrc();
 }
 
@@ -561,7 +561,7 @@ function paintList() {
 const TACTS = [["2", "2PT"], ["3", "3PT"], ["1", "FT"], ["reb", "REB"], ["as", "AST"], ["st", "STL"], ["bk", "BLK"], ["to", "TO"], ["pf", "FOUL"], ["sub", "⇄ SUB"]];
 function shellThumb() {
   $("app").innerHTML = `<div id="T" class="${THUMB === "left" ? "lefty" : ""}">
-    <div id="tbar"><span id="dot" class="ok"></span><button id="tUndo">Undo</button><button id="tRedo" class="ghost">Redo</button><button id="tFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="tTheme" style="min-width:44px">◐</button><button class="ghost" id="tLay">▤ Rows</button><button class="ghost" id="tMenu">☰ Game</button></div>
+    <div id="tbar"><span id="dot" class="ok"></span><button id="tUndo">Undo</button><button id="tRedo" class="ghost">Redo</button><button id="tFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="tTheme" style="min-width:44px">◐</button><button class="ghost" id="tLay">▤ Rows</button><button class="ghost" id="tMenu">⚙ Game</button><button class="ghost" data-nav="score">☰</button></div>
     <div id="tbody"><div id="tPl"></div><div id="tMid"></div><div id="tAct">${TACTS.map(([k, l]) => `<button data-tk="${k}" class="${/^[123]$/.test(k) ? "sh" : ""}">${l}${/^[123]$/.test(k) ? "<small>swipe ↓ miss</small>" : k === "pf" ? "<small>hold: tech</small>" : ""}</button>`).join("")}<button id="tClk" class="clkb"></button></div></div></div>`;
   $("tUndo").onclick = () => { if (G.ev.length) { undo(); toast("Undid: " + evText(G, REDO[REDO.length - 1])); } };
   $("tRedo").onclick = redo;
@@ -774,7 +774,7 @@ async function finalize() {
 async function picker() {
   P = await loadProg(p);
   const list = P.schedule.filter((x) => x.status !== "final").sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
-  $("app").innerHTML = `<div class="full"><div class="row"><img src="/pt/krazo.png" alt="" style="height:30px"><div class="H" style="font-size:26px">${PROGS[p].label} scorer</div></div>
+  $("app").innerHTML = `<div class="full"><div class="row"><img src="/pt/krazo.png" alt="" style="height:30px"><div class="H" style="font-size:26px;flex:1">${PROGS[p].label} scorer</div><button class="sm" data-nav="score">☰ Pages</button></div>
     <h2>Start a game</h2><p class="sub">Starting a game makes it live on the overlay, graphics and announcer pages.</p>
     <div class="card" style="padding:0">${list.map((x) => `<div class="row" style="padding:12px;border-bottom:1px solid var(--line)"><b style="width:110px">${esc(x.date || "")}</b><span style="flex:1">${x.site === "A" ? "at" : "vs"} ${esc(x.opp)} · ${esc(x.level)}</span><button class="red" data-start="${x.id}">Start</button></div>`).join("") || `<div style="padding:14px" class="muted">No games on the schedule.</div>`}</div>
     <a class="btn" href="team.html?p=${p}#schedule">Add games in the team manager</a></div>`;

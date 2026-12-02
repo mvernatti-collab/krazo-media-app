@@ -27,65 +27,71 @@
 .big a b{font:400 22px Anton,Impact,sans-serif;text-transform:uppercase}
 .big a span{font-size:12px;color:var(--mute)}
 .big a.red{background:var(--red);border-color:var(--red)}.big a.red span{color:#ffe0e1}
+.big .tile{position:relative;display:flex}
+.big .tile a{flex:1}
+.big .tile.red a{background:var(--red);border-color:var(--red)}.big .tile.red a span{color:#ffe0e1}
+.big .tile .nw{position:absolute;top:6px;right:6px;padding:4px 8px;font-size:13px;background:transparent;border-color:transparent;color:inherit;opacity:.75}
+.big .tile .nw:hover{opacity:1;border-color:var(--btnline)}
 details summary{cursor:pointer;font-weight:700;margin:8px 0;list-style:none}
 details summary::before{content:"▸ ";color:var(--mute)}details[open] summary::before{content:"▾ "}
 </style>
 </head>
 <body>
-<header class="top"><a href="/pt/hub.html"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">Basketball</div><div class="sp"></div><button id="out" class="ghost sm" style="display:none">Sign out</button></header>
+<header class="top"><a href="/pt/hub.html"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">Basketball</div><div class="sp"></div><a class="btn" href="public.html" style="padding:7px 10px;font-size:13px">Public page</a><button id="out" class="ghost sm" style="display:none">Sign out</button><button class="sm" data-nav="home">☰ Pages</button></header>
 <main id="app"><div class="muted">Loading…</div></main>
 <script type="module">
 import { PROGS, DOCS, unpack, fillProg, listen, esc, derive, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
-import { loadAccess, isDirector, signIn, loadCodes, newCodes, heldRoles, hoopsLinks } from "/pt/hoops/access.js";
+import { loadAccess, isDirector, signIn, signInAny, loadCodes, newCodes, hoopsLinks, access, can, currentPerson, signOutPerson, loadPeople, savePeople, sha, ROLES } from "/pt/hoops/access.js";
 import { signOut } from "/pt/wrestle/gate.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
-import { $, QS, toast, busy } from "/pt/hoops/ui.js";
+import { $, QS, toast, busy, PAGES, openWindow } from "/pt/hoops/ui.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${LINK_CSS}</style>`);
 
-let A = null; const CODES = {};
+let A = null, ME = null; const CODES = {}, ACC = {};
 async function start() {
   A = await loadAccess();
   if (!A || !A.pin) { $("app").innerHTML = `<div class="gatebox"><div class="H" style="font-size:30px">Set up first</div><p class="sub">Choose the director PIN on the Broadcast Hub, then come back.</p><a class="btn red" href="/pt/hub.html">Open the hub</a></div>`; return; }
   const dir = isDirector(A);
+  ME = await currentPerson();
   const progs = [];
   for (const p of Object.keys(PROGS)) {
-    CODES[p] = await loadCodes(p);
-    if (dir || heldRoles(p, CODES[p]).has("coach")) progs.push(p);
+    CODES[p] = await loadCodes(p); ACC[p] = await access(p);
+    if (dir || ACC[p].roles.size) progs.push(p);
   }
   if (!progs.length) return login();
-  if (dir) { $("out").style.display = "inline-block"; $("out").onclick = () => { signOut(); location.reload(); }; }
+  if (dir || ME) { $("out").style.display = "inline-block"; $("out").textContent = "Sign out" + (ME && !dir ? " " + ME.name : ""); $("out").onclick = () => { signOut(); signOutPerson(); location.reload(); }; }
   for (const p of progs) if (!CODES[p] && dir) CODES[p] = await newCodes(p);
   const only = QS.get("p") && progs.includes(QS.get("p")) && !dir ? [QS.get("p")] : progs;
   render(only, dir);
 }
 function login() {
   $("app").innerHTML = `<form class="gatebox" id="f"><div class="H" style="font-size:32px">Basketball</div>
-    <p class="sub">Coaches: open the coach link from your director. Director: enter your PIN.</p>
-    <input type="password" inputmode="numeric" id="pin" placeholder="Director PIN" autocomplete="current-password">
-    <button class="red">Sign in</button><div id="m" class="err" style="margin-top:8px"></div></form>`;
+    <p class="sub">Enter your PIN. Coaches and crew can also open the link their director sent.</p>
+    <input type="password" inputmode="numeric" id="pin" placeholder="Your PIN" autocomplete="current-password">
+    <button class="red">Sign in</button><div id="m" class="err" style="margin-top:8px"></div>
+    <p style="margin-top:22px"><a href="public.html" style="color:var(--mute)">Just watching? Live scores and past games →</a></p></form>`;
   setTimeout(() => $("pin").focus(), 50);
-  $("f").onsubmit = async (e) => { e.preventDefault(); if (await signIn(A, $("pin").value.trim())) location.reload(); else $("m").textContent = "That PIN didn't match."; };
+  $("f").onsubmit = async (e) => { e.preventDefault(); const who = await signInAny(A, $("pin").value.trim()); if (!who) return ($("m").textContent = "That PIN didn't match."); if (who !== "director" && !Object.values(who.access || {}).some((r) => r.length)) return ($("m").textContent = "You're signed in, but no pages are turned on for you yet. Ask your director."); location.reload(); };
 }
 
+const TILE = { team: ["Team manager", "Roster · schedule · opponents · brand · ads", "red"], score: ["Scorer", "iPad · live game"], clock: ["Clock", "Phone clock operator"], gfx: ["Graphics", "Stream overlays"], remote: ["Phone graphics", "Condensed remote"], ann: ["Announcer", "Box score + send to screen"], stats: ["Season stats", "Exports and PNGs"], live: ["Spectator", "Fan view"] };
+function tiles(p) {
+  return Object.entries(TILE).filter(([id]) => { const pg = PAGES.find((x) => x.id === id); return !pg.need || can(ACC[p], pg.need); })
+    .map(([id, [t, d, cls]]) => { const pg = PAGES.find((x) => x.id === id); return `<div class="tile ${cls || ""}"><a href="${pg.url(p)}"><b>${t}</b><span>${d}</span></a><button class="nw" data-win="${id}" data-p="${p}" title="Open in a new window">↗</button></div>`; }).join("");
+}
 function render(progs, dir) {
   $("app").innerHTML = progs.map((p) => `<section class="prog" id="pg-${p}">
     <div class="hd"><img id="lg-${p}" alt="" style="display:none"><div><div class="H nm" id="nm-${p}">${PROGS[p].label}</div><div class="muted" id="ss-${p}"></div></div></div>
     <div class="now" id="now-${p}"><span class="muted">No game is live.</span></div>
-    <div class="big">
-      <a href="team.html?p=${p}" class="red"><b>Team manager</b><span>Roster · schedule · opponents · brand · ads</span></a>
-      <a href="score.html?p=${p}"><b>Scorer</b><span>iPad · live game</span></a>
-      <a href="graphics.html?p=${p}"><b>Graphics</b><span>Stream overlays</span></a>
-      <a href="announcer.html?p=${p}"><b>Announcer</b><span>Box score + send to screen</span></a>
-      <a href="remote.html?p=${p}"><b>Phone graphics</b><span>Condensed remote</span></a>
-      <a href="clock.html?p=${p}"><b>Clock</b><span>Phone clock operator</span></a>
-      <a href="stats.html?p=${p}"><b>Season stats</b><span>Exports and PNGs</span></a>
-      <a href="live.html?p=${p}"><b>Spectator</b><span>Fan view</span></a>
-    </div>
-    <details><summary>Crew links and QR codes</summary>
+    <div class="big">${tiles(p)}</div>
+    ${ACC[p].director || ACC[p].roles.has("coach") ? `<details><summary>Crew links and QR codes</summary>
       <p class="sub">Each page follows this program's live game, so these links stay the same all season. Send them by text, AirDrop or QR code.</p>
       <div id="lk-${p}"></div>
       ${dir ? `<div class="row" style="margin-top:10px"><button class="ghost" data-reset="${p}">Reset ${PROGS[p].short.toLowerCase()} crew links</button></div>` : ""}
-    </details></section>`).join("") + (dir ? `
+    </details>` : ""}</section>`).join("") + (dir ? `
+    <h2>People</h2>
+    <p class="sub">Give someone their own PIN and only the pages they need: a JV coach gets the girls Team manager, a student gets Scorer, a parent volunteer gets Announcer. They sign in once per device; you can change or remove them any time.</p>
+    <div class="card"><div id="people"></div><div class="row" style="margin-top:10px"><button class="red" id="pAdd">Add a person</button></div></div>
     <h2>Test data</h2>
     <p class="sub">Fictional opponents (Brightwater, Kestrel Valley, Ironwood Prairie, Stonebrook) and three finished games each, played by your real roster (test players only if a roster is empty), so stats, graphics and PNG exports have something to show. Real players and games aren't touched.</p>
     <div class="card row"><button id="tdLoad">Load test data</button><button id="tdLive">…and a live test game</button><button id="tdDel" class="ghost">Remove test data</button></div>
@@ -113,17 +119,51 @@ function render(progs, dir) {
     }, () => {}, 4000);
   }
   $("app").addEventListener("click", async (e) => {
+    const w = e.target.closest("[data-win]"); if (w) { const pg = PAGES.find((x) => x.id === w.dataset.win); return openWindow(pg.url(w.dataset.p), pg.id + w.dataset.p, pg.size); }
     const b = e.target.closest("[data-reset]"); if (!b) return;
     const p = b.dataset.reset;
     if (!confirm(`Make new ${PROGS[p].label.toLowerCase()} crew links? The old coach, scorer, graphics and announcer links stop working.`)) return;
     CODES[p] = await newCodes(p); renderLinks($("lk-" + p), hoopsLinks(p, CODES[p]), toast); toast("New links ready");
   });
   if (!dir) return;
+  paintPeople();
+  $("pAdd").onclick = () => editPerson(null);
+  $("people").onclick = (e) => { const b = e.target.closest("[data-pe]"); if (b) editPerson(b.dataset.pe); };
   const run = async (btn, label, fn) => { busy(btn, true); $("tdOut").textContent = label + "…"; try { $("tdOut").textContent = await fn(); } catch (err) { $("tdOut").innerHTML = `<span class="err">${esc(label)} failed: ${esc(err && err.message || err)}</span>`; } busy(btn, false); };
   const T = () => import("/pt/hoops/testdata.js");
   $("tdLoad").onclick = (e) => run(e.target, "Loading test data", async () => (await T()).loadTestData());
   $("tdLive").onclick = (e) => { if (!confirm("Make a live test game for boys and girls? Only do this when no real game is being scored.")) return; run(e.target, "Loading test data", async () => (await T()).loadTestData({ live: true })); };
   $("tdDel").onclick = (e) => { if (!confirm("Remove all basketball test data?")) return; run(e.target, "Removing test data", async () => (await T()).removeTestData()); };
+}
+// ---- People ----
+const RL = { coach: "Coach (everything)", score: "Scorer + clock", gfx: "Graphics", ann: "Announcer" };
+async function paintPeople() {
+  const list = await loadPeople(true);
+  $("people").innerHTML = list.map((x) => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><b style="min-width:140px">${esc(x.name)}</b><span class="muted" style="flex:1;font-size:13px">${Object.entries(x.access || {}).filter(([, r]) => r.length).map(([p, r]) => `${PROGS[p].short}: ${r.map((k) => RL[k].split(" (")[0]).join(", ")}`).join(" · ") || "No pages yet"}</span><button class="sm" data-pe="${x.id}">Edit</button></div>`).join("") || '<span class="muted">Nobody yet.</span>';
+}
+async function editPerson(id) {
+  const list = await loadPeople(true), x = id ? JSON.parse(JSON.stringify(list.find((y) => y.id === id))) : { id: "u" + Math.random().toString(36).slice(2, 8), name: "", pin: "", access: { boys: [], girls: [] } };
+  const d = document.createElement("dialog"); document.body.appendChild(d);
+  d.innerHTML = `<div class="H" style="font-size:26px">${id ? "Edit person" : "Add a person"}</div>
+    <div class="row" style="margin-top:10px"><label class="f" style="flex:1">Name<input id="peN" value="${esc(x.name)}" placeholder="e.g. Coach Shorter"></label>
+      <label class="f">${id ? "New PIN (blank keeps it)" : "PIN (4+ digits)"}<input id="peP" inputmode="numeric" placeholder="${id ? "••••" : "e.g. 4821"}" style="width:160px"></label></div>
+    ${Object.entries(PROGS).map(([p, v]) => `<div class="lbl" style="margin-top:14px">${v.label}</div><div class="row">${Object.entries(RL).map(([r, l]) => `<label style="margin-right:10px"><input type="checkbox" data-p="${p}" data-r="${r}" ${(x.access[p] || []).includes(r) ? "checked" : ""}> ${l}</label>`).join("")}</div>`).join("")}
+    <p class="sub" style="margin-top:12px">Spectator, stats and the public page are open to everyone. Only the director gets the Broadcast Hub, People and crew-link resets.</p>
+    <div class="row" style="margin-top:8px">${id ? '<button class="ghost" id="peDel">Remove</button>' : ""}<div class="sp"></div><button class="ghost" id="peX">Cancel</button><button class="red" id="peOk">Save</button></div><div class="err" id="peM"></div>`;
+  d.showModal(); const close = () => { d.close(); d.remove(); };
+  d.querySelector("#peX").onclick = close;
+  if (id) d.querySelector("#peDel").onclick = async () => { if (!confirm("Remove " + x.name + "? They'll be signed out.")) return; await savePeople(list.filter((y) => y.id !== id)); close(); paintPeople(); };
+  d.querySelector("#peOk").onclick = async () => {
+    const name = d.querySelector("#peN").value.trim(), pin = d.querySelector("#peP").value.trim();
+    if (!name) return (d.querySelector("#peM").textContent = "Add a name.");
+    if (!id && !/^\d{4,8}$/.test(pin)) return (d.querySelector("#peM").textContent = "PIN must be 4 to 8 digits.");
+    if (pin && !/^\d{4,8}$/.test(pin)) return (d.querySelector("#peM").textContent = "PIN must be 4 to 8 digits.");
+    if (pin) { const h = await sha(pin); if (h === A.pin || list.some((y) => y.id !== x.id && y.pin === h)) return (d.querySelector("#peM").textContent = "That PIN is taken. Pick another."); x.pin = h; }
+    x.name = name; x.access = {};
+    for (const p of Object.keys(PROGS)) x.access[p] = [...d.querySelectorAll(`input[data-p="${p}"]:checked`)].map((i) => i.dataset.r);
+    const next = list.filter((y) => y.id !== x.id).concat(x);
+    await savePeople(next); close(); paintPeople(); toast(pin ? `Saved. ${name}'s PIN is ${pin}` : "Saved", 3500);
+  };
 }
 start();
 </script>

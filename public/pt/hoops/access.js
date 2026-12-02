@@ -31,16 +31,58 @@ export function heldRoles(p, codes) {
   }
   return out;
 }
+// ---- People: their own name + PIN, with only the pages you give them ----
+// hoops-people (pack): { list: [{ id, name, pin: sha(PIN), access: { boys: [roles], girls: [roles] } }] }
+// "coach" covers every page for that program. A signed-in person is remembered on the device.
+const PKEY = "krazo-hp-person";
+let peopleCache = null;
+export async function loadPeople(force = false) {
+  if (peopleCache && !force) return peopleCache;
+  const d = await read(DOCS.people).catch(() => null);
+  let x = null; try { x = d && d.json ? JSON.parse(d.json) : null; } catch {}
+  peopleCache = (x && x.list) || [];
+  return peopleCache;
+}
+export async function savePeople(list) { peopleCache = list; await write(DOCS.people, { json: JSON.stringify({ list, v: Date.now() }), v: Date.now(), sent: Date.now() }); }
+export async function currentPerson() {
+  let me = null; try { me = JSON.parse(ls.get(PKEY) || "null"); } catch {}
+  if (!me) return null;
+  const list = await loadPeople();
+  return list.find((x) => x.id === me.id && x.pin === me.pin) || null;
+}
+export function signOutPerson() { try { localStorage.removeItem(PKEY); } catch {} }
+// Director PIN or a person's PIN. Returns "director", the person, or null.
+export async function signInAny(A, pin) {
+  if (A && (await signIn(A, pin))) return "director";
+  const h = await sha(pin), list = await loadPeople(true), me = list.find((x) => x.pin === h);
+  if (me) { ls.set(PKEY, JSON.stringify({ id: me.id, pin: me.pin })); return me; }
+  return null;
+}
+const ALL = () => new Set(Object.keys(ROLES));
+// Everything this device can open for a program, without asking for a PIN.
+export async function access(p) {
+  const [A, codes, me] = await Promise.all([loadAccess(), loadCodes(p), currentPerson()]);
+  if (!A || !A.pin) return { director: true, setup: true, roles: ALL() };
+  if (isDirector(A)) return { director: true, roles: ALL() };
+  const roles = heldRoles(p, codes);
+  if (me) for (const r of (me.access && me.access[p]) || []) roles.add(r);
+  if (roles.has("coach")) return { director: false, person: me, coach: true, roles: ALL() };
+  return { director: false, person: me, roles };
+}
+export const can = (acc, role) => acc.director || acc.roles.has("coach") || acc.roles.has(role);
 // Resolve when the page may be used. Returns { director, coach, roles }.
 export async function gate(p, role, title) {
-  const [A, codes] = await Promise.all([loadAccess(), loadCodes(p)]);
-  if (!A || !A.pin) return { director: true, setup: true, roles: new Set(Object.keys(ROLES)) };
-  const roles = heldRoles(p, codes);
-  if (isDirector(A)) return { director: true, coach: true, roles: new Set(Object.keys(ROLES)) };
-  if (roles.has("coach") || roles.has(role)) return { director: false, coach: roles.has("coach"), roles };
-  await pinScreen(A, title || ROLES[role] || "Basketball", PROGS[p].label);
-  return { director: true, coach: true, roles: new Set(Object.keys(ROLES)) };
+  let acc = await access(p);
+  if (acc.setup || can(acc, role)) return { ...acc, coach: acc.director || acc.roles.has("coach") };
+  const A = await loadAccess();
+  for (;;) {
+    const who = await pinScreen(A, title || ROLES[role] || "Basketball", PROGS[p].label);
+    acc = await access(p);
+    if (can(acc, role)) return { ...acc, coach: acc.director || acc.roles.has("coach") };
+    toast2(`${who && who.name ? who.name + ", y" : "Y"}ou don't have the ${(ROLES[role] || role).toLowerCase()} page for ${PROGS[p].label.toLowerCase()}. Ask your director.`);
+  }
 }
+function toast2(t) { const e = document.createElement("div"); e.style.cssText = "position:fixed;left:50%;top:20px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:999px;font:700 14px -apple-system,Arial;z-index:100000;max-width:90vw;text-align:center"; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), 4500); }
 function pinScreen(A, title, sub) {
   return new Promise((done) => {
     const d = document.createElement("div");
@@ -49,14 +91,15 @@ function pinScreen(A, title, sub) {
       <img src="/pt/krazo.png" alt="Krazo Media" style="height:46px;margin-bottom:18px">
       <div style="font:400 30px Anton,Impact,sans-serif;text-transform:uppercase">${title}</div>
       <div style="color:#9a9aa3;margin:6px 0 4px">${sub}</div>
-      <div style="color:#9a9aa3;margin:4px 0 18px;font-size:15px">Open the link your director or coach sent you, or enter the director PIN.</div>
-      <input type="password" inputmode="numeric" autocomplete="current-password" placeholder="Director PIN" style="width:100%;font-size:22px;padding:14px;border-radius:12px;border:1px solid #34343c;background:#17171c;color:#fff;text-align:center;letter-spacing:.3em">
+      <div style="color:#9a9aa3;margin:4px 0 18px;font-size:15px">Enter your PIN, or open the link your director or coach sent you.</div>
+      <input type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your PIN" style="width:100%;font-size:22px;padding:14px;border-radius:12px;border:1px solid #34343c;background:#17171c;color:#fff;text-align:center;letter-spacing:.3em">
       <button style="width:100%;margin-top:12px;font-size:18px;font-weight:700;padding:14px;border-radius:12px;border:0;background:#ED1C24;color:#fff">Sign in</button>
-      <div class="m" style="color:#ff9a9a;margin-top:10px;min-height:20px"></div></form>`;
+      <div class="m" style="color:#ff9a9a;margin-top:10px;min-height:20px"></div>
+      <a href="/pt/hoops/public.html" style="color:#9a9aa3;font-size:14px">Just watching? Live scores →</a></form>`;
     document.body.appendChild(d);
     const f = d.querySelector("form"), i = d.querySelector("input");
     setTimeout(() => i.focus(), 50);
-    f.onsubmit = async (e) => { e.preventDefault(); if (await signIn(A, i.value.trim())) { d.remove(); done(); } else { d.querySelector(".m").textContent = "That PIN didn't match."; i.select(); } };
+    f.onsubmit = async (e) => { e.preventDefault(); const who = await signInAny(A, i.value.trim()); if (who) { d.remove(); done(who); } else { d.querySelector(".m").textContent = "That PIN didn't match."; i.select(); } };
   });
 }
 
