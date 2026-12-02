@@ -220,7 +220,7 @@ const back = (x) => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.pow
 
 let P = fillProg(null, p), G = null, D = null, GF = fillGfx(null), SL = null, ADS = [], skew = null, link = "connecting", frames = 0;
 const L = { h: "", a: "" };
-let seen = null, fireBase = { gfx: null };
+let seen = null, fireBase = { gfx: null }, TC = null;
 
 // ---------- look + layout ----------
 let lookKey = "";
@@ -321,11 +321,13 @@ function runTrigger(t, ek) {
 }
 function onFire(f) {
   if (!f || !G) return;
+  if (f.k === "player" || f.k === "lt") TC = null; // a new player/lower third replaces a flashed card
   if (f.k === "auto" && f.t) runTrigger(f.t);
   else if (f.k === "player") { const o = playerLt(f.s, f.p, f.hl || "", f.sub || ""); if (o) { if (f.stats) o.stats = f.stats; showLt(o, nz(f.ms, 9000)); } }
   else if (f.k === "lt") showLt({ side: f.s || "", num: "", hl: f.hl || "", t1: f.t1 || "", t2: f.t2 || "", stats: f.stats || [] }, nz(f.ms, 9000));
   else if (f.k === "tag") pushTag({ side: f.s || "", tx: f.tx || "", vl: f.vl || "" });
-  else if (f.k === "clear") { ltUntil = 0; Q.length = 0; tagUntil = 0; thr = null; }
+  else if (f.k === "card" && f.c) TC = { c: f.c, until: Date.now() + nz(f.ms, 10000) };
+  else if (f.k === "clear") { TC = null;  ltUntil = 0; Q.length = 0; tagUntil = 0; thr = null; }
 }
 function onGame(x, sk) {
   if (!x) { G = null; return; }
@@ -447,7 +449,9 @@ function step() {
   const pnow = performance.now(), dt = Math.min(100, pnow - last); last = pnow; frames++;
   const now = Date.now(), sh = GF.show, dir = LAY.top ? -1 : 1;
   // a card is full screen or compact (over the scorebug); switching slides the old one out first
-  const want = sh.card && G ? sh.card + (sh.size === "compact" ? "@c" : "") : "";
+  // the director's card wins; otherwise a card flashed by an announcer (compact, timed)
+  if (TC && now > TC.until) TC = null;
+  const want = !G ? "" : sh.card ? sh.card + (sh.size === "compact" ? "@c" : "") : TC ? TC.c + "@c" : "";
   const card = !!want && !want.endsWith("@c"), comp = !!want && want.endsWith("@c"), busy = card || comp;
   if (want !== cardShown) { if ((vis.card <= 0 && vis.cmp <= 0) || !cardShown) { cardShown = want; cardKey = ""; paintCard(true); } }
   else if (frames % 15 === 0) paintCard();

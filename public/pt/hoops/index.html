@@ -40,7 +40,7 @@ details summary::before{content:"▸ ";color:var(--mute)}details[open] summary::
 <header class="top"><a href="/pt/hub.html"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">Basketball</div><div class="sp"></div><a class="btn" href="public.html" style="padding:7px 10px;font-size:13px">Public page</a><button id="out" class="ghost sm" style="display:none">Sign out</button><button class="sm" data-nav="home">☰ Pages</button></header>
 <main id="app"><div class="muted">Loading…</div></main>
 <script type="module">
-import { PROGS, DOCS, unpack, fillProg, listen, esc, derive, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
+import { PROGS, DOCS, read, unpack, fillProg, listen, esc, derive, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
 import { loadAccess, isDirector, signIn, signInAny, loadCodes, newCodes, hoopsLinks, access, can, currentPerson, signOutPerson, loadPeople, savePeople, sha, ROLES } from "/pt/hoops/access.js";
 import { signOut } from "/pt/wrestle/gate.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
@@ -113,7 +113,8 @@ function render(progs, dir) {
         stopG = listen(DOCS.game(gid), (gd) => {
           const G = unpack(gd); if (!G) return; const D = derive(G);
           $("now-" + p).innerHTML = `<span class="pill ${G.status === "final" ? "fin" : "live"}">${G.status === "final" ? "Final" : G.status === "live" ? "Live" : "Ready"}</span>
-            <span class="H sc">${esc(G.t.h.short)} ${D.h} – ${D.a} ${esc(G.t.a.short)}</span><span class="muted">${qLabel(G.q)} · ${fmtClock(clockLeft(G.clock))} · ${esc(G.level)}</span>`;
+            <span class="H sc">${esc(G.t.h.short)} ${D.h} – ${D.a} ${esc(G.t.a.short)}</span><span class="muted">${qLabel(G.q)} · ${fmtClock(clockLeft(G.clock))} · ${esc(G.level)}</span><span class="muted" id="sb-${p}"></span>`;
+          read("hoops-scorer-" + gid).then((d) => { const el = $("sb-" + p); if (el) el.textContent = d && d.name && Date.now() - d.at < 20000 ? "· Scoring: " + d.name : G.status === "final" ? "" : "· No one scoring right now"; }).catch(() => {});
         }, () => {}, 4000);
       }
     }, () => {}, 4000);
