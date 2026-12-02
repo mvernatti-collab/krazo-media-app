@@ -247,7 +247,7 @@ i.star{font-style:normal;color:#f5b301;margin-left:2px;font-size:.8em}
 <div id="rec"></div>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
+import { HOLDS, holdMs, cardOn, toggleCard, scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
@@ -643,7 +643,7 @@ function shellThumb() {
     const to = e.target.closest("[data-to]"); if (to) return timeout(to.dataset.to);
   };
   $("tMid").onclick = (e) => { const ev = e.target.closest("[data-i]"); if (ev) return editEv(ev.dataset.i);
-    const qc = e.target.closest("[data-qc]"); if (qc) return gfxSet((g) => (g.show.card = g.show.card === qc.dataset.qc ? "" : qc.dataset.qc));
+    const qc = e.target.closest("[data-qc]"); if (qc) return gfxSet((g) => toggleCard(g, qc.dataset.qc));
     if (e.target.closest("[data-qplayer]")) { if (!sel || !sel.p) return toast("Tap a player first", 1200); return gfxFire({ k: "player", s: sel.s, p: sel.p, hl: "Tonight" }); }
     if (e.target.closest("[data-qclear]")) return gfxSet((g) => { g.show.card = ""; g.show.lt = false; g.fire = { k: "clear", n: (g.fire.n || 0) + 1, at: Date.now() }; });
     if (e.target.closest("[data-gsheet]")) return gfxSheet(); const sk = e.target.closest("#tSkip"); if (sk) { ask = null; pend = null; sel = null; paintThumb(); } const q = e.target.closest("[data-q]"); if (q) { const nq = +q.dataset.q; if (nq === G.q + 1) return nextQ(); } if (e.target.closest("#tSet")) setClock(); };
@@ -700,7 +700,7 @@ function paintThumb() {
   $("tMid").innerHTML = `<div class="mc"><div class="sc2"><div class="tn">${esc(G.t[l].name)}</div><div></div><div class="tn">${esc(G.t[r].name)}</div><div class="big">${l === "h" ? v.h : v.a}</div><div class="k">${qLabel(v.q)}</div><div class="big">${r === "h" ? v.h : v.a}</div></div>
       <div class="qb">${Array.from({ length: nq + (G.q >= 4 ? 1 : 0) }, (_, i) => `<button data-q="${i + 1}" class="${G.q === i + 1 ? "on" : ""}">${i < 4 ? i + 1 : i === 4 ? "OT" : "OT" + (i - 3)}</button>`).join("")}<button id="tSet" class="sm ghost">Set clock</button></div></div>
     <div class="mc tprompt ${prompt ? "on" : ""}">${prompt ? `<b>${esc(prompt)}</b><button class="sm ghost" id="tSkip">Skip</button>` : `<span class="muted">Tap a player and a play, either order.</span>`}</div>
-    <div class="mc"><div class="lb">Graphics</div><div class="qg2">${[["stats", "Team stats"], ["lead", "Leaders"], ["fin", "Score"], ["half", "Halftime"]].map(([k, l]) => `<button data-qc="${k}" class="${GFX.show.card === k ? "on" : ""}">${l}</button>`).join("")}<button data-qplayer>${sel && sel.p ? "Player card" : "Player card (pick one)"}</button><button data-qclear>Clear</button></div><button class="ghost sm" data-gsheet style="margin-top:6px;width:100%">More graphics…</button></div>`;
+    <div class="mc"><div class="lb">Graphics</div><div class="qg2">${[["stats", "Team stats"], ["lead", "Leaders"], ["fin", "Score"], ["half", "Halftime"]].map(([k, l]) => `<button data-qc="${k}" class="${cardOn(GFX) === k ? "on" : ""}">${l}</button>`).join("")}<button data-qplayer>${sel && sel.p ? "Player card" : "Player card (pick one)"}</button><button data-qclear>Clear</button></div><button class="ghost sm" data-gsheet style="margin-top:6px;width:100%">More graphics…</button></div>`;
   paintSrc();
 }
 
@@ -861,7 +861,8 @@ function gfxSheet(redraw) {
   d.innerHTML = `<div id="gsh"><div class="row"><div class="H" style="font-size:24px;flex:1">Graphics</div><button class="ghost" id="gX">Done</button></div>
     <div class="tg3"><button data-g="bug" class="${sh.bug ? "on" : ""}">Scorebug</button><button data-g="spon" class="${sh.spon ? "on" : ""}">Sponsors</button><button data-g="pause" class="${GFX.pause ? "on" : ""}">${GFX.pause ? "Autos paused" : "Pause autos"}</button><button data-g="clear">Clear all</button></div>
     <div class="row" style="margin:12px 0 6px"><div class="lbl" style="margin:0;flex:1">Cards</div><div class="seg2 small"><button data-sz="compact" class="${(sh.size || "compact") === "compact" ? "on" : ""}">Compact</button><button data-sz="full" class="${sh.size === "full" ? "on" : ""}">Full screen</button></div></div>
-    <div class="tg3">${Object.entries(CARDS).filter(([k]) => k !== "ad").map(([k, l]) => `<button data-c="${k}" class="${sh.card === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="row" style="margin:0 0 8px;gap:6px"><span class="muted" style="font-size:12px">⏱ Off after</span><div class="seg2 small">${HOLDS.map(([s, l]) => `<button data-hold="${s}" class="${holdMs(GFX) / 1000 === s ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    <div class="tg3">${Object.entries(CARDS).filter(([k]) => k !== "ad").map(([k, l]) => `<button data-c="${k}" class="${cardOn(GFX) === k ? "on" : ""}">${l}</button>`).join("")}</div>
     ${["h", "a"].map((s) => `<div class="lbl" style="margin-top:12px">${esc(G.t[s].name)} · tap for tonight's line</div><div class="sgrid">${pl(s).map((x) => { const L = D.P[s][x.id] || { pts: 0, reb: 0 }; return `<button class="sbt" data-pc="${s}:${x.id}"><b>${esc(x.n)}${star(s, x.id)}</b><span>${esc(shortName(x))}</span><i>${L.pts}p ${L.reb}r</i></button>`; }).join("")}</div>`).join("")}
     <p class="sub" style="margin-top:10px">Same controls as the graphics page, for running solo. Auto graphics (threes, runs, milestones) keep firing on their own.</p></div>`;
   if (!redraw || !d.open) d.showModal();
@@ -869,7 +870,8 @@ function gfxSheet(redraw) {
     if (e.target.closest("#gX")) { d.close(); d.onclick = null; return; }
     const g = e.target.closest("[data-g]"); if (g) { const k = g.dataset.g; if (k === "clear") return gfxSet((x) => { x.show.card = ""; x.show.lt = false; x.fire = { k: "clear", n: (x.fire.n || 0) + 1, at: Date.now() }; }); if (k === "pause") return gfxSet((x) => (x.pause = !x.pause)); return gfxSet((x) => (x.show[k] = !x.show[k])); }
     const sz = e.target.closest("[data-sz]"); if (sz) return gfxSet((x) => (x.show.size = sz.dataset.sz));
-    const c = e.target.closest("[data-c]"); if (c) return gfxSet((x) => (x.show.card = x.show.card === c.dataset.c ? "" : c.dataset.c));
+    const c = e.target.closest("[data-c]"); if (c) return gfxSet((x) => toggleCard(x, c.dataset.c));
+    const hd = e.target.closest("[data-hold]"); if (hd) return gfxSet((x) => (x.hold = +hd.dataset.hold));
     const pc = e.target.closest("[data-pc]"); if (pc) { const [s, id] = pc.dataset.pc.split(":"); return gfxFire({ k: "player", s, p: id, hl: "Tonight" }); }
   };
   d.addEventListener("close", () => (d.onclick = null), { once: true });

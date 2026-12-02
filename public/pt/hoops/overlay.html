@@ -204,7 +204,7 @@ table.bx tr.tot td{background:var(--lite)}
   <div class="clipbox" id="spBox"><div class="slide" id="sp"><div class="lab">Presented by</div><div class="win2"><div class="in" id="spIn"><img id="spImg" alt=""><span id="spTx"></span></div></div></div></div>
 </div>
 <script type="module">
-import { fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, derive, view, theme, fillProg, fillGfx, qLabel, fmtClock, findPlayer, shortName, playerName, leaders, pct, blankLine, triggers, logoOf, imgSrc, teamFouls, other, usSide } from "/pt/hoops/hoops.js";
+import { holdMs, fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, derive, view, theme, fillProg, fillGfx, qLabel, fmtClock, findPlayer, shortName, playerName, leaders, pct, blankLine, triggers, logoOf, imgSrc, teamFouls, other, usSide } from "/pt/hoops/hoops.js";
 import { follow } from "/pt/hoops/ui.js";
 const QS = new URLSearchParams(location.search);
 const p = PROGS[QS.get("p")] ? QS.get("p") : "boys";
@@ -327,10 +327,10 @@ function onFire(f) {
   if (!f || !G) return;
   if (f.k === "player" || f.k === "lt") TC = null; // a new player/lower third replaces a flashed card
   if (f.k === "auto" && f.t) runTrigger(f.t);
-  else if (f.k === "player") { const o = playerLt(f.s, f.p, f.hl || "", f.sub || ""); if (o) { if (f.stats) o.stats = f.stats; showLt(o, nz(f.ms, 9000)); } }
-  else if (f.k === "lt") showLt({ side: f.s || "", num: "", hl: f.hl || "", t1: f.t1 || "", t2: f.t2 || "", stats: f.stats || [] }, nz(f.ms, 9000));
+  else if (f.k === "player") { const o = playerLt(f.s, f.p, f.hl || "", f.sub || ""); if (o) { if (f.stats) o.stats = f.stats; showLt(o, holdMs(GF) || nz(f.ms, 9000)); } }
+  else if (f.k === "lt") showLt({ side: f.s || "", num: "", hl: f.hl || "", t1: f.t1 || "", t2: f.t2 || "", stats: f.stats || [] }, holdMs(GF) || nz(f.ms, 9000));
   else if (f.k === "tag") pushTag({ side: f.s || "", tx: f.tx || "", vl: f.vl || "" });
-  else if (f.k === "card" && f.c) TC = { c: f.c, until: Date.now() + nz(f.ms, 10000) };
+  else if (f.k === "card" && f.c) TC = { c: f.c, until: Date.now() + (holdMs(GF) || nz(f.ms, 10000)) };
   else if (f.k === "clear") { TC = null;  ltUntil = 0; Q.length = 0; tagUntil = 0; thr = null; }
 }
 function onGame(x, sk) {
@@ -449,6 +449,13 @@ const vis = { bug: 0, tag: 0, lt: 0, card: 0, sp: 0, cmp: 0 };
 function approach(k, on, dt, ms = 320) { const sp = dt / ms; vis[k] = on ? Math.min(1, vis[k] + sp) : Math.max(0, vis[k] - sp); }
 const Y = (id, v, dist) => { $(id).style.transform = `translateY(${(1 - ease(v)) * dist}px)`; };
 let last = performance.now(), spIdx = -1;
+// when this overlay first saw a card / held lower third (fresh = now; already old on a reload = its own time)
+const SEEN = {};
+function seenAt(slot, key, at) {
+  const s = SEEN[slot]; if (s && s.key === key) return s.t;
+  const age = at ? Date.now() - at : 0, t = age > 4000 ? at : Date.now();
+  SEEN[slot] = { key, t }; return t;
+}
 function step() {
   const pnow = performance.now(), dt = Math.min(100, pnow - last); last = pnow; frames++;
   const now = Date.now(), sh = GF.show, dir = LAY.top ? -1 : 1;
@@ -457,7 +464,10 @@ function step() {
   // then the director's card (if any) comes back.
   if (TC && now > TC.until) TC = null;
   const size = sh.size === "full" ? "" : "@c";
-  const want = !G ? "" : TC ? TC.c + size : sh.card ? sh.card + size : "";
+  // auto timer: the director's card (and held lower third) come off after GF.hold seconds.
+  // Timed from when this overlay first saw it, so clocks on other devices don't matter.
+  const hm = holdMs(GF), cardUp = !!sh.card && (!hm || now - seenAt("c", sh.card + "|" + (sh.cardAt || 0), sh.cardAt) < hm);
+  const want = !G ? "" : TC ? TC.c + size : cardUp ? sh.card + size : "";
   const card = !!want && !want.endsWith("@c"), comp = !!want && want.endsWith("@c"), busy = card || comp;
   if (want !== cardShown) { if ((vis.card <= 0 && vis.cmp <= 0) || !cardShown) { cardShown = want; cardKey = ""; paintCard(true); } }
   else if (frames % 15 === 0) paintCard();
@@ -496,8 +506,9 @@ function step() {
   }
   approach("tag", !!tagOn && tagFree, dt, 260); Y("tag", vis.tag, 60 * dir);
   // custom lower third held on by the director
-  if (sh.lt && GF.lt && (GF.lt.title || GF.lt.sub) && !ltCur) showLt({ hl: GF.lt.hl || "", t1: GF.lt.title, t2: GF.lt.sub, side: "", stats: [] }, 0);
-  if (!sh.lt && ltCur && ltUntil === Infinity) ltUntil = 0;
+  const ltUp = !!sh.lt && (!hm || now - seenAt("l", (GF.lt.title || "") + "|" + (sh.ltAt || 0), sh.ltAt) < hm);
+  if (ltUp && GF.lt && (GF.lt.title || GF.lt.sub) && !ltCur) showLt({ hl: GF.lt.hl || "", t1: GF.lt.title, t2: GF.lt.sub, side: "", stats: [] }, 0);
+  if (!ltUp && ltCur && ltUntil === Infinity) ltUntil = 0;
   // sponsor bug
   const sps = ADS.filter((a) => a.rot !== false);
   approach("sp", sh.spon && sps.length && !card, dt, 420); Y("sp", vis.sp, -170);

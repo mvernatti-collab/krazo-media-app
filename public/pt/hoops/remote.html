@@ -42,7 +42,7 @@ main{padding:10px;max-width:640px}
   <div class="tg3"><button data-sh="bug">Scorebug</button><button data-sh="spon">Sponsors</button><button id="clear">Clear all</button></div></div>
 <main id="app"><div class="muted">Loading…</div></main>
 <script type="module">
-import { PROGS, DOCS, CARDS, AUTO, write, listen, pack, unpack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, usSide, loadGames, seasonStats, per } from "/pt/hoops/hoops.js";
+import { PROGS, DOCS, CARDS, AUTO, write, listen, pack, unpack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, usSide, loadGames, seasonStats, per, HOLDS, holdMs, cardOn, secsLeft, toggleCard } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { $, urlProg, toast, follow } from "/pt/hoops/ui.js";
 const p = urlProg();
@@ -55,7 +55,8 @@ const fire = (f, msg = "On screen") => { set(() => (GF.fire = { ...f, n: (GF.fir
 function shell() {
   $("app").innerHTML = `
     <div class="sec">Cards<div class="sp"></div><div class="seg" id="size"><button data-size="compact">Compact</button><button data-size="full">Full screen</button></div></div>
-    <div class="tg2" id="cards">${Object.entries(CARDS).map(([k, l]) => `<button data-card="${k}">${l}</button>`).join("")}</div>
+    <div class="tg2" id="cards">${Object.entries(CARDS).map(([k, l]) => `<button data-card="${k}">${l}<small class="left"></small></button>`).join("")}</div>
+    <div class="seg" id="hold" style="margin-top:6px"><span class="muted" style="font-size:12px;padding:0 6px;align-self:center">⏱ Off after</span>${HOLDS.map(([s, l]) => `<button data-hold="${s}">${l}</button>`).join("")}</div>
     <div class="sec">Players<div class="sp"></div><div class="seg" id="mode"><button data-mode="game">Tonight</button><button data-mode="season">Season</button><button data-mode="intro">Intro</button></div></div>
     <div class="seg" id="side" style="margin-bottom:6px"></div><div class="pl" id="pl"></div>
     <div class="sec">Ready to fire<div class="sp"></div><label style="text-transform:none;letter-spacing:0;font-weight:600"><input type="checkbox" id="pause"> Pause autos</label></div><div id="sug"></div>
@@ -64,7 +65,8 @@ function shell() {
     <div class="sec">Auto graphics</div><div id="auto"></div>`;
   $("app").onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.card) set(() => (GF.show.card = GF.show.card === b.dataset.card ? "" : b.dataset.card));
+    if (b.dataset.card) set(() => toggleCard(GF, b.dataset.card));
+    else if (b.dataset.hold) set(() => (GF.hold = +b.dataset.hold));
     else if (b.dataset.size) set(() => (GF.show.size = b.dataset.size));
     else if (b.dataset.mode) { mode = b.dataset.mode; paint(); }
     else if (b.dataset.side) { side = b.dataset.side; paint(); }
@@ -73,7 +75,7 @@ function shell() {
     else if (b.dataset.au) { const k = b.dataset.au, order = ["auto", "ask", "off"]; set(() => (GF.auto[k] = order[(order.indexOf(GF.auto[k] || "auto") + 1) % 3])); }
   };
   $("pause").onchange = () => set(() => (GF.pause = $("pause").checked));
-  $("ltGo").onclick = () => { const t1 = $("t1").value.trim(), t2 = $("t2").value.trim(); if (t1 || t2) fire({ k: "lt", t1, t2, ms: 8000 }); };
+  $("ltGo").onclick = () => { const t1 = $("t1").value.trim(), t2 = $("t2").value.trim(); if (t1 || t2) fire({ k: "lt", t1, t2 }); };
 }
 function firePlayer(pid) {
   const pl = findPlayer(G, side, pid); if (!pl) return;
@@ -87,7 +89,8 @@ function paint() {
   const v = view(G, D, SL, Date.now(), 0);
   $("sc").textContent = `${G.t.h.short} ${v.h} – ${v.a} ${G.t.a.short}`; $("sc2").textContent = G.status === "final" ? "Final" : `${qLabel(v.q)} ${fmtClock(v.ms)}`;
   document.querySelectorAll("[data-sh]").forEach((b) => b.classList.toggle("on", !!GF.show[b.dataset.sh]));
-  document.querySelectorAll("[data-card]").forEach((b) => b.classList.toggle("on", GF.show.card === b.dataset.card));
+  paintTimers();
+  document.querySelectorAll("[data-hold]").forEach((b) => b.classList.toggle("sel", holdMs(GF) / 1000 === +b.dataset.hold));
   document.querySelectorAll("[data-size]").forEach((b) => b.classList.toggle("sel", (GF.show.size || "full") === b.dataset.size));
   document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("sel", mode === b.dataset.mode));
   if (!side) side = usSide(G);
@@ -100,6 +103,12 @@ function paint() {
   $("pause").checked = !!GF.pause;
   $("auto").innerHTML = `<div class="tg2">${Object.entries(AUTO).map(([k, a]) => `<button data-au="${k}">${a.l}: <b>${(GF.auto[k] || "auto").toUpperCase()}</b></button>`).join("")}</div>`;
 }
+function paintTimers() {
+  if (!$("cards")) return;
+  const up = cardOn(GF), left = secsLeft(GF, GF.show.cardAt);
+  document.querySelectorAll("[data-card]").forEach((b) => { const on = up === b.dataset.card; b.classList.toggle("on", on); const s = b.querySelector(".left"); if (s) s.textContent = on && left ? " " + left + "s" : ""; });
+}
+setInterval(paintTimers, 500);
 function paintSug() { $("sug").innerHTML = SUG.slice(0, 8).map((s, i) => `<div class="sug"><div>${esc(s.txt)}<small>${esc(s.when)}${s.mode === "auto" ? " · fired" : ""}</small></div><button class="sm ${s.mode === "auto" || s.done ? "ghost" : "red"}" data-sug="${i}">${s.mode === "auto" || s.done ? "Again" : "Fire"}</button></div>`).join("") || '<span class="muted" style="font-size:13px">Plays set to Ask land here.</span>'; }
 function onEvents() {
   if (seen === null) { seen = new Set(G.ev.map((e) => e.i)); return; }

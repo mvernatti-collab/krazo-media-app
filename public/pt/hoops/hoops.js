@@ -287,11 +287,22 @@ export const AUTO = {
 export const CARDS = { open: "Matchup", stats: "Team stats", lead: "Leaders", half: "Halftime", fin: "Score / final", boxh: "Box score (home)", boxa: "Box score (away)", ad: "Sponsor ad" };
 export function blankGfx() {
   return {
-    v: 0, show: { bug: true, spon: false, lt: false, card: "", size: "compact" }, lt: { title: "", sub: "" }, ad: "",
+    v: 0, hold: 10, show: { bug: true, spon: false, lt: false, card: "", size: "compact" }, lt: { title: "", sub: "" }, ad: "",
     auto: { three: "auto", score: "auto", mile: "auto", run: "auto", foul: "ask", tm: "auto" }, pause: false, ann: true,
     layout: { pos: "bc", scale: 1, x: 0, y: 0 }, look: {}, fire: { n: 0 },
   };
 }
+// Auto timer: how long cards, player cards and lower thirds stay up (seconds, 0 = until cleared).
+export const HOLDS = [[6, "6s"], [10, "10s"], [15, "15s"], [20, "20s"], [30, "30s"], [0, "Stay up"]];
+export const holdMs = (g) => (g && g.hold != null ? +g.hold : 10) * 1000;
+export function cardOn(g, now = Date.now()) {
+  const s = g.show; if (!s.card) return "";
+  const h = holdMs(g); return !h || !s.cardAt || now - s.cardAt < h ? s.card : "";
+}
+export function ltHeld(g, now = Date.now()) { const s = g.show, h = holdMs(g); return !!s.lt && (!h || !s.ltAt || now - s.ltAt < h); }
+export function secsLeft(g, at, now = Date.now()) { const h = holdMs(g); return !h || !at ? 0 : Math.max(0, Math.ceil((h - (now - at)) / 1000)); }
+// Tap a card: on (restarts the timer) or off if it's up right now.
+export function toggleCard(g, k) { const up = cardOn(g) === k; g.show.card = up ? "" : k; g.show.cardAt = Date.now(); }
 export function fillGfx(g) { const b = blankGfx(); if (!g) return b; return { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, auto: { ...b.auto, ...(g.auto || {}) }, layout: { ...b.layout, ...(g.layout || {}) }, look: g.look || {}, fire: g.fire || { n: 0 } }; }
 
 // Auto-graphic triggers for one new event (given the derived state after it).
