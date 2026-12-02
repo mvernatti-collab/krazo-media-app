@@ -51,6 +51,14 @@ table.bx .no{color:var(--mute);width:26px}
 .pbp div{display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
 .pbp i{font-style:normal;color:var(--mute);width:70px;flex:0 0 auto}
 .pbp b{margin-left:auto}
+.gp{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line)}
+.gp:first-of-type{border-top:0}
+.gp .no{min-width:30px;height:30px;border-radius:15px;background:var(--tc);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.gp .nm{flex:1;min-width:0}.gp .nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gp .nm span{font-size:12px;color:var(--mute)}
+.gp .warn{color:var(--warn);font-weight:700}
+.gp button{padding:9px 10px;font-size:13px}
+.qg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.qg button{padding:12px 6px}
+.tabs2{display:flex;gap:6px;margin-bottom:8px}.tabs2 button{flex:1;padding:10px}.tabs2 button.sel{background:var(--fg);color:var(--bg)}
 .seg{display:inline-flex;border:1px solid var(--btnline);border-radius:9px;overflow:hidden}
 .seg button{border:0;border-radius:0;background:transparent;padding:6px 10px;font-size:12px}
 .seg button.sel{background:var(--fg);color:var(--bg)}
@@ -60,20 +68,34 @@ table.bx .no{color:var(--mute);width:26px}
 <div class="bar" id="bar"><span class="muted">Loading…</span></div>
 <main id="app"></main>
 <script type="module">
-import { PROGS, DOCS, write, pack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, leaders, pct, evText, loadGames, seasonStats, per, usSide, other, lineStr, logoOf, sortRoster, fillGfx } from "/pt/hoops/hoops.js";
+import { PROGS, DOCS, read, unpack, write, pack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, leaders, pct, evText, loadGames, seasonStats, per, usSide, other, lineStr, logoOf, sortRoster, fillGfx } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
-import { $, QS, urlProg, toast, follow } from "/pt/hoops/ui.js";
+import { $, QS, urlProg, toast, follow, deviceId } from "/pt/hoops/ui.js";
 const p = urlProg();
 // Announcers 1-4 each send from their own doc, so two phones never overwrite each other.
-const SLOT = Math.min(4, Math.max(1, +QS.get("a") || 1));
+// One announcer link for everyone. Each device sends on its own channel (1-4), picked the
+// first time it sends in a game: its own channel again, else a free or long-idle one.
+const DEV = deviceId();
+let SLOT = +QS.get("a") || 0, slotFor = "";
+async function pickSlot() {
+  if (SLOT && slotFor === G.id) return SLOT;
+  const docs = await Promise.all([1, 2, 3, 4].map((n) => read(DOCS.ann(G.id, n)).then(unpack).catch(() => null)));
+  const mine = docs.findIndex((d) => d && d.dev === DEV);
+  let n = mine >= 0 ? mine + 1 : 0;
+  if (!n) { const free = docs.findIndex((d) => !d || Date.now() - (d.v || 0) > 3 * 3600e3); n = free >= 0 ? free + 1 : 1 + docs.reduce((best, d, i) => ((d.v || 0) < (docs[best].v || 0) ? i : best), 0); }
+  SLOT = n; slotFor = G.id; ANN = docs[n - 1] && docs[n - 1].dev === DEV ? docs[n - 1] : { fire: { n: (docs[n - 1] && docs[n - 1].fire && docs[n - 1].fire.n) || 0 } };
+  return n;
+}
+let tab = innerWidth < 900 ? "gfx" : "both", side = "";
 let P = null, G = null, D = null, SL = null, SEASON = null, GF = fillGfx(null), ANN = null, open = "", full = false;
 const L = { h: "", a: "" };
 
-function send(f) {
+async function send(f) {
   if (GF.ann === false) return toast("Graphics director has announcer graphics off");
+  const slot = await pickSlot();
   const n = ((ANN && ANN.fire && ANN.fire.n) || 0) + 1;
-  ANN = { v: Date.now(), fire: { ...f, n, at: Date.now() } };
-  write(DOCS.ann(G.id, SLOT), pack(ANN)).then(() => toast("On screen")).catch(() => toast("Couldn't send. Check the connection."));
+  ANN = { v: Date.now(), dev: DEV, fire: { ...f, n, at: Date.now() } };
+  write(DOCS.ann(G.id, slot), pack(ANN)).then(() => toast("On screen")).catch(() => toast("Couldn't send. Check the connection."));
 }
 function sendPlayer(s, id, kind) {
   const pl = findPlayer(G, s, id); if (!pl) return;
@@ -143,44 +165,64 @@ function history() {
   if (SEASON) { const top = [...SEASON.values()].filter((x) => pastLog(x).length).map((x) => ({ x, avg: pastLog(x).reduce((a, g) => a + g.L.pts, 0) / pastLog(x).length })).sort((a, b) => b.avg - a.avg).slice(0, 3); if (top.length) out.push(`Season scoring leaders: ${top.map(({ x, avg }) => `${esc(shortName(x.pl))} ${avg.toFixed(1)}`).join(", ")} ppg.`); }
   return out;
 }
+// ---- Graphics panel: player stat lines + send, quick team graphics, lower third ----
+function gfxPanel() {
+  if (!side) side = usSide(G);
+  const t = G.t[side], on = G.on[side] || [], us = side === usSide(G);
+  const rows = sortRoster(t.roster || []).map((pl) => ({ pl, x: D.P[side][pl.id] || blankLine() }))
+    .filter(({ pl, x }) => full || on.includes(pl.id) || Object.values(x).some((v) => v))
+    .sort((a, b) => (on.includes(b.pl.id) - on.includes(a.pl.id)) || b.x.pts - a.x.pts || +a.pl.n - +b.pl.n);
+  return `<div class="card"><div class="row" style="margin-bottom:6px"><div class="seg">${["h", "a"].map((s) => `<button data-side="${s}" class="${side === s ? "sel" : ""}">${esc(G.t[s].short)}</button>`).join("")}</div><div class="sp"></div><div class="seg"><button data-full="0" class="${full ? "" : "sel"}">With stats</button><button data-full="1" class="${full ? "sel" : ""}">All</button></div></div>
+    ${rows.map(({ pl, x }) => { const S = us && SEASON ? SEASON.get(pl.id) : null;
+      return `<div class="gp" style="--tc:${esc(t.color)}"><span class="no">${esc(pl.n)}</span><div class="nm"><b>${esc(playerName(pl))}</b><span>${x.pts} pts · ${x.reb} reb · ${x.as} ast${x.pf >= 3 ? ` · <span class="${x.pf >= 4 ? "warn" : ""}">${x.pf} PF</span>` : ""}${S && S.gp ? ` · ${per(S, "pts")} ppg` : ""}</span></div>
+        <button class="red" data-send="game" data-s="${side}" data-id="${pl.id}">Line</button>${S && S.gp ? `<button data-send="season" data-s="${side}" data-id="${pl.id}">Season</button>` : ""}<button class="ghost" data-send="intro" data-s="${side}" data-id="${pl.id}">Name</button></div>`; }).join("") || '<div class="muted">Nobody on the floor or with stats yet. Tap All.</div>'}</div>
+    <div class="card"><div class="lbl">Team graphics · 10 seconds</div><div class="qg"><button data-card="stats">Team stats</button><button data-card="lead">Leaders</button><button data-card="fin">Score</button><button data-card="${side === "h" ? "boxh" : "boxa"}">${esc(t.short)} top 4</button></div></div>
+    <div class="card"><div class="lbl">Lower third</div><div class="row"><input id="lt1" placeholder="Title" style="flex:1 1 120px"><input id="lt2" placeholder="Second line" style="flex:2 1 160px"><button class="red" id="ltGo">Send</button></div>${GF.ann === false ? '<div class="sub" style="margin:6px 0 0">The graphics director has announcer graphics off.</div>' : ""}</div>`;
+}
 function paintBar() {
   const v = view(G, D, SL, Date.now(), 0);
   const t = (s, i) => { const fl = s === "h" ? v.fh : v.fa, tl = s === "h" ? v.th : v.ta, bonus = (s === "h" ? v.fa : v.fh) >= 5; return `<div class="t ${i ? "r" : ""}">${L[s] ? `<img src="${L[s]}" alt="">` : ""}<div style="min-width:0"><b>${esc(G.t[s].short)}</b><br><small>F${fl}${bonus ? ' <span class="bon">BONUS</span>' : ""} · TO ${tl}</small></div><span class="s">${s === "h" ? v.h : v.a}</span></div>`; };
-  $("bar").innerHTML = `<button class="sm ghost" data-nav="ann" style="padding:6px 9px">☰</button>` + t("h", 0) + `<div class="m"><b id="clk">${G.status === "final" ? "Final" : fmtClock(v.ms)}</b><span>${G.status === "final" ? "" : qLabel(v.q)}${SLOT > 1 ? " · Ann " + SLOT : ""}</span></div>` + t("a", 1);
+  $("bar").innerHTML = `<button class="sm ghost" data-nav="ann" style="padding:6px 9px">☰</button>` + t("h", 0) + `<div class="m"><b id="clk">${G.status === "final" ? "Final" : fmtClock(v.ms)}</b><span>${G.status === "final" ? "" : qLabel(v.q)}</span></div>` + t("a", 1);
 }
 let typing = false, pend = false;
+function notesPanel() {
+  return `<div class="card"><div class="lbl">Right now</div>${talking().map((t) => `<div class="tp">${t}</div>`).join("")}</div>
+    <div class="card"><div class="lbl">From past games</div>${history().map((t) => `<div class="tp hist">${t}</div>`).join("") || '<span class="muted">No finished games yet.</span>'}</div>
+    <div class="card">${box(usSide(G))}</div><div class="card">${box(other(usSide(G)))}</div>
+    <details class="card" ${pbpOpen ? "open" : ""} id="pbpD"><summary class="lbl" style="margin:0;cursor:pointer">Play by play</summary><div class="pbp">${[...D.list].reverse().slice(0, 40).map((e) => `<div><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}</span>${e.pts ? `<b>${e.h}–${e.a}</b>` : ""}</div>`).join("")}</div></details>`;
+}
 function paint() {
   if (!G) return;
   if (typing) { pend = true; paintBar(); return; }
   paintBar();
-  $("app").innerHTML = `<div class="lay"><div>
-      <div class="row" style="margin-bottom:8px"><div class="seg"><button data-full="0" class="${full ? "" : "sel"}">With stats</button><button data-full="1" class="${full ? "sel" : ""}">Full roster</button></div><span class="muted" style="font-size:12px">Tap a name for season numbers and to put them on screen.</span></div>
-      <div class="card">${box(usSide(G))}</div><div class="card">${box(other(usSide(G)))}</div></div>
-    <div><div class="card"><div class="lbl">Right now</div>${talking().map((t) => `<div class="tp">${t}</div>`).join("")}</div>
-      <div class="card"><div class="lbl">From past games</div>${history().map((t) => `<div class="tp hist">${t}</div>`).join("") || '<span class="muted">No finished games yet.</span>'}</div>
-      <div class="card"><div class="lbl">Lower third</div><div class="row"><input id="lt1" placeholder="Title" style="flex:1 1 120px"><input id="lt2" placeholder="Second line" style="flex:2 1 160px"><button class="red" id="ltGo">Send</button></div>${GF.ann === false ? '<div class="sub" style="margin:6px 0 0">The graphics director has announcer graphics off.</div>' : ""}</div>
-      <details class="card" ${pbpOpen ? "open" : ""} id="pbpD"><summary class="lbl" style="margin:0;cursor:pointer">Play by play</summary><div class="pbp">${[...D.list].reverse().slice(0, 40).map((e) => `<div><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}</span>${e.pts ? `<b>${e.h}–${e.a}</b>` : ""}</div>`).join("")}</div></details></div></div>`;
-  $("ltGo").onclick = () => { const t1 = $("lt1").value.trim(), t2 = $("lt2").value.trim(); if (t1 || t2) { send({ k: "lt", t1, t2, ms: 8000 }); $("lt1").value = ""; $("lt2").value = ""; } };
-  $("pbpD").ontoggle = () => (pbpOpen = $("pbpD").open);
+  const wide = innerWidth >= 900;
+  if (wide && tab !== "both") tab = "both"; if (!wide && tab === "both") tab = "gfx";
+  $("app").innerHTML = (wide ? "" : `<div class="tabs2"><button data-tab="gfx" class="${tab === "gfx" ? "sel" : ""}">Graphics</button><button data-tab="notes" class="${tab === "notes" ? "sel" : ""}">Notes + box score</button></div>`) +
+    (tab === "both" ? `<div class="lay"><div>${gfxPanel()}</div><div>${notesPanel()}</div></div>` : tab === "gfx" ? gfxPanel() : notesPanel());
+  if ($("ltGo")) $("ltGo").onclick = () => { const t1 = $("lt1").value.trim(), t2 = $("lt2").value.trim(); if (t1 || t2) { send({ k: "lt", t1, t2, ms: 8000 }); $("lt1").value = ""; $("lt2").value = ""; } };
+  if ($("pbpD")) $("pbpD").ontoggle = () => (pbpOpen = $("pbpD").open);
 }
+addEventListener("resize", () => { clearTimeout(paint.t); paint.t = setTimeout(paint, 200); });
 let pbpOpen = false;
 // Don't repaint under someone typing a lower third
 document.addEventListener("focusin", (e) => { if (e.target.id === "lt1" || e.target.id === "lt2") typing = true; });
 document.addEventListener("focusout", () => { typing = false; if (pend) { pend = false; setTimeout(paint, 60); } });
 $("app").onclick = (e) => {
+  const tb = e.target.closest("[data-tab]"); if (tb) { tab = tb.dataset.tab; return paint(); }
+  const sd = e.target.closest("[data-side]"); if (sd) { side = sd.dataset.side; return paint(); }
+  const cd = e.target.closest("[data-card]"); if (cd) return send({ k: "card", c: cd.dataset.card, ms: 10000 });
   const f = e.target.closest("[data-full]"); if (f) { full = f.dataset.full === "1"; return paint(); }
   const r = e.target.closest("[data-pl]"); if (r) { open = open === r.dataset.pl ? "" : r.dataset.pl; return paint(); }
   const s = e.target.closest("[data-send]"); if (s) sendPlayer(s.dataset.s, s.dataset.id, s.dataset.send);
 };
 (async () => {
-  const g = await gate(p, "ann", "Announcer" + (SLOT > 1 ? " " + SLOT : ""));
+  const g = await gate(p, "ann", "Announcer");
   if (g.setup) return (location.href = "/pt/hub.html");
   follow(p, {
     prog: async (x) => { P = x; if (!SEASON) { const games = await loadGames(P); SEASON = new Map(seasonStats(P, games).players.map((y) => [y.pl.id, y])); paint(); } },
     gameId: (id) => { if (!id) { G = null; $("bar").innerHTML = "<b>No live game</b>"; $("app").innerHTML = `<p class="sub">This page picks up the game when it starts.</p>`; } },
     game: async (x) => { if (!x) return; G = x; D = derive(G); [L.h, L.a] = await Promise.all([logoOf(G.t.h), logoOf(G.t.a)]); paint(); },
     gfx: (x) => { GF = x; },
-    ann: (a, slot) => { if (slot === SLOT && a && a.fire && (!ANN || !ANN.fire || a.fire.n > ANN.fire.n)) ANN = a; },
     sl: (x) => { SL = x; },
   });
   setInterval(() => { if (G && $("clk") && G.status !== "final") $("clk").textContent = fmtClock(view(G, D, SL, Date.now(), 0).ms); }, 250);

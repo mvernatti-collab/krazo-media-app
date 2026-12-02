@@ -57,6 +57,13 @@ export function follow(p, on = {}, opts = {}) {
 
 export const HEAD = (title, p, extra = "", page = "") => `<header class="top"><a href="/pt/hoops/index.html?p=${p}"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">${title}</div><div class="sp"></div>${extra}<button class="ghost sm" data-theme-toggle title="Light or dark screen">◐</button><button class="sm" data-nav="${page}" title="Go to another page">☰ Pages</button></header>`;
 
+// A stable id for this device (scorer presence, announcer channels).
+export function deviceId() { try { let d = localStorage.getItem("krazo-hoops-dev"); if (!d) { d = "d" + Math.random().toString(36).slice(2, 10); localStorage.setItem("krazo-hoops-dev", d); } return d; } catch { return "d-anon"; } }
+export async function deviceName() {
+  try { const { currentPerson, loadAccess, isDirector } = await import("/pt/hoops/access.js"); const me = await currentPerson(); if (me) return me.name; const A = await loadAccess(); const n = localStorage.getItem("krazo-hoops-devname"); if (n) return n; if (isDirector(A)) return "Director"; } catch {}
+  return localStorage.getItem("krazo-hoops-devname") || "";
+}
+
 // ---- light / dark (saved per device; "auto" follows the device setting) ----
 export function themeMode() { try { return localStorage.getItem("krazo-hoops-theme") || "dark"; } catch { return "dark"; } }
 export function applyTheme() {
@@ -77,7 +84,7 @@ export const PAGES = [
   { id: "clock", t: "Clock", d: "Phone clock operator", need: "score", url: (p) => `/pt/hoops/clock.html?p=${p}`, size: [420, 860] },
   { id: "gfx", t: "Graphics", d: "Full graphics desk", need: "gfx", url: (p) => `/pt/hoops/graphics.html?p=${p}`, size: [1300, 900] },
   { id: "remote", t: "Phone graphics", d: "Condensed graphics remote", need: "gfx", url: (p) => `/pt/hoops/remote.html?p=${p}`, size: [420, 900] },
-  { id: "ann", t: "Announcer", d: "Box score, season notes, send graphics", need: "ann", url: (p, a) => `/pt/hoops/announcer.html?p=${p}${a > 1 ? "&a=" + a : ""}`, size: [520, 900], slots: true },
+  { id: "ann", t: "Announcer", d: "Player stat lines, graphics, season notes", need: "ann", url: (p) => `/pt/hoops/announcer.html?p=${p}`, size: [520, 900] },
   { id: "team", t: "Team manager", d: "Roster, schedule, opponents, brand, sponsors", need: "coach", url: (p) => `/pt/hoops/team.html?p=${p}`, size: [1200, 900] },
   { id: "live", t: "Spectator", d: "Fan view of the live game", url: (p) => `/pt/hoops/live.html?p=${p}`, size: [430, 900] },
   { id: "stats", t: "Season stats", d: "Players, games, exports", url: (p) => `/pt/hoops/stats.html?p=${p}`, size: [1200, 900] },

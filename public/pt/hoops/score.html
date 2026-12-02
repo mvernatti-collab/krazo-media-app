@@ -197,6 +197,12 @@ html.light #tbar .miss.on{background:#fde3e4;color:#8a1016}
 .sbt.out{background:#5a1d21;border-color:#ED1C24}
 .sbt.focus{outline:2px dashed var(--warn)}
 html.light .sbt.out{background:#fde3e4}
+.pres{font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;white-space:nowrap;background:var(--card2);color:var(--mute);display:inline-flex;align-items:center;gap:6px;cursor:default}
+.pres.me{background:#12351f;color:#7ee2a0}
+.pres.other{background:#3a2e10;color:#ffd27a}
+.pres button{padding:4px 9px;font-size:12px}
+html.light .pres.me{background:#d9f5e3;color:#0d5a2a}html.light .pres.other{background:#fff3d6;color:#7a5200}
+body.watching #acts,body.watching #lcolL,body.watching #lcolR,body.watching .lside,body.watching #tAct,body.watching #tPl{opacity:.45}
 /* setup + picker pages */
 .full{height:100dvh;overflow:auto;padding:16px;user-select:text;-webkit-user-select:text}
 </style>
@@ -210,7 +216,7 @@ import { PROGS, DOCS, read, write, listen, pack, unpack, esc, uid, derive, EVK, 
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
-import { $, QS, urlProg, toast, follow, themeMode, setTheme } from "/pt/hoops/ui.js";
+import { $, QS, urlProg, toast, follow, themeMode, setTheme, deviceId, deviceName } from "/pt/hoops/ui.js";
 document.head.insertAdjacentHTML("beforeend", `<style>${LINK_CSS}</style>`);
 const p = urlProg();
 let G = null, D = null, SL = null, P = null, gid = "";
@@ -244,6 +250,8 @@ async function save() {
 }
 const clockKey = () => [G.clock.ms, G.clock.run, G.clock.at, G.q].join("|");
 function change(fn, { keepSel = false } = {}) {
+  if (!amScorer()) { askTakeover(); return; }
+  if (PRES && PRES.dev !== DEV) claim(); // the other device went quiet: take it quietly
   const c0 = clockKey();
   fn(); if (G.status === "pre") G.status = "live";
   // clock or quarter changed: send the tiny clock doc right away, ahead of the full game save
@@ -351,7 +359,7 @@ function shell() {
   <div id="top"><div class="tm" id="tmL"></div><div id="mid"><div id="qrow"><button class="ghost sm" id="qPrev">◀</button><span class="q" id="qL"></span><button class="ghost sm" id="qNext">▶</button></div>
     <button id="clk">8:00</button><div id="ctl"><button id="cM">−1s</button><button id="cP">+1s</button><button id="cSet">Set</button><button id="arrow" title="Possession arrow">⇄</button></div><div id="src"></div></div><div class="tm r" id="tmR"></div></div>
   <div id="body"><div class="col" id="colL"></div><div id="pad"><div id="who"></div><div id="acts"></div><div id="subs"></div></div><div class="col" id="colR"></div></div>
-  <div id="bot"><span id="dot" class="ok"></span><div id="log"></div><button class="big" id="undo">Undo</button><button class="big ghost" id="redo">Redo</button><button class="big ghost" id="lay">▤ Rows</button><button class="big ghost" id="menu">⚙ Game</button><button class="big ghost" data-nav="score">☰</button></div>`;
+  <div id="bot"><span id="dot" class="ok"></span><span class="pres" id="pres"></span><div id="log"></div><button class="big" id="undo">Undo</button><button class="big ghost" id="redo">Redo</button><button class="big ghost" id="lay">▤ Rows</button><button class="big ghost" id="menu">⚙ Game</button><button class="big ghost" data-nav="score">☰</button></div>`;
   $("acts").innerHTML = ACTS.map(([k, a, b, c]) => `<button data-k="${k}" class="${c}">${a}${b ? `<small>${b}</small>` : ""}</button>`).join("");
   $("acts").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) tapAct(b.dataset.k); };
   for (const id of ["colL", "colR"]) $(id).onclick = (e) => { const t = e.target.closest("[data-p]"); if (t) { if (t.dataset.p === "+") return quickAdd(t.dataset.s); if (t.dataset.p === "scan") return scanTeam(t.dataset.s); tapPlayer(t.dataset.s, t.dataset.p); } };
@@ -401,6 +409,7 @@ function tiles(s) {
   return { html, rows };
 }
 function paint() {
+  paintPres();
   if (G && LAYOUT === "list") return paintList();
   if (G && LAYOUT === "thumb") return paintThumb();
   if (!G || !$("top")) return;
@@ -436,7 +445,7 @@ function mount() { if (LAYOUT === "list") shellList(); else if (LAYOUT === "thum
 // that player between the floor and the bench. REB works out offensive vs defensive from the last miss.
 function shellList() {
   $("app").innerHTML = `<div id="L">
-    <div id="lbar"><span id="dot" class="ok"></span><button id="lUndo">Undo</button><button id="lRedo" class="ghost">Redo</button><button id="lMiss" class="miss">Miss: off</button><button id="lFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="lTheme" title="Light or dark screen" style="min-width:44px">◐</button><button class="ghost" id="lLay">▦ Grid</button><button class="ghost" id="lMenu">⚙ Game</button><button class="ghost" data-nav="score">☰</button></div>
+    <div id="lbar"><span id="dot" class="ok"></span><span class="pres" id="pres"></span><button id="lUndo">Undo</button><button id="lRedo" class="ghost">Redo</button><button id="lMiss" class="miss">Miss: off</button><button id="lFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="lTheme" title="Light or dark screen" style="min-width:44px">◐</button><button class="ghost" id="lLay">▦ Grid</button><button class="ghost" id="lMenu">⚙ Game</button><button class="ghost" data-nav="score">☰</button></div>
     <div id="lbody"><div class="lside" id="sideL"></div><div class="lcol" id="lcolL"></div><div id="lmid"></div><div class="lcol" id="lcolR"></div><div class="lside" id="sideR"></div></div></div>`;
   $("lUndo").onclick = () => { if (G.ev.length) { undo(); toast("Undid: " + evText(G, REDO[REDO.length - 1])); } };
   $("lRedo").onclick = redo;
@@ -561,7 +570,7 @@ function paintList() {
 const TACTS = [["2", "2PT"], ["3", "3PT"], ["1", "FT"], ["reb", "REB"], ["as", "AST"], ["st", "STL"], ["bk", "BLK"], ["to", "TO"], ["pf", "FOUL"], ["sub", "⇄ SUB"]];
 function shellThumb() {
   $("app").innerHTML = `<div id="T" class="${THUMB === "left" ? "lefty" : ""}">
-    <div id="tbar"><span id="dot" class="ok"></span><button id="tUndo">Undo</button><button id="tRedo" class="ghost">Redo</button><button id="tFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="tTheme" style="min-width:44px">◐</button><button class="ghost" id="tLay">▤ Rows</button><button class="ghost" id="tMenu">⚙ Game</button><button class="ghost" data-nav="score">☰</button></div>
+    <div id="tbar"><span id="dot" class="ok"></span><span class="pres" id="pres"></span><button id="tUndo">Undo</button><button id="tRedo" class="ghost">Redo</button><button id="tFix" class="miss">Fix: off</button><div class="sp"></div><span id="src" style="font-size:11px"></span><button class="ghost" id="tTheme" style="min-width:44px">◐</button><button class="ghost" id="tLay">▤ Rows</button><button class="ghost" id="tMenu">⚙ Game</button><button class="ghost" data-nav="score">☰</button></div>
     <div id="tbody"><div id="tPl"></div><div id="tMid"></div><div id="tAct">${TACTS.map(([k, l]) => `<button data-tk="${k}" class="${/^[123]$/.test(k) ? "sh" : ""}">${l}${/^[123]$/.test(k) ? "<small>swipe ↓ miss</small>" : k === "pf" ? "<small>hold: tech</small>" : ""}</button>`).join("")}<button id="tClk" class="clkb"></button></div></div></div>`;
   $("tUndo").onclick = () => { if (G.ev.length) { undo(); toast("Undid: " + evText(G, REDO[REDO.length - 1])); } };
   $("tRedo").onclick = redo;
@@ -656,6 +665,56 @@ function subSheet(s0, focus) {
   };
   d.addEventListener("close", () => (d.onclick = null), { once: true });
   draw(); if (!d.open) d.showModal();
+}
+
+// ---------- who's scoring ----------
+// One device scores at a time. It sends a heartbeat (hoops-scorer-<game>: dev, name, at) every
+// 5 s. Another device that opens the scorer watches live until it taps Take over; the first
+// device then switches to watching. A scorer that goes quiet for 20 s can be taken over freely.
+const DEV = deviceId();
+let PRES = null, myName = "", presStop = null, presFor = "", lostShown = false;
+const presDoc = () => "hoops-scorer-" + G.id;
+const presFresh = () => PRES && Date.now() - (PRES.at || 0) < 20000;
+function amScorer() { return !G || !PRES || PRES.dev === DEV || !presFresh(); }
+async function ensureName() {
+  if (myName) return myName;
+  myName = await deviceName();
+  if (!myName) { myName = (prompt("Name this device so the crew knows who's scoring (e.g. Matt's iPad):", "") || "").trim() || "Scorer iPad"; try { localStorage.setItem("krazo-hoops-devname", myName); } catch {} }
+  return myName;
+}
+async function claim() {
+  if (!G) return;
+  const name = await ensureName();
+  PRES = { dev: DEV, name, at: Date.now(), since: PRES && PRES.dev === DEV ? PRES.since : Date.now() };
+  lostShown = false; paintPres();
+  try { await write(presDoc(), { ...PRES, sent: Date.now() }); } catch (e) {}
+}
+function askTakeover() {
+  const who = (PRES && PRES.name) || "Another device";
+  if (confirm(`${who} is scoring this game. Take over scoring on this device? ${who} will switch to watching.`)) claim().then(() => toast("You're the scorer now"));
+}
+function watchPresence() {
+  if (!G || presFor === G.id) return;
+  presFor = G.id; if (presStop) presStop.then((f) => f && f());
+  let first = true;
+  presStop = listen(presDoc(), (d) => {
+    const was = PRES && PRES.dev === DEV;
+    PRES = d && d.dev ? d : PRES && PRES.dev === DEV ? PRES : null;
+    if (first) { first = false; if (!d || !d.dev || d.dev === DEV || Date.now() - (d.at || 0) > 20000) claim(); else paintPres(); return; }
+    if (was && d && d.dev && d.dev !== DEV && !lostShown) { lostShown = true; alert(`${d.name || "Another device"} took over scoring. This device is now watching. Tap Take over to score here again.`); }
+    paintPres();
+  }, () => {}, 2000);
+}
+setInterval(() => { if (G && PRES && PRES.dev === DEV && document.visibilityState === "visible") { PRES.at = Date.now(); write(presDoc(), { ...PRES, sent: Date.now() }).catch(() => {}); } }, 5000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && G && PRES && PRES.dev === DEV) claim(); });
+function paintPres() {
+  const el = $("pres"); if (!el || !G) return;
+  const mine = PRES && PRES.dev === DEV, other = PRES && !mine && presFresh();
+  document.body.classList.toggle("watching", !!other);
+  el.className = "pres " + (mine ? "me" : other ? "other" : "");
+  el.innerHTML = mine ? `● You're scoring${PRES.name ? " · " + esc(PRES.name) : ""}` : other ? `Watching · ${esc(PRES.name || "another device")} is scoring <button class="sm" id="takeBtn">Take over</button>` : "Checking who's scoring…";
+  const t = $("takeBtn"); if (t) t.onclick = askTakeover;
+  el.onclick = (e) => { if (mine && !e.target.closest("button") && confirm("Rename this device?")) { const n = (prompt("Device name:", myName) || "").trim(); if (n) { myName = n; try { localStorage.setItem("krazo-hoops-devname", n); } catch {} claim(); } } };
 }
 
 function editEv(i) {
@@ -799,7 +858,7 @@ let shown = "";
       const local = LS.get("krazo-hoops-game-" + x.id);
       if (!G || G.id !== x.id) {
         G = local && local.v > x.v ? local : x; if (G !== x) save();
-        app = true; $("app").onclick = null; D = derive(G); mount(); logos(); shown = x.id;
+        app = true; $("app").onclick = null; D = derive(G); mount(); logos(); shown = x.id; watchPresence();
         if (!G.on.h.length && !G.on.a.length && !G.ev.length) toast("Tip: use Lineup to mark who's on the floor", 3500);
         return;
       }
