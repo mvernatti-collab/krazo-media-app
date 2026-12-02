@@ -42,7 +42,7 @@ main{padding:10px;max-width:640px}
   <div class="tg3"><button data-sh="bug">Scorebug</button><button data-sh="spon">Sponsors</button><button id="clear">Clear all</button></div></div>
 <main id="app"><div class="muted">Loading…</div></main>
 <script type="module">
-import { PROGS, DOCS, CARDS, AUTO, write, listen, pack, unpack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, usSide, loadGames, seasonStats, per, HOLDS, holdMs, cardOn, secsLeft, toggleCard } from "/pt/hoops/hoops.js";
+import { PROGS, DOCS, CARDS, AUTO, write, listen, pack, unpack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, usSide, loadGames, seasonStats, per, HOLDS, holdMs, cardOn, secsLeft, toggleCard, expireGfx } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { $, urlProg, toast, follow } from "/pt/hoops/ui.js";
 const p = urlProg();
@@ -108,7 +108,7 @@ function paintTimers() {
   const up = cardOn(GF), left = secsLeft(GF, GF.show.cardAt);
   document.querySelectorAll("[data-card]").forEach((b) => { const on = up === b.dataset.card; b.classList.toggle("on", on); const s = b.querySelector(".left"); if (s) s.textContent = on && left ? " " + left + "s" : ""; });
 }
-setInterval(paintTimers, 500);
+setInterval(() => { if (G && expireGfx(GF)) set(() => {}); else paintTimers(); }, 500);
 function paintSug() { $("sug").innerHTML = SUG.slice(0, 8).map((s, i) => `<div class="sug"><div>${esc(s.txt)}<small>${esc(s.when)}${s.mode === "auto" ? " · fired" : ""}</small></div><button class="sm ${s.mode === "auto" || s.done ? "ghost" : "red"}" data-sug="${i}">${s.mode === "auto" || s.done ? "Again" : "Fire"}</button></div>`).join("") || '<span class="muted" style="font-size:13px">Plays set to Ask land here.</span>'; }
 function onEvents() {
   if (seen === null) { seen = new Set(G.ev.map((e) => e.i)); return; }

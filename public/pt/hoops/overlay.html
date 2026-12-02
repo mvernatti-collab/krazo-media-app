@@ -355,10 +355,16 @@ function onGame(x, sk) {
   }
   resolveLogos(); paintCard();
 }
-let logoKey = "";
+let logoKey = "", logoTries = 0;
 async function resolveLogos() {
   if (!G) return; const k = JSON.stringify([G.t.h.logo, G.t.h.name, G.t.a.logo, G.t.a.name]); if (k === logoKey) return; logoKey = k;
-  [L.h, L.a] = await Promise.all([logoOf(G.t.h), logoOf(G.t.a)]); paintCard(true); if (ltCur) paintLt();
+  const [h, a] = await Promise.all([logoOf(G.t.h), logoOf(G.t.a)]);
+  const want = (t) => !!(t.logo || /^ozark$/i.test(t.name || ""));
+  // keep the last good logo if a read hiccups, and try again in a few seconds
+  if (h) L.h = h; else if (!want(G.t.h)) L.h = "";
+  if (a) L.a = a; else if (!want(G.t.a)) L.a = "";
+  if ((!h && want(G.t.h)) || (!a && want(G.t.a))) { if (logoTries++ < 8) { logoKey = ""; setTimeout(resolveLogos, 3000 * logoTries); } } else logoTries = 0;
+  paintCard(true); if (ltCur) paintLt();
 }
 
 // ---------- cards ----------
@@ -524,6 +530,16 @@ function step() {
 const dbg = QS.has("debug") ? Object.assign(stage.appendChild(document.createElement("div")), { id: "dbg" }) : null;
 applyLook(); applyLayout();
 (function raf() { step(); requestAnimationFrame(raf); })();
+// Pick up a new version of this page on its own (a source left open in the stream app
+// keeps the old one otherwise). Only reloads when nothing but the scorebug is up.
+let myTag = null;
+setInterval(function () {
+  fetch(location.pathname, { method: "HEAD", cache: "no-store" }).then(function (r) {
+    const t = r.headers.get("etag") || r.headers.get("last-modified"); if (!t) return;
+    if (myTag === null) { myTag = t; return; }
+    if (t !== myTag && vis.card <= 0 && vis.cmp <= 0 && vis.lt <= 0 && !thr) location.reload();
+  }).catch(function () {});
+}, 60000);
 setInterval(step, 33);
 
 // ---------- data ----------

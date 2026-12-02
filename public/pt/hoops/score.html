@@ -247,7 +247,7 @@ i.star{font-style:normal;color:#f5b301;margin-left:2px;font-size:.8em}
 <div id="rec"></div>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { HOLDS, holdMs, cardOn, toggleCard, scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
+import { HOLDS, holdMs, cardOn, toggleCard, expireGfx, scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
@@ -787,6 +787,7 @@ function watchPresence() {
     paintPres();
   }, () => {}, 2000);
 }
+setInterval(() => { if (G && !gfxSaving && expireGfx(GFX)) gfxSet(() => {}); }, 1000);
 setInterval(() => { if (G && PRES && PRES.dev === DEV && document.visibilityState === "visible") { PRES.at = Date.now(); write(presDoc(), { ...PRES, sent: Date.now() }).catch(() => {}); } }, 5000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && G && PRES && PRES.dev === DEV) claim(); });
 function paintPres() {
