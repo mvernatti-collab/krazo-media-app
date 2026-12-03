@@ -234,7 +234,7 @@ const lb = (href, label, cls = "") => `<span class="lbw"><a class="lb ${cls}" hr
 const cp = (url) => `<button class="lb ghost" data-copy="${esc(url)}">Copy PT link</button>`;
 async function hoopsLaunch() {
   const H = await import("/pt/hoops/hoops.js");
-  $("hpRows").innerHTML = Object.entries(H.PROGS).map(([p, x]) => `<div class="prow"><div class="pn"><b>${esc(x.short)}</b><span class="now" id="hpNow-${p}">No game live</span></div><div class="lbs">
+  $("hpRows").innerHTML = Object.entries(H.PROGS).map(([p, x]) => (p === H.TEST_PROGS[0] ? `<div class="lbl" style="margin:16px 0 4px">🧪 Test area · practice here without touching real games or season stats</div>` : "") + `<div class="prow"${x.test ? ' style="border-left:4px solid #f2c200;padding-left:10px"' : ""}><div class="pn"><b>${esc(x.short)}</b><span class="now" id="hpNow-${p}">No game live</span></div><div class="lbs">
     ${lb(`/pt/hoops/score.html?p=${p}`, "Scorer", "red")}${lb(`/pt/hoops/graphics.html?p=${p}`, "Graphics")}${lb(`/pt/hoops/remote.html?p=${p}`, "Phone graphics")}${lb(`/pt/hoops/announcer.html?p=${p}`, "Announcer")}${lb(`/pt/hoops/clock.html?p=${p}`, "Clock")}${lb(`/pt/hoops/live.html?p=${p}`, "Fan view")}${lb(`/pt/hoops/stats.html?p=${p}`, "Stats")}${lb(`/pt/hoops/team.html?p=${p}`, "Roster + schedule")}${cp(location.origin + `/pt/hoops/overlay.html?p=${p}`)}</div></div>`).join("");
   for (const p of Object.keys(H.PROGS)) {
     let gid = "", stop = null;

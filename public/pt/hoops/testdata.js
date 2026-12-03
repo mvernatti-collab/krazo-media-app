@@ -1,6 +1,6 @@
 // Fictional basketball data for trying everything out. Every test item is marked
 // test:true so "Remove test data" takes out exactly what it put in.
-import { PROGS, DOCS, read, write, pack, unpack, uid, loadProg, saveProg, newGame, QLEN } from "/pt/hoops/hoops.js";
+import { PROGS, REAL_PROGS, TEST_PROGS, baseProg, DOCS, read, write, pack, unpack, uid, loadProg, saveProg, newGame, QLEN } from "/pt/hoops/hoops.js";
 
 const FIRST = { boys: ["Jake", "Cole", "Mason", "Tyler", "Eli", "Brody", "Carter", "Owen", "Lucas", "Gavin", "Reid", "Jalen"], girls: ["Avery", "Kenzie", "Brooke", "Addison", "Jordyn", "Paige", "Lainey", "Kate", "Harper", "Reese", "Sydney", "Emma"] };
 const LAST = ["Miller", "Davis", "Hughes", "Carter", "Brooks", "Turner", "Bennett", "Foster", "Graham", "Hayes", "Morgan", "Parker", "Reed", "Sutton", "Wells", "Young"];
@@ -52,19 +52,33 @@ function simulate(G, strength = 0.5) {
   G.ev = ev; G.on = on; G.q = 4; G.clock = { ms: 0, run: false, at: 0 };
 }
 
+// Copy the real program's team, brand, roster and opponents into its test area
+// (schedule and games stay out, so the test area starts clean).
+export async function copyFromReal(tp) {
+  const R = await loadProg(baseProg(tp)), T = await loadProg(tp);
+  T.team = { ...R.team }; T.brand = { ...R.brand }; T.season = R.season;
+  T.roster = R.roster.filter((x) => !x.test).map((x) => ({ ...x }));
+  for (const [k, o] of Object.entries(R.opps)) if (!o.test) T.opps[k] = { ...o, roster: (o.roster || []).map((x) => ({ ...x })) };
+  await saveProg(T); return T;
+}
+export async function resetTestArea(tp) {
+  const T = await loadProg(tp); T.schedule = []; T.live = ""; T.roster = []; T.opps = {}; await saveProg(T); return copyFromReal(tp);
+}
 export async function loadTestData({ live = false } = {}) {
   let games = 0;
-  for (const p of Object.keys(PROGS)) {
-    seed = p === "boys" ? 11 : 23;
-    const P = await loadProg(p);
+  for (const p of TEST_PROGS) {
+    const b = baseProg(p);
+    seed = b === "boys" ? 11 : 23;
+    let P = await loadProg(p);
+    if (!P.roster.length) P = await copyFromReal(p);
     // Use the real roster when there is one, so names aren't doubled; test players only fill an empty roster.
-    if (!P.roster.some((x) => !x.test) && !P.roster.some((x) => x.test)) P.roster = P.roster.concat(roster(p, 12));
-    for (const [i, o] of OPPS.entries()) if (!P.opps[o.key]) P.opps[o.key] = { ...o, logo: "", roster: roster(p, 10, true, i + 4), test: true };
+    if (!P.roster.some((x) => !x.test) && !P.roster.some((x) => x.test)) P.roster = P.roster.concat(roster(b, 12));
+    for (const [i, o] of OPPS.entries()) if (!P.opps[o.key]) P.opps[o.key] = { ...o, logo: "", roster: roster(b, 10, true, i + 4), test: true };
     const has = new Set(P.schedule.filter((x) => x.test).map((x) => x.oppKey));
     const plan = [["brightwater", "2026-11-24", "H", 0.6], ["kestrel-valley", "2026-11-28", "A", 0.45], ["ironwood-prairie", "2026-12-02", "H", 0.55], ["stonebrook", "2026-12-12", "H", 0.5]];
     for (const [k, date, site, str] of plan) {
       if (has.has(k)) continue;
-      const entry = { id: "t" + p[0] + date.replace(/-/g, "").slice(2) + "-" + uid(3), date, time: p === "girls" ? "18:00" : "19:30", opp: P.opps[k].name, oppKey: k, site, level: "Varsity", status: "sched", test: true };
+      const entry = { id: "t" + b[0] + "x" + date.replace(/-/g, "").slice(2) + "-" + uid(3), date, time: b === "girls" ? "18:00" : "19:30", opp: P.opps[k].name, oppKey: k, site, level: "Varsity", status: "sched", test: true };
       P.schedule.push(entry);
       if (k === "stonebrook") continue; // upcoming
       const G = newGame(P, entry); simulate(G, str); G.status = "final"; G.v = Date.now();
@@ -81,11 +95,12 @@ export async function loadTestData({ live = false } = {}) {
     }
     await saveProg(P);
   }
-  return `Loaded test data: rosters, 4 opponents and ${games} finished games` + (live ? ". A live test game (vs Stonebrook, 3rd quarter) is up for boys and girls." : ".");
+  return `Loaded the test areas: your rosters, 4 test opponents and ${games} finished test games` + (live ? ". A live test game (vs Stonebrook, 3rd quarter) is up in both test areas." : ".");
 }
+// Takes the old test items (marked test:true) out of the real programs.
 export async function removeTestData() {
   let n = 0;
-  for (const p of Object.keys(PROGS)) {
+  for (const p of REAL_PROGS) {
     const P = await loadProg(p);
     const testIds = new Set(P.schedule.filter((x) => x.test).map((x) => x.id));
     n += testIds.size;

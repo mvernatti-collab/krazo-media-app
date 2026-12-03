@@ -40,7 +40,7 @@ details summary::before{content:"▸ ";color:var(--mute)}details[open] summary::
 <header class="top"><a href="/pt/hub.html"><img src="/pt/krazo.png" alt="Krazo Media"></a><div class="H tt">Basketball</div><div class="sp"></div><a class="btn" href="public.html" style="padding:7px 10px;font-size:13px">Public page</a><button id="out" class="ghost sm" style="display:none">Sign out</button><button class="sm ghost" data-theme-toggle>◐</button><button class="sm" data-nav="home">☰ Pages</button></header>
 <main id="app"><div class="muted">Loading…</div></main>
 <script type="module">
-import { PROGS, DOCS, read, unpack, fillProg, listen, esc, derive, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
+import { REAL_PROGS, TEST_PROGS, PROGS, DOCS, read, unpack, fillProg, listen, esc, derive, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
 import { loadAccess, isDirector, signIn, signInAny, loadCodes, newCodes, hoopsLinks, access, can, currentPerson, signOutPerson, loadPeople, savePeople, sha, ROLES } from "/pt/hoops/access.js";
 import { signOut } from "/pt/wrestle/gate.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
@@ -54,7 +54,7 @@ async function start() {
   const dir = isDirector(A);
   ME = await currentPerson();
   const progs = [];
-  for (const p of Object.keys(PROGS)) {
+  for (const p of REAL_PROGS) {
     CODES[p] = await loadCodes(p); ACC[p] = await access(p);
     if (dir || ACC[p].roles.size) progs.push(p);
   }
@@ -92,9 +92,12 @@ function render(progs, dir) {
     <h2>People</h2>
     <p class="sub">Give someone their own PIN and only the pages they need: a JV coach gets the girls Team manager, a student gets Scorer, a parent volunteer gets Announcer. They sign in once per device; you can change or remove them any time.</p>
     <div class="card"><div id="people"></div><div class="row" style="margin-top:10px"><button class="red" id="pAdd">Add a person</button></div></div>
-    <h2>Test data</h2>
-    <p class="sub">Fictional opponents (Brightwater, Kestrel Valley, Ironwood Prairie, Stonebrook) and three finished games each, played by your real roster (test players only if a roster is empty), so stats, graphics and PNG exports have something to show. Real players and games aren't touched.</p>
-    <div class="card row"><button id="tdLoad">Load test data</button><button id="tdLive">…and a live test game</button><button id="tdDel" class="ghost">Remove test data</button></div>
+    <h2>🧪 Test area</h2>
+    <p class="sub">Boys test and Girls test are separate copies with their own schedule, games, graphics and stats. Score, train students and try new things there; nothing touches the real games or season stats. They use the same logins and crew links as the real programs, and every test page has a yellow strip across the top.</p>
+    <div class="card"><div class="row">
+      <a class="btn" href="team.html?p=boys-test">Boys test</a><a class="btn" href="team.html?p=girls-test">Girls test</a>
+      <button id="tdCopy">Copy real rosters + opponents in</button><button id="tdLoad">Add test games</button><button id="tdLive">…and a live test game</button><button id="tdReset" class="ghost">Reset the test areas</button></div>
+      <div class="row" style="margin-top:8px"><span class="muted" style="font-size:13px">Old test data still in the real programs?</span><button id="tdDel" class="ghost sm">Remove it</button></div></div>
     <div class="sub" id="tdOut"></div>` : "");
   for (const p of progs) {
     renderLinks($("lk-" + p), hoopsLinks(p, CODES[p] || {}), toast);
@@ -132,9 +135,11 @@ function render(progs, dir) {
   $("people").onclick = (e) => { const b = e.target.closest("[data-pe]"); if (b) editPerson(b.dataset.pe); };
   const run = async (btn, label, fn) => { busy(btn, true); $("tdOut").textContent = label + "…"; try { $("tdOut").textContent = await fn(); } catch (err) { $("tdOut").innerHTML = `<span class="err">${esc(label)} failed: ${esc(err && err.message || err)}</span>`; } busy(btn, false); };
   const T = () => import("/pt/hoops/testdata.js");
-  $("tdLoad").onclick = (e) => run(e.target, "Loading test data", async () => (await T()).loadTestData());
-  $("tdLive").onclick = (e) => { if (!confirm("Make a live test game for boys and girls? Only do this when no real game is being scored.")) return; run(e.target, "Loading test data", async () => (await T()).loadTestData({ live: true })); };
-  $("tdDel").onclick = (e) => { if (!confirm("Remove all basketball test data?")) return; run(e.target, "Removing test data", async () => (await T()).removeTestData()); };
+  $("tdCopy").onclick = (e) => run(e.target, "Copying", async () => { const t = await T(); for (const p of TEST_PROGS) await t.copyFromReal(p); return "Copied the real rosters, opponents and brand into both test areas."; });
+  $("tdLoad").onclick = (e) => run(e.target, "Adding test games", async () => (await T()).loadTestData());
+  $("tdLive").onclick = (e) => run(e.target, "Adding test games", async () => (await T()).loadTestData({ live: true }));
+  $("tdReset").onclick = (e) => { if (!confirm("Clear both test areas (their games, schedule and stats) and copy the real rosters back in? Real games aren't touched.")) return; run(e.target, "Resetting", async () => { const t = await T(); for (const p of TEST_PROGS) await t.resetTestArea(p); return "Test areas reset with your real rosters and opponents."; }); };
+  $("tdDel").onclick = (e) => { if (!confirm("Remove the old test players, opponents and games from the real boys and girls programs?")) return; run(e.target, "Removing test data", async () => (await T()).removeTestData()); };
 }
 // ---- People ----
 const RL = { coach: "Coach (everything)", score: "Scorer + clock", gfx: "Graphics", ann: "Announcer" };
@@ -148,7 +153,7 @@ async function editPerson(id) {
   d.innerHTML = `<div class="H" style="font-size:26px">${id ? "Edit person" : "Add a person"}</div>
     <div class="row" style="margin-top:10px"><label class="f" style="flex:1">Name<input id="peN" value="${esc(x.name)}" placeholder="e.g. Coach Shorter"></label>
       <label class="f">${id ? "New PIN (blank keeps it)" : "PIN (4+ digits)"}<input id="peP" inputmode="numeric" placeholder="${id ? "••••" : "e.g. 4821"}" style="width:160px"></label></div>
-    ${Object.entries(PROGS).map(([p, v]) => `<div class="lbl" style="margin-top:14px">${v.label}</div><div class="row">${Object.entries(RL).map(([r, l]) => `<label style="margin-right:10px"><input type="checkbox" data-p="${p}" data-r="${r}" ${(x.access[p] || []).includes(r) ? "checked" : ""}> ${l}</label>`).join("")}</div>`).join("")}
+    ${REAL_PROGS.map((p) => [p, PROGS[p]]).map(([p, v]) => `<div class="lbl" style="margin-top:14px">${v.label}</div><div class="row">${Object.entries(RL).map(([r, l]) => `<label style="margin-right:10px"><input type="checkbox" data-p="${p}" data-r="${r}" ${(x.access[p] || []).includes(r) ? "checked" : ""}> ${l}</label>`).join("")}</div>`).join("")}
     <p class="sub" style="margin-top:12px">Spectator, stats and the public page are open to everyone. Only the director gets the Broadcast Hub, People and crew-link resets.</p>
     <div class="row" style="margin-top:8px">${id ? '<button class="ghost" id="peDel">Remove</button>' : ""}<div class="sp"></div><button class="ghost" id="peX">Cancel</button><button class="red" id="peOk">Save</button></div><div class="err" id="peM"></div>`;
   d.showModal(); const close = () => { d.close(); d.remove(); };
@@ -161,7 +166,7 @@ async function editPerson(id) {
     if (pin && !/^\d{4,8}$/.test(pin)) return (d.querySelector("#peM").textContent = "PIN must be 4 to 8 digits.");
     if (pin) { const h = await sha(pin); if (h === A.pin || list.some((y) => y.id !== x.id && y.pin === h)) return (d.querySelector("#peM").textContent = "That PIN is taken. Pick another."); x.pin = h; }
     x.name = name; x.access = {};
-    for (const p of Object.keys(PROGS)) x.access[p] = [...d.querySelectorAll(`input[data-p="${p}"]:checked`)].map((i) => i.dataset.r);
+    for (const p of REAL_PROGS) x.access[p] = [...d.querySelectorAll(`input[data-p="${p}"]:checked`)].map((i) => i.dataset.r);
     const next = list.filter((y) => y.id !== x.id).concat(x);
     await savePeople(next); close(); paintPeople(); toast(pin ? `Saved. ${name}'s PIN is ${pin}` : "Saved", 3500);
   };

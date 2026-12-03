@@ -16,7 +16,20 @@ export { read, write, listen };
 export const pack = (s) => ({ json: JSON.stringify(s), v: s.v || Date.now(), sent: Date.now() });
 export const unpack = (d) => { if (!d || !d.json) return null; try { return JSON.parse(d.json); } catch { return null; } };
 
-export const PROGS = { boys: { label: "Boys basketball", short: "Boys", mascot: "Tigers" }, girls: { label: "Girls basketball", short: "Girls", mascot: "Lady Tigers" } };
+// The two test areas are their own programs (own roster, schedule, games, graphics), so
+// nothing done there touches a real game or the real season stats. They use the real
+// program's logins and crew links.
+export const PROGS = {
+  boys: { label: "Boys basketball", short: "Boys", mascot: "Tigers" },
+  girls: { label: "Girls basketball", short: "Girls", mascot: "Lady Tigers" },
+  "boys-test": { label: "Boys basketball · Test area", short: "Boys test", mascot: "Tigers", test: true, base: "boys" },
+  "girls-test": { label: "Girls basketball · Test area", short: "Girls test", mascot: "Lady Tigers", test: true, base: "girls" },
+};
+export const REAL_PROGS = Object.keys(PROGS).filter((k) => !PROGS[k].test);
+export const TEST_PROGS = Object.keys(PROGS).filter((k) => PROGS[k].test);
+export const baseProg = (p) => (PROGS[p] && PROGS[p].base) || p;
+export const isTestProg = (p) => !!(PROGS[p] && PROGS[p].test);
+export const testOf = (p) => baseProg(p) + "-test";
 export const progOk = (p) => (PROGS[p] ? p : "boys");
 export const DOCS = {
   prog: (p) => "hoops-prog-" + p, game: (id) => "hoops-game-" + id, gfx: (id) => "hoops-gfx-" + id,
@@ -144,6 +157,48 @@ export const EVK = {
   bk: { l: "Block", short: "BLK" }, to: { l: "Turnover", short: "TO" }, pf: { l: "Foul", short: "FOUL" }, tf: { l: "Technical", short: "TECH" },
   tm: { l: "Timeout", short: "TIMEOUT" }, adj: { l: "Score adjust", short: "ADJ" },
 };
+// A typed-in stat line, cleaned up: points from the makes (unless only points were known),
+// rebounds from offense + defense (a lone total counts as defensive).
+export function boxLine(x) {
+  const L = blankLine(); for (const k of Object.keys(L)) L[k] = Math.max(0, Math.round(+x[k] || 0));
+  if (!L.or && !L.dr && L.reb) L.dr = L.reb; L.reb = L.or + L.dr;
+  L.fga = Math.max(L.fga, L.fgm); L.tpa = Math.max(L.tpa, L.tpm); L.fta = Math.max(L.fta, L.ftm); L.fgm = Math.max(L.fgm, L.tpm); L.fga = Math.max(L.fga, L.tpa);
+  const made = 2 * (L.fgm - L.tpm) + 3 * L.tpm + L.ftm; if (made || L.fgm || L.ftm) L.pts = made;
+  return L;
+}
+// Paste from a spreadsheet, MaxPreps/Press Row export or our own CSV: a header row, then one
+// player per row. Matches players by number, then by name. Returns { lines: {id: line}, miss: [rows] }.
+const BOX_ALIAS = {
+  n: ["#", "no", "num", "number", "jersey"], name: ["player", "name", "athlete", "players"],
+  fg: ["fg", "fgm-a", "fgm-fga"], tp: ["3pt", "3p", "3fg", "3pm-a", "3pm-3pa", "3fgm-a"], ft: ["ft", "ftm-a", "ftm-fta"],
+  fgm: ["fgm", "fgs"], fga: ["fga"], tpm: ["3pm", "3fgm", "3ptm", "tpm", "3s"], tpa: ["3pa", "3fga", "3pta", "tpa"], ftm: ["ftm"], fta: ["fta"],
+  or: ["oreb", "or", "off", "offreb", "orb"], dr: ["dreb", "dr", "def", "defreb", "drb"], reb: ["reb", "tot", "treb", "rebounds", "trb"],
+  as: ["ast", "a", "assists"], st: ["stl", "s", "steals"], bk: ["blk", "b", "blocks"], to: ["to", "tov", "turnovers"], pf: ["pf", "fouls", "f"], pts: ["pts", "points", "tp"],
+};
+export function parseBoxPaste(text, roster) {
+  const rows = String(text || "").split(/\r?\n/).filter((l) => l.trim()).map((l) => (l.includes("\t") ? l.split("\t") : l.split(/\s*,\s*/)).map((c) => c.trim().replace(/^"|"$/g, "")));
+  const hi = rows.findIndex((r) => r.some((c) => /^(pts|points|fgm|reb|ast)$/i.test(c)));
+  if (hi < 0) return { lines: {}, miss: [], err: "Couldn't find a header row (it needs columns like #, Player, PTS, REB)." };
+  const col = {}; rows[hi].forEach((c, i) => { const k = c.toLowerCase().replace(/\s+/g, ""); for (const [f, al] of Object.entries(BOX_ALIAS)) if (col[f] == null && al.includes(k)) col[f] = i; });
+  const lines = {}, miss = [];
+  const ma = (v) => { const m = String(v || "").match(/(\d+)\s*[-/]\s*(\d+)/); return m ? [+m[1], +m[2]] : null; };
+  for (const r of rows.slice(hi + 1)) {
+    const nm = col.name != null ? r[col.name] || "" : "", num = col.n != null ? String(r[col.n] || "").replace(/^#/, "") : (nm.match(/^#?(\d{1,2})\b/) || [])[1] || "";
+    if (r.some((c) => /^(team|totals?|team totals)$/i.test(c))) continue;
+    const clean = nm.replace(/^#?\d{1,2}\s+/, "").toLowerCase();
+    let pl = num && roster.find((x) => String(x.n) === String(num));
+    if (!pl && clean) pl = roster.find((x) => clean.includes(String(x.l || "").toLowerCase()) && String(x.l || "").length > 1 && clean.includes(String(x.f || "").toLowerCase().slice(0, 3)))
+      || roster.find((x) => String(x.l || "").length > 2 && clean.includes(String(x.l).toLowerCase()));
+    if (!pl) { if (num || clean) miss.push((num ? "#" + num + " " : "") + nm); continue; }
+    const x = {};
+    for (const f of ["fgm", "fga", "tpm", "tpa", "ftm", "fta", "or", "dr", "reb", "as", "st", "bk", "to", "pf", "pts"]) if (col[f] != null) x[f] = +r[col[f]] || 0;
+    for (const [f, m, a] of [["fg", "fgm", "fga"], ["tp", "tpm", "tpa"], ["ft", "ftm", "fta"]]) if (col[f] != null) { const v = ma(r[col[f]]); if (v) { x[m] = v[0]; x[a] = v[1]; } }
+    lines[pl.id] = boxLine(x);
+    if (!x.fgm && !x.ftm && x.pts) lines[pl.id].pts = x.pts;
+  }
+  return { lines, miss };
+}
+export const lineEmpty = (L) => !Object.values(L).some((v) => v);
 export const blankLine = () => ({ pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, or: 0, dr: 0, reb: 0, as: 0, st: 0, bk: 0, to: 0, pf: 0, tf: 0 });
 function addTo(L, e) {
   switch (e.k) {
@@ -180,6 +235,14 @@ export function derive(G) {
     if (e.k !== "tm" && e.k !== "adj") { addTo(T[e.s], e); if (e.p && P[e.s][e.p]) addTo(P[e.s][e.p], e); else if (e.p) { P[e.s][e.p] = blankLine(); addTo(P[e.s][e.p], e); } }
     list.push({ ...e, pts, h: sc.h, a: sc.a, run: { ...run } });
   }
+  // Stats typed in for a game that wasn't scored live: G.box[side][playerId] = stat line,
+  // G.fin = final score, G.fq = quarter scores (optional). They add on top of any plays.
+  if (G.box) for (const s of ["h", "a"]) for (const id of Object.keys(G.box[s] || {})) {
+    const b = G.box[s][id], L = P[s][id] || (P[s][id] = blankLine());
+    for (const k of Object.keys(L)) { const v = +b[k] || 0; L[k] += v; T[s][k] += v; if (k === "pts" && !G.fin) sc[s] += v; }
+  }
+  if (G.fin) for (const s of ["h", "a"]) sc[s] = +G.fin[s] || 0;
+  if (G.fq) for (const s of ["h", "a"]) if (G.fq[s] && G.fq[s].some((v) => v !== "" && v != null)) byQ[s] = G.fq[s].map((v) => +v || 0);
   for (const s of ["h", "a"]) best[s] = 0;
   // biggest run each side
   let cur = { s: "", n: 0 };

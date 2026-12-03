@@ -1,9 +1,21 @@
 // Shared helpers for the basketball app pages (not the overlay).
-import { listen, DOCS, unpack, fillProg, progOk, fillGfx, makeSkew, parseScoreLink } from "/pt/hoops/hoops.js";
+import { listen, DOCS, unpack, fillProg, progOk, fillGfx, makeSkew, parseScoreLink, PROGS, isTestProg, baseProg } from "/pt/hoops/hoops.js";
 
 export const $ = (id) => document.getElementById(id);
 export const QS = new URLSearchParams(location.search);
 export const urlProg = () => progOk(QS.get("p"));
+// Test area pages wear a yellow strip so nobody mistakes them for the real thing.
+if (isTestProg(QS.get("p")) && !/overlay\.html$/.test(location.pathname)) {
+  const put = () => {
+    if (document.getElementById("testStrip")) return;
+    const d = document.createElement("div"); d.id = "testStrip";
+    d.style.cssText = "position:sticky;top:0;z-index:8000;background:#f2c200;color:#111;font:800 13px -apple-system,Helvetica,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-align:center;padding:5px 8px";
+    const real = location.pathname + "?" + new URLSearchParams([...QS].map(([k, v]) => [k, k === "p" ? baseProg(v) : v]));
+    d.innerHTML = `🧪 Test area · nothing here touches real games or stats · <a href="${real}" style="color:#111">go to the real ${PROGS[baseProg(QS.get("p"))].short.toLowerCase()} page</a>`;
+    document.body.prepend(d);
+  };
+  if (document.body) put(); else document.addEventListener("DOMContentLoaded", put);
+}
 export function toast(t, ms = 1800) {
   let e = $("toast"); if (!e) { e = document.createElement("div"); e.id = "toast"; e.className = "toast"; document.body.appendChild(e); }
   e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = "none"), ms);

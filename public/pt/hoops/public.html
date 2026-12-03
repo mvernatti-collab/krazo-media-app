@@ -44,15 +44,15 @@ main{max-width:820px}
   <div class="card" style="padding:0" id="list"></div>
 </main>
 <script type="module">
-import { PROGS, DOCS, listen, unpack, fillProg, derive, esc, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
+import { REAL_PROGS, PROGS, DOCS, listen, unpack, fillProg, derive, esc, logoOf, qLabel, fmtClock, clockLeft } from "/pt/hoops/hoops.js";
 import { $, QS } from "/pt/hoops/ui.js";
 const P = {}, LIVE = {};
-let prog = PROGS[QS.get("p")] ? QS.get("p") : "boys", lvl = "Varsity";
+let prog = REAL_PROGS.includes(QS.get("p")) ? QS.get("p") : "boys", lvl = "Varsity";
 const fmtD = (d) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "");
 const fmtT = (t) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return ((h + 11) % 12 + 1) + ":" + String(m).padStart(2, "0") + (h < 12 ? " am" : " pm"); };
 async function paintLive() {
   const cards = [];
-  for (const p of Object.keys(PROGS)) {
+  for (const p of REAL_PROGS) {
     const x = LIVE[p]; if (!x || !x.G || x.G.status === "final" && Date.now() - (x.G.v || 0) > 6 * 3600e3) continue;
     const G = x.G, D = derive(G), L = await Promise.all([logoOf(G.t.h), logoOf(G.t.a)]);
     const row = (s, i) => `<div class="r">${L[i] ? `<img src="${L[i]}" alt="">` : `<span class="ph" style="background:${esc(G.t[s].color)}">${esc(G.t[s].short)}</span>`}<span class="n">${esc(G.t[s].name)}</span><span class="s">${D[s]}</span></div>`;
@@ -62,7 +62,7 @@ async function paintLive() {
   $("live").innerHTML = cards.join("") || `<div class="card muted">No games live right now. Results and the schedule are below.</div>`;
 }
 function paintList() {
-  $("seg").innerHTML = Object.entries(PROGS).map(([k, v]) => `<button data-p="${k}" class="${k === prog ? "on" : ""}">${v.label}</button>`).join("");
+  $("seg").innerHTML = REAL_PROGS.map((k) => [k, PROGS[k]]).map(([k, v]) => `<button data-p="${k}" class="${k === prog ? "on" : ""}">${v.label}</button>`).join("");
   const X = P[prog]; if (!X) return;
   const lv = [...new Set(X.schedule.map((x) => x.level || "Varsity"))]; if (!lv.includes("Varsity")) lv.unshift("Varsity");
   if (!lv.includes(lvl)) lvl = "Varsity";
@@ -79,7 +79,7 @@ function paintList() {
 }
 $("seg").onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) { prog = b.dataset.p; paintList(); } };
 $("lvl").onchange = () => { lvl = $("lvl").value; paintList(); };
-for (const p of Object.keys(PROGS)) {
+for (const p of REAL_PROGS) {
   let gid = "", stop = null;
   listen(DOCS.prog(p), async (d) => {
     P[p] = fillProg(unpack(d), p); if (p === prog) paintList();
