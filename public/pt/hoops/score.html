@@ -247,7 +247,7 @@ i.star{font-style:normal;color:#f5b301;margin-left:2px;font-size:.8em}
 <div id="rec"></div>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { evTime, slCode, parseScoreLink, HOLDS, holdMs, cardOn, toggleCard, expireGfx, scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
+import { evTime, slCode, slUse, SL_FIELDS, parseScoreLink, HOLDS, holdMs, cardOn, toggleCard, expireGfx, scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
@@ -446,8 +446,9 @@ function paintSrc() {
   const el = $("src");
   if (G.src !== "scorelink") { el.className = ""; el.textContent = "Score from this iPad"; $("rec").style.display = "none"; return; }
   if (v.src === "board") {
-    el.className = "board"; el.textContent = "Scoreboard live";
-    const mism = SL && (SL.h !== D.h || SL.a !== D.a);
+    const U = slUse(G), on = SL_FIELDS.filter(([k]) => U[k]).map(([, l]) => l.replace("Game ", "").replace(" left", "").toLowerCase());
+    el.className = "board"; el.textContent = "Scoreboard live" + (on.length && on.length < SL_FIELDS.length ? " · " + on.join(", ") : "");
+    const mism = U.score && SL && SL.h !== null && SL.a !== null && (SL.h !== D.h || SL.a !== D.a);
     $("rec").style.display = mism ? "flex" : "none";
     if (mism) $("rec").innerHTML = `Scoreboard ${SL.h}–${SL.a} · your stats ${D.h}–${D.a}. Fix it in the stats, or <button id="useSb">Match the scoreboard</button>`;
     const b = $("useSb"); if (b) b.onclick = () => change(() => { if (SL.h !== D.h) addEv("adj", "h", "", { n: SL.h - D.h }); if (SL.a !== D.a) addEv("adj", "a", "", { n: SL.a - D.a }); });
@@ -974,8 +975,17 @@ async function menuTab(m) {
       <div class="row" style="margin-top:8px"><label class="f">Relay code<input id="slc" value="${esc(G.sl || "")}" placeholder="${esc(p)}" autocapitalize="off" spellcheck="false"></label><button id="srcSave" class="red">Save</button></div>
       <p class="sub" style="margin:6px 0 0">Leave it blank to use <b>${esc(p)}</b>. On the relay laptop, tap the <b>${esc(PROGS[p].short)}</b> button (or type <b>${esc(p)}</b>) and press Start live feed.</p>
       <div id="slPair" class="card" style="margin-top:8px;padding:10px"></div>
-      <p class="sub" style="margin-top:8px">With the scoreboard on, score, clock, quarter, fouls and timeouts come from ScoreLink+ and your taps add who did it. If the scoreboard goes quiet for ${STALE_MS / 1000} seconds, this iPad takes over the score until it's back.</p>
+      <div class="lbl" style="margin-top:12px">Take from the scoreboard</div>
+      <div id="slUse" style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center"></div>
+      <p class="sub" style="margin-top:8px">Checked items come from ScoreLink+ on the scorebug, fan view and announcer; unchecked ones come from this iPad. <b>Your taps always record the stats</b> (2, 3, free throws, rebounds, fouls…) for the box score and stat lines; with Score checked they just don't change the score on screen. If the scoreboard goes quiet for ${STALE_MS / 1000} seconds, this iPad takes over until it's back.</p>
       <div class="lbl" style="margin-top:10px">What the scoreboard is sending</div><div id="slRaw" class="muted" style="font:12px Menlo,monospace;white-space:pre-wrap">${SL ? esc(`home ${SL.h} · guest ${SL.a} · period ${SL.q} · clock ${SL.clock === null ? "?" : fmtClock(SL.clock)} · ${Math.round((Date.now() - SL.sent) / 1000)} s ago\nfields: ${SL.keys.join(", ")}`) : "Nothing yet."}</div></div>`;
+    const paintUse = () => {
+      if (!$("slUse")) return; const U = slUse(G), S2 = SL;
+      const show = { clock: S2 && S2.clock !== null ? fmtClock(S2.clock) + (S2.run ? " ▶" : "") : "—", score: S2 && S2.h !== null ? `${S2.h}–${S2.a}` : "—", period: S2 && S2.q ? "Q" + S2.q : "—", fouls: S2 && S2.fh !== null ? `${S2.fh}–${S2.fa}` : "—", tol: S2 && S2.th !== null ? `${S2.th}–${S2.ta}` : "—", shot: S2 && S2.shot !== null ? fmtClock(S2.shot) : "—" };
+      $("slUse").innerHTML = SL_FIELDS.map(([k, l]) => `<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)"><input type="checkbox" data-use="${k}" ${U[k] ? "checked" : ""} style="width:22px;height:22px"> ${l}</label><span class="muted" style="font:13px Menlo,monospace">${esc(show[k])}</span>`).join("");
+    };
+    paintUse(); const useTimer = setInterval(() => { if (!$("slUse")) return clearInterval(useTimer); if (!document.activeElement || !document.activeElement.dataset || !document.activeElement.dataset.use) paintUse(); }, 1000);
+    $("slUse").onchange = (e) => { const k = e.target.dataset.use; if (!k) return; change(() => { G.slUse = { ...slUse(G), [k]: e.target.checked }; }, { keepSel: true }); toast(e.target.checked ? "Taking " + k + " from the scoreboard" : "Using this iPad for " + k); };
     $("srcSave").onclick = () => { const src = document.querySelector("input[name=src]:checked").value; change(() => { G.src = src; G.sl = $("slc").value.trim().toLowerCase(); }, { keepSel: true }); toast(src === "scorelink" ? "Saved. Listening for relay code " + slCode(G, p) : "Saved"); };
     // live check of whatever code is typed, before saving
     let pairStop = null, pairCode = "";
@@ -1006,7 +1016,7 @@ async function updateSchedule(final) {
 }
 async function finalize() {
   const v = V();
-  if (G.src === "scorelink" && SL && (SL.h !== D.h || SL.a !== D.a) && !confirm(`The scoreboard says ${SL.h}–${SL.a} but the stats add up to ${D.h}–${D.a}. Finalize with the stats anyway? (Use "Match the scoreboard" first to add the difference as a score adjust.)`)) return;
+  if (G.src === "scorelink" && slUse(G).score && SL && SL.ok && (SL.h !== D.h || SL.a !== D.a) && !confirm(`The scoreboard says ${SL.h}–${SL.a} but the stats add up to ${D.h}–${D.a}. Finalize with the stats anyway? (Use "Match the scoreboard" first to add the difference as a score adjust.)`)) return;
   if (!confirm(`Finalize ${G.t.h.name} ${D.h} – ${D.a} ${G.t.a.name}?`)) return;
   change(() => { G.status = "final"; G.clock = { ms: clockLeft(G.clock), run: false, at: 0 }; });
   try { await updateSchedule(true); toast("Final saved to the schedule and stats"); } catch (e) { alert("Saved the game, but couldn't update the schedule: " + e.message); }

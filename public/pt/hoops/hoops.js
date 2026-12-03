@@ -303,29 +303,46 @@ export function parseScoreLink(doc) {
   if (!doc) return null;
   let raw = doc.json; try { raw = JSON.parse(doc.json); } catch {}
   const f = flat(typeof raw === "object" ? raw : { value: raw });
-  const keys = Object.keys(f);
-  const pick = (re, not) => { const k = keys.find((x) => re.test(x) && !(not && not.test(x))); return k === undefined ? undefined : f[k]; };
+  const keys = Object.keys(f), low = {};
+  for (const k of keys) low[k.toLowerCase()] = k;
+  // ScoreLink+ (Daktronics-style) names first, exactly; then looser guesses for other templates
+  const exact = (...names) => { for (const n of names) { const k = low[n.toLowerCase()]; if (k !== undefined && String(nz(f[k], "")).trim() !== "") return f[k]; } return undefined; };
+  const pick = (re, not) => { const k = keys.find((x) => re.test(x) && !(not && not.test(x)) && String(nz(f[x], "")).trim() !== ""); return k === undefined ? undefined : f[k]; };
+  const val = (names, re, not) => { const v = exact(...names); return v !== undefined ? v : re ? pick(re, not) : undefined; };
+  const DIG = /hundreds|tens|ones|tenths|minutes|seconds?$/i;
+  const tl = (n) => (n === null ? null : n);
   const out = {
-    h: num(pick(/home.*(score|points|pts)|(score|points).*home|^hs$|hscore/i, /foul|time|shot/i)),
-    a: num(pick(/(guest|visit|away).*(score|points|pts)|(score|points).*(guest|visit|away)|^gs$|vscore|gscore/i, /foul|time|shot/i)),
-    clock: clockMs(pick(/(game)?clock|time.?(left|rem)|^time$|main.?time/i, /shot|out|tol|timeout/i)),
-    q: num(pick(/period|quarter|qtr|half|^per$/i)),
-    fh: num(pick(/home.*foul|foul.*home/i)), fa: num(pick(/(guest|visit|away).*foul|foul.*(guest|visit|away)/i)),
-    th: num(pick(/home.*(tol|timeout)|(tol|timeout).*home/i)), ta: num(pick(/(guest|visit|away).*(tol|timeout)|(tol|timeout).*(guest|visit|away)/i)),
-    shot: clockMs(pick(/shot/i)),
-    run: (() => { const v = pick(/run|clock.?(state|status|running)/i); return v === undefined ? null : /^(1|true|run|running|on|start)/i.test(String(v)); })(),
-    sent: +doc.sent || 0, keys,
+    h: num(val(["HomeScore"], /home.*(score|points|pts)$|^hs$|hscore/i, /foul|time|shot|player|hundreds|tens|ones/i)),
+    a: num(val(["GuestScore", "VisitorScore", "AwayScore"], /(guest|visit|away).*(score|points|pts)$|^gs$|vscore|gscore/i, /foul|time|shot|player|hundreds|tens|ones/i)),
+    clock: clockMs(val(["Clock", "FullClock", "GameClock", "MainClock"], /(game)?clock$|time.?(left|rem)|^time$/i, /shot|out|tol|timeout|status|mode|play/i)),
+    q: num(val(["Period", "Quarter"], /period$|quarter$|qtr$|^per$/i, /ordinal/i)),
+    fh: num(val(["HomeFouls"], /home.*fouls?$/i, DIG)), fa: num(val(["GuestFouls"], /(guest|visit|away).*fouls?$/i, DIG)),
+    th: tl(num(val(["HomeTimeouts", "HomeTimeoutsLeft"], /home.*(tol|timeouts?)$/i, /full|partial/i))), ta: tl(num(val(["GuestTimeouts", "GuestTimeoutsLeft"], /(guest|visit|away).*(tol|timeouts?)$/i, /full|partial/i))),
+    shot: clockMs(val(["ShotClock"], /^shot.?clock$/i)),
+    run: (() => { const v = val(["ClockStatus", "ClockRunning"], /clock.?(state|status|running)$/i); return v === undefined ? null : /^(1|true|run|running|on|start|started|go)/i.test(String(v).trim()); })(),
+    poss: (() => { const hp = exact("HomePossession"), gp = exact("GuestPossession"), on = (v) => /^(1|true|on|yes|<|>|\*)/i.test(String(nz(v, "")).trim()); return on(hp) ? "h" : on(gp) ? "a" : null; })(),
+    bh: (() => { const v = exact("HomeDoubleBonus"), b = exact("HomeBonus"); return /^(1|true|on|yes)/i.test(String(nz(v, ""))) ? 2 : /^(1|true|on|yes)/i.test(String(nz(b, ""))) ? 1 : null; })(),
+    ba: (() => { const v = exact("GuestDoubleBonus"), b = exact("GuestBonus"); return /^(1|true|on|yes)/i.test(String(nz(v, ""))) ? 2 : /^(1|true|on|yes)/i.test(String(nz(b, ""))) ? 1 : null; })(),
+    names: { h: String(nz(exact("HomeTeamName"), "")), a: String(nz(exact("GuestTeamName"), "")) },
+    sent: +doc.sent || 0, keys, raw: f,
   };
-  out.ok = out.h !== null && out.a !== null;
+  out.ok = out.h !== null || out.a !== null || out.clock !== null;
   return out;
 }
+// Which scoreboard pieces a game takes from ScoreLink+ (like Production Truck's checkboxes).
+// Anything unchecked comes from the iPad. The stats you tap are always kept either way.
+export const SL_FIELDS = [["clock", "Game clock"], ["score", "Score"], ["period", "Period"], ["fouls", "Team fouls"], ["tol", "Timeouts left"], ["shot", "Shot clock"]];
+export const slUse = (G) => ({ clock: true, score: true, period: true, fouls: true, tol: true, shot: true, ...((G && G.slUse) || {}) });
 // What to show: the scoreboard when it's the chosen source and fresh, otherwise the iPad.
 export function view(G, D, SL, now = Date.now(), skew = 0) {
   const sc = scOf(G);
   const ipad = { src: "ipad", sc: sc.on, shot: sc.on && G.shot ? clockLeft(G.shot, now - skew) : null, h: D.h, a: D.a, q: G.q, ms: clockLeft(G.clock, now - skew), run: !!(G.clock && G.clock.run), fh: teamFouls(D, "h", G.q), fa: teamFouls(D, "a", G.q), th: (G.tol || 5) - D.tos.h, ta: (G.tol || 5) - D.tos.a };
   if (G.src !== "scorelink" || !SL || !SL.ok) return ipad;
   if ((SL.rx ? Date.now() - SL.rx : now - skew - SL.sent) > STALE_MS) return { ...ipad, stale: true };
-  return { src: "board", sc: sc.on || SL.shot !== null, shot: nz(SL.shot, ipad.shot), h: SL.h, a: SL.a, q: SL.q || G.q, ms: nz(SL.clock, ipad.ms), run: nz(SL.run, ipad.run), fh: nz(SL.fh, ipad.fh), fa: nz(SL.fa, ipad.fa), th: nz(SL.th, ipad.th), ta: nz(SL.ta, ipad.ta) };
+  const U = slUse(G), b = (on, v, d) => (on && v !== null && v !== undefined ? v : d);
+  const shotOn = U.shot && SL.shot !== null;
+  return { src: "board", use: U, sc: sc.on || shotOn, shot: shotOn ? SL.shot : ipad.shot, h: b(U.score, SL.h, ipad.h), a: b(U.score, SL.a, ipad.a), q: b(U.period, SL.q || null, ipad.q),
+    ms: b(U.clock, SL.clock, ipad.ms), run: U.clock ? nz(SL.run, SL.clock !== null ? false : ipad.run) : ipad.run, fh: b(U.fouls, SL.fh, ipad.fh), fa: b(U.fouls, SL.fa, ipad.fa), th: b(U.tol, SL.th, ipad.th), ta: b(U.tol, SL.ta, ipad.ta) };
 }
 
 // Clock-skew correction between devices (same approach as wrestling).
