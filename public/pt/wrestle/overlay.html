@@ -237,6 +237,21 @@ let link = "connecting";
 let S = defaultState(), G = blankGfx(), base = null, frames = 0;
 const SK = makeSkew(); // lines this computer's clock up with the scorer's
 const SKC = makeSkews(); let CL = null; // shared clock record (scorer or clock operator)
+// Trackwrestling bridge (pt/wrestle-tw): when it's running, the scorebug takes the matside
+// controller's clock, period, scores and names. G.src: "auto" (default), "krazo" or "tw".
+let TW = null, twWas = false;
+function twOn() { return !!(TW && TW.on && (G.src || "auto") !== "krazo" && Date.now() - TW.aliveL < 25000); }
+// which Trackwrestling athlete (1 or 2) is our home side: ankle band color, then team name, then 1
+function twIdx(s) {
+  const c1 = TW.c1 || "", band = S.bands && S.bands[s];
+  if (band && (band === c1 || band === (TW.c2 || ""))) return band === c1 ? 1 : 2;
+  const hit = (t) => { const x = String(t || "").toLowerCase(), n = String(S.home.name || "").toLowerCase(); return !!(n && x && (x.includes(n) || n.includes(x))); };
+  const home = hit(TW.t2) && !hit(TW.t1) ? 2 : 1;
+  return s === "h" ? home : 3 - home;
+}
+const twName = (s) => TW["n" + twIdx(s)] || "";
+const twScore = (s) => +TW["s" + twIdx(s)] || 0;
+const twTop = (s) => /^top$/i.test(TW["p" + twIdx(s)] || "");
 const vis = { bug: 0, pop: 0, res: 0, next: 0, dual: 0, lt: 0, brk: 0, open: 0, fin: 0, spon: 0, ts: 0 };
 const T = { pop: 0, mv: 0, st: 0, resA: 0, resB: 0, tsA: 0, tsB: 0 };   // animation timers (Date.now ms)
 let tsFrom = { h: 0, a: 0 }, tsWin = null;
@@ -275,17 +290,20 @@ function paintStatic() {
   tsO.forEach((id, i) => { if (id) $(id).style.order = i; });
   $("tsSh").parentElement.querySelector(".dash").style.order = 3;
   $(S.flip ? "tsNa" : "tsNh").style.justifyContent = "flex-start"; $(S.flip ? "tsNh" : "tsNa").style.justifyContent = "flex-end";
-  $("bWt").textContent = (S.weights[S.idx] || "") + " LBS";
+  $("bWt").textContent = (twOn() && TW.wt ? TW.wt : S.weights[S.idx] || "") + " LBS";
   for (const s of ["h", "a"]) {
     const r = $(s === "h" ? "rowH" : "rowA"), t = teamOf(s);
     r.children[0].style.background = bandHex(S.bands[s]);
     r.children[1].style.background = t.color;
     r.children[1].innerHTML = L[s] ? `<img class="lg" src="${L[s]}" alt="">` : esc(t.short);
-    r.children[2].innerHTML = esc(name(s, lu)) + (S.m.pos === s ? ' <span class="top">TOP</span>' : "");
-    r.children[3].textContent = S.m[s];
+    const tw = twOn();
+    r.children[2].innerHTML = esc(tw && twName(s) ? twName(s) : name(s, lu)) + ((tw ? twTop(s) : S.m.pos === s) ? ' <span class="top">TOP</span>' : "");
+    r.children[3].textContent = tw ? twScore(s) : S.m[s];
   }
-  $("fH").innerHTML = `<span class="sq" style="background:${S.home.color}"></span>${esc(S.home.short)} ${S.team.h}`;
-  $("fA").innerHTML = `<span class="sq" style="background:${S.away.color}"></span>${esc(S.away.short)} ${S.team.a}`;
+  // in a dual run on Trackwrestling, its team scores win; otherwise ours
+  const tts = (x) => (twOn() && TW["ts" + twIdx(x)] !== "" && TW["ts" + twIdx(x)] != null ? TW["ts" + twIdx(x)] : S.team[x]);
+  $("fH").innerHTML = `<span class="sq" style="background:${S.home.color}"></span>${esc(S.home.short)} ${tts("h")}`;
+  $("fA").innerHTML = `<span class="sq" style="background:${S.away.color}"></span>${esc(S.away.short)} ${tts("a")}`;
   // up next
   $("nWt").textContent = (S.weights[S.idx] || "") + " LBS";
   const rc = G.rec && G.rec.wt === S.weights[S.idx] ? G.rec : { h: "", a: "" };
@@ -454,9 +472,16 @@ function step() {
     const y = SP.length < 2 ? 0 : t < 350 ? (1 - ease(t / 350)) * 120 : t > cyc - 350 ? -ease((t - cyc + 350) / 350) * 120 : 0;
     $("spIn").style.transform = `translateY(${y}px)`;
   }
-  $("bPer").textContent = periodById(S.m.period).label;
-  const clk = liveClock(S, CL);
-  $("bClk").textContent = fmtClock(remaining(clk, clk === S.m ? SK.now() : Date.now()));
+  const tw = twOn();
+  if (tw !== twWas) { twWas = tw; paintStatic(); }
+  if (tw) {
+    $("bPer").textContent = TW.period || "";
+    $("bClk").textContent = fmtClock(TW.running ? Math.max(0, TW.clockMs - (Date.now() - TW.atL)) : TW.clockMs);
+  } else {
+    $("bPer").textContent = periodById(S.m.period).label;
+    const clk = liveClock(S, CL);
+    $("bClk").textContent = fmtClock(remaining(clk, clk === S.m ? SK.now() : Date.now()));
+  }
   if (dbg) dbg.textContent = `wrestle overlay · ${link} · v${S.v} · frames ${frames} · page ${document.visibilityState}`;
 }
 applyLayout();
@@ -480,6 +505,12 @@ if (QS.has("demo")) {
   listen(DOC, (d) => { if (d) SK.see(d.sent); onState(unpack(d)); }, (st) => { link = st; }, 1000, { backup: true });
   listen(GFX, (d) => { const g = unpack(d); if (g) setG(g); }, () => {}, 1000, { backup: true });
   listen(CLOCK, (d) => { if (!d || !d.v) return; SKC.see(d.by, d.sent); if (CL && d.v <= CL.v) return; CL = { ...localize(d, SKC), bout: d.bout }; }, () => {}, 1000, { backup: true });
+  listen("wrestle-tw", (d) => {
+    if (!d || !d.v) return; SKC.see(d.by, d.sent); if (TW && d.v < TW.v) return;
+    const shift = Date.now() - SKC.now(d.by); // this computer minus the bridge's
+    TW = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
+    if (twOn()) paintStatic();
+  }, () => {}, 500, { backup: true });
 
   listen("wrestle-sponsors", (d) => { const x = unpack(d); SP = (x && x.list) || []; spIdx = -1; }, () => {}, 5000);
   const beat = () => write("wrestle-status", { alive: Date.now(), v: S.v }).catch(() => {});
