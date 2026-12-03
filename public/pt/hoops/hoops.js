@@ -340,6 +340,10 @@ export function view(G, D, SL, now = Date.now(), skew = 0) {
   if (G.src !== "scorelink" || !SL || !SL.ok) return ipad;
   if ((SL.rx ? Date.now() - SL.rx : now - skew - SL.sent) > STALE_MS) return { ...ipad, stale: true };
   const U = slUse(G), b = (on, v, d) => (on && v !== null && v !== undefined ? v : d);
+  // the board's last value is already a moment old: while it runs, count it down from when it
+  // arrived plus the transit time (at most 3 s, so a stalled feed freezes instead of drifting)
+  const age = SL.rx ? Math.min(3000, Math.max(0, Date.now() - SL.rx) + (SL.lag || 0)) : 0;
+  if (SL.run && SL.clock !== null) SL = { ...SL, clock: Math.max(0, SL.clock - age), shot: SL.shot !== null ? Math.max(0, SL.shot - age) : null };
   const shotOn = U.shot && SL.shot !== null;
   return { src: "board", use: U, sc: sc.on || shotOn, shot: shotOn ? SL.shot : ipad.shot, h: b(U.score, SL.h, ipad.h), a: b(U.score, SL.a, ipad.a), q: b(U.period, SL.q || null, ipad.q),
     ms: b(U.clock, SL.clock, ipad.ms), run: U.clock ? nz(SL.run, SL.clock !== null ? false : ipad.run) : ipad.run, fh: b(U.fouls, SL.fh, ipad.fh), fa: b(U.fouls, SL.fa, ipad.fa), th: b(U.tol, SL.th, ipad.th), ta: b(U.tol, SL.ta, ipad.ta) };
