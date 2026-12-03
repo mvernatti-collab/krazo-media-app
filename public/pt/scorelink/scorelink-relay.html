@@ -173,13 +173,16 @@ safe-buffer/index.js:
   // minute). A tiny worker's timer isn't slowed, so it drives the sending instead.
   var ticker = null;
   try { ticker = new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(0)},50)"], { type: "text/javascript" }))); ticker.onmessage = function () { pump(); }; } catch (e) { setInterval(function () { pump(); }, 100); }
-  var lastMsgAt = 0, lastKick = 0;
+  var lastMsgAt = 0, lastKick = 0, lastText = null, fails = 0;
   function pump() {
     if (pending && liveCode && !inFlight && dueAt && Date.now() >= dueAt) flush();
     // the scoreboard talks constantly; 8 s of silence means the link stalled, so reconnect
     var now = Date.now();
-    if (client && client.connected && lastMsgAt && now - lastMsgAt > 8000 && now - lastKick > 10000) {
-      lastKick = now; log("No data for 8 s · reconnecting to the ScoreLink+"); pill("pSL", "warn", "ScoreLink: reconnecting…");
+    // heartbeat: the board may go quiet during a timeout or dead ball; re-send the last reading
+    // every 3 s so the scorer and graphics know the relay is still here
+    if (liveCode && lastText && !pending && !inFlight && now - lastSentAt > 3000 && client && client.connected) { pending = lastText; dueAt = now; flush(); return; }
+    if (client && client.connected && lastMsgAt && now - lastMsgAt > 20000 && now - lastKick > 20000) {
+      lastKick = now; log("No data from the ScoreLink+ for 20 s · reconnecting"); pill("pSL", "warn", "ScoreLink: reconnecting…");
       try { client.reconnect(); } catch (e) {}
     }
   }
@@ -197,10 +200,13 @@ safe-buffer/index.js:
   }
   function flush() {
     dueAt = 0; if (!pending || !liveCode || inFlight) return;
-    var p = pending; pending = null; inFlight = true; lastSentAt = Date.now();
+    var p = pending; pending = null; inFlight = true; lastSentAt = Date.now(); lastText = p;
     put("scorelink-live-" + liveCode, { json: p.text, topic: p.topic, sent: Date.now(), v: Date.now() })
-      .then(function () { sentCount++; pill("pUp", "ok", "Krazo: live · " + sentCount + " updates"); })
-      .catch(function (e) { pill("pUp", "bad", "Krazo: send failed"); log("Live send failed: " + e.message); })
+      .then(function () { sentCount++; if (fails) log("Sending again after " + fails + " failed tries"); fails = 0; pill("pUp", "ok", "Krazo: live · " + sentCount + " updates"); })
+      .catch(function (e) {
+        fails++; pill("pUp", "bad", "Krazo: send failed · retrying"); if (fails === 1 || fails % 10 === 0) log("Live send failed (" + e.message + "). Retrying. Check this laptop's internet.");
+        if (!pending) pending = p; dueAt = Date.now() + 400; // try again unless something newer is waiting
+      })
       .then(function () { inFlight = false; if (pending) sendSoon(); pump(); });
   }
   function sendSoon() {

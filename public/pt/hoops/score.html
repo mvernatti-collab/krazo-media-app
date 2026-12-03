@@ -447,7 +447,8 @@ function paintSrc() {
   if (G.src !== "scorelink") { el.className = ""; el.textContent = "Score from this iPad"; $("rec").style.display = "none"; return; }
   if (v.src === "board") {
     const U = slUse(G), on = SL_FIELDS.filter(([k]) => U[k]).map(([, l]) => l.replace("Game ", "").replace(" left", "").toLowerCase());
-    el.className = "board"; el.textContent = "Scoreboard live" + (on.length && on.length < SL_FIELDS.length ? " · " + on.join(", ") : "");
+    el.className = v.lost ? "warn" : "board";
+    el.textContent = v.lost ? `Scoreboard signal lost ${v.lost} s · holding its last score` : "Scoreboard live" + (on.length && on.length < SL_FIELDS.length ? " · " + on.join(", ") : "");
     // the board is the score; differences are checked at the end of each quarter (qCheck)
   } else { el.className = "warn"; el.textContent = SL && !SL.ok ? "Scoreboard data can't be read · iPad is running the score" : SL ? "Scoreboard quiet · iPad is running the score" : `Waiting for relay "${slCode(G, p)}" · iPad is running the score`; }
 }
@@ -786,6 +787,7 @@ function watchPresence() {
   }, () => {}, 2000);
 }
 setInterval(() => { if (G && !gfxSaving && expireGfx(GFX)) gfxSet(() => {}); }, 1000);
+setInterval(() => { if (G && G.src === "scorelink") paintSrc(); }, 1000); // keeps "signal lost N s" honest between updates
 setInterval(() => { if (G && PRES && PRES.dev === DEV && document.visibilityState === "visible") { PRES.at = Date.now(); write(presDoc(), { ...PRES, sent: Date.now() }).catch(() => {}); } }, 5000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && G && PRES && PRES.dev === DEV) claim(); });
 function paintPres() {
