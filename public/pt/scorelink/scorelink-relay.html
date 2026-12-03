@@ -63,7 +63,7 @@ pre{background:#0e0e12;border:1px solid var(--line);border-radius:10px;padding:1
       <input id="code" placeholder="Code, e.g. boys" style="flex:0 1 160px" autocapitalize="off" spellcheck="false">
       <span class="help" style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" data-code="boys">Boys</button><button type="button" data-code="girls">Girls</button><button type="button" data-code="boys-test">Boys test</button><button type="button" data-code="girls-test">Girls test</button></span>
       <button id="live" disabled>Start live feed</button>
-      <span class="help">Streams clock and score to the scorer and graphics while this page stays open. Pick the program that's playing; the scorer for that program finds it on its own.</span>
+      <span class="help">Streams clock and score to the scorer and graphics while this page stays open. Pick the program that's playing; the scorer for that program finds it on its own. It keeps running in the background, but keep the laptop plugged in with the lid open.</span>
     </div>
     <div id="log" style="margin-top:10px"></div>
   </div>
@@ -131,7 +131,9 @@ safe-buffer/index.js:
     try { localStorage.setItem("slr-ip", ip); } catch (e) {}
     if (client) client.end(true);
     pill("pSL", "warn", "ScoreLink: connecting…");
-    client = mqtt.connect("ws://" + ip + ":" + port + "/mqtt", { reconnectPeriod: 3000, connectTimeout: 8000, clientId: "krazo-relay-" + Math.random().toString(16).slice(2, 8) });
+    // keepalive is long on purpose: Chrome slows timers in background windows, and a late ping
+    // shouldn't drop the connection (the scoreboard sends data constantly anyway)
+    client = mqtt.connect("ws://" + ip + ":" + port + "/mqtt", { reconnectPeriod: 3000, connectTimeout: 8000, keepalive: 300, clientId: "krazo-relay-" + Math.random().toString(16).slice(2, 8) });
     client.on("connect", function () {
       pill("pSL", "ok", "ScoreLink: connected"); log("Connected to " + ip + ":" + port);
       client.subscribe(["bot/+/json", "bot/+/sbdata"]);
@@ -141,6 +143,7 @@ safe-buffer/index.js:
     client.on("error", function (e) { pill("pSL", "bad", "ScoreLink: error"); log("ScoreLink error: " + (e && e.message || e)); });
     client.on("close", function () { if (client) pill("pSL", "bad", "ScoreLink: not connected"); });
     client.on("message", function (topic, buf) {
+      lastMsgAt = Date.now();
       var text = buf.toString(), t = topics[topic] || (topics[topic] = { count: 0, win: [], last: [], pretty: "" });
       t.count++; t.win.push(Date.now()); if (t.win.length > 200) t.win.shift();
       t.last.push(text); if (t.last.length > 8) t.last.shift();
@@ -165,7 +168,25 @@ safe-buffer/index.js:
   // Live feed. Scores, fouls, period, clock start/stop and shot clock resets go out right away;
   // a clock that's just counting goes out about once a second (the graphics count it down
   // themselves in between). That keeps the delay short and the database writes low.
-  var lastImp = "", lastShot = null, lastSentAt = 0, sendTimer = 0, inFlight = false;
+  var lastImp = "", lastShot = null, lastSentAt = 0, dueAt = 0, inFlight = false;
+  // Chrome slows setTimeout/setInterval in background tabs (to once a second, then once a
+  // minute). A tiny worker's timer isn't slowed, so it drives the sending instead.
+  var ticker = null;
+  try { ticker = new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(0)},50)"], { type: "text/javascript" }))); ticker.onmessage = function () { pump(); }; } catch (e) { setInterval(function () { pump(); }, 100); }
+  var lastMsgAt = 0, lastKick = 0;
+  function pump() {
+    if (pending && liveCode && !inFlight && dueAt && Date.now() >= dueAt) flush();
+    // the scoreboard talks constantly; 8 s of silence means the link stalled, so reconnect
+    var now = Date.now();
+    if (client && client.connected && lastMsgAt && now - lastMsgAt > 8000 && now - lastKick > 10000) {
+      lastKick = now; log("No data for 8 s · reconnecting to the ScoreLink+"); pill("pSL", "warn", "ScoreLink: reconnecting…");
+      try { client.reconnect(); } catch (e) {}
+    }
+  }
+  // keep the laptop screen from sleeping while the live feed runs
+  var wake = null;
+  function keepAwake() { if (!liveCode || !navigator.wakeLock || document.visibilityState !== "visible") return; navigator.wakeLock.request("screen").then(function (w) { wake = w; }).catch(function () {}); }
+  document.addEventListener("visibilitychange", keepAwake);
   var TIMEY = /clock|tenths|second|minute|stamp|publish|coverage|horn|epoch/i;
   function important(text) {
     var o; try { o = JSON.parse(text); } catch (e) { return { key: text, imp: true }; }
@@ -175,26 +196,28 @@ safe-buffer/index.js:
     return { key: k, imp: k !== lastImp || up };
   }
   function flush() {
-    sendTimer = 0; if (!pending || !liveCode || inFlight) return;
+    dueAt = 0; if (!pending || !liveCode || inFlight) return;
     var p = pending; pending = null; inFlight = true; lastSentAt = Date.now();
     put("scorelink-live-" + liveCode, { json: p.text, topic: p.topic, sent: Date.now(), v: Date.now() })
       .then(function () { sentCount++; pill("pUp", "ok", "Krazo: live · " + sentCount + " updates"); })
       .catch(function (e) { pill("pUp", "bad", "Krazo: send failed"); log("Live send failed: " + e.message); })
-      .then(function () { inFlight = false; if (pending) sendSoon(); });
+      .then(function () { inFlight = false; if (pending) sendSoon(); pump(); });
   }
   function sendSoon() {
     if (!pending || !liveCode) return;
     var c = important(pending.text), since = Date.now() - lastSentAt;
-    if (c.imp) { lastImp = c.key; if (!sendTimer) sendTimer = setTimeout(flush, Math.max(0, 80 - since)); }
-    else if (!sendTimer) sendTimer = setTimeout(flush, Math.max(0, 1000 - since));
+    var at = Date.now() + Math.max(0, (c.imp ? 80 : 1000) - since);
+    if (c.imp) lastImp = c.key;
+    if (!dueAt || at < dueAt) dueAt = at;
+    pump();
   }
   $("live").onclick = function () {
-    if (liveCode) { liveCode = ""; clearInterval(liveTimer); this.textContent = "Start live feed"; pill("pUp", "", "Krazo: idle"); log("Live feed stopped"); return; }
+    if (liveCode) { liveCode = ""; if (wake) { try { wake.release(); } catch (e) {} wake = null; } this.textContent = "Start live feed"; pill("pUp", "", "Krazo: idle"); log("Live feed stopped"); return; }
     var code = $("code").value.trim().toLowerCase();
     if (!/^[a-z0-9-]{3,40}$/.test(code)) { alert("Pick Boys or Girls (or type a code with letters, numbers and dashes)."); return; }
     try { localStorage.setItem("slr-code", code); } catch (e) {}
     liveCode = code; this.textContent = "Stop live feed"; sentCount = 0; log("Live feed started for " + code);
-    lastImp = ""; lastShot = null; liveTimer = setInterval(function () { if (pending && !sendTimer) sendSoon(); }, 500);
+    lastImp = ""; lastShot = null; dueAt = 0; keepAwake();
   };
 })();
 </script>
