@@ -33,7 +33,7 @@ main{max-width:760px}
 <div id="hd"></div>
 <main id="app"><div class="muted">Loading…</div></main>
 <script type="module">
-import { PROGS, esc, derive, view, qLabel, qLong, fmtClock, playerName, blankLine, sortRoster, evText, logoOf } from "/pt/hoops/hoops.js";
+import { evTime, PROGS, esc, derive, view, qLabel, qLong, fmtClock, playerName, blankLine, sortRoster, evText, logoOf } from "/pt/hoops/hoops.js";
 import { $, urlProg, follow } from "/pt/hoops/ui.js";
 const p = urlProg();
 $("hd").innerHTML = `<header class="top"><img src="/pt/krazo.png" alt="Krazo Media"><div class="H tt">${PROGS[p].label}</div><div class="sp"></div><a class="btn" href="public.html" style="padding:7px 10px;font-size:13px">All games</a><button class="sm ghost" data-theme-toggle>◐</button><button class="sm" data-nav="live">☰</button></header>`;
@@ -53,7 +53,7 @@ function paint() {
     <div class="seg"><button data-tab="box" class="${tab === "box" ? "on" : ""}">Box score</button><button data-tab="pbp" class="${tab === "pbp" ? "on" : ""}">Play by play</button></div>
     ${tab === "box" ? `<div class="seg">${["h", "a"].map((s) => `<button data-side="${s}" class="${side === s ? "on" : ""}">${esc(G.t[s].name)}</button>`).join("")}</div>
       <div class="card scroll"><table class="t"><tr><th>Player</th><th class="n">PTS</th><th class="n">REB</th><th class="n">AST</th><th class="n">3PT</th><th class="n">PF</th></tr>${ro.map(({ pl, x }) => `<tr><td>#${esc(pl.n)} ${esc(playerName(pl))}</td><td class="n"><b>${x.pts}</b></td><td class="n">${x.reb}</td><td class="n">${x.as}</td><td class="n">${x.tpm}</td><td class="n">${x.pf}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No stats yet.</td></tr>'}</table></div>`
-      : `<div class="card pbp">${[...D.list].reverse().slice(0, 80).map((e) => `<div><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}</span>${e.pts ? `<b>${e.h}–${e.a}</b>` : ""}</div>`).join("") || '<span class="muted">No plays yet.</span>'}</div>`}` + schedHtml;
+      : `<div class="card pbp">${[...D.list].reverse().slice(0, 80).map((e) => `<div><i>${qLabel(e.q)} ${evTime(e)}</i><span>${esc(evText(G, e))}</span>${e.pts ? `<b>${e.h}–${e.a}</b>` : ""}</div>`).join("") || '<span class="muted">No plays yet.</span>'}</div>`}` + schedHtml;
 }
 $("app").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.tab) tab = b.dataset.tab; if (b.dataset.side) side = b.dataset.side; paint(); };
 follow(p, {

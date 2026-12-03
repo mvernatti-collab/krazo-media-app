@@ -68,7 +68,7 @@ table.bx .no{color:var(--mute);width:26px}
 <div class="bar" id="bar"><span class="muted">Loading…</span></div>
 <main id="app"></main>
 <script type="module">
-import { PROGS, DOCS, read, unpack, write, pack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, leaders, pct, evText, loadGames, seasonStats, per, usSide, other, lineStr, logoOf, sortRoster, fillGfx } from "/pt/hoops/hoops.js";
+import { evTime, PROGS, DOCS, read, unpack, write, pack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, leaders, pct, evText, loadGames, seasonStats, per, usSide, other, lineStr, logoOf, sortRoster, fillGfx } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { $, QS, urlProg, toast, follow, deviceId } from "/pt/hoops/ui.js";
 const p = urlProg();
@@ -189,7 +189,7 @@ function notesPanel() {
   return `<div class="card"><div class="lbl">Right now</div>${talking().map((t) => `<div class="tp">${t}</div>`).join("")}</div>
     <div class="card"><div class="lbl">From past games</div>${history().map((t) => `<div class="tp hist">${t}</div>`).join("") || '<span class="muted">No finished games yet.</span>'}</div>
     <div class="card">${box(usSide(G))}</div><div class="card">${box(other(usSide(G)))}</div>
-    <details class="card" ${pbpOpen ? "open" : ""} id="pbpD"><summary class="lbl" style="margin:0;cursor:pointer">Play by play</summary><div class="pbp">${[...D.list].reverse().slice(0, 40).map((e) => `<div><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i><span>${esc(evText(G, e))}</span>${e.pts ? `<b>${e.h}–${e.a}</b>` : ""}</div>`).join("")}</div></details>`;
+    <details class="card" ${pbpOpen ? "open" : ""} id="pbpD"><summary class="lbl" style="margin:0;cursor:pointer">Play by play</summary><div class="pbp">${[...D.list].reverse().slice(0, 40).map((e) => `<div><i>${qLabel(e.q)} ${evTime(e)}</i><span>${esc(evText(G, e))}</span>${e.pts ? `<b>${e.h}–${e.a}</b>` : ""}</div>`).join("")}</div></details>`;
 }
 function paint() {
   if (!G) return;

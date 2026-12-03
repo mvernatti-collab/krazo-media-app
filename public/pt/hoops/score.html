@@ -247,7 +247,7 @@ i.star{font-style:normal;color:#f5b301;margin-left:2px;font-size:.8em}
 <div id="rec"></div>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { HOLDS, holdMs, cardOn, toggleCard, expireGfx, scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
+import { evTime, HOLDS, holdMs, cardOn, toggleCard, expireGfx, scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
@@ -812,7 +812,7 @@ function paintEvs() {
   el.classList.add("evs");
   el.innerHTML = list.map((e) => {
     const on = e.i === evSel, idx = G.ev.findIndex((x) => x.i === e.i);
-    const chip = `<button class="ev ${on ? "on" : ""}" data-ev="${e.i}" style="border-left-color:${esc(G.t[e.s].color)}"><i>${qLabel(e.q)} ${fmtClock(e.c || 0)}</i> ${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</button>`;
+    const chip = `<button class="ev ${on ? "on" : ""}" data-ev="${e.i}" style="border-left-color:${esc(G.t[e.s].color)}"><i>${qLabel(e.q)} ${evTime(e)}</i> ${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</button>`;
     return on ? `<span class="evg"><button class="evb" data-mv="later" ${idx >= G.ev.length - 1 ? "disabled" : ""} title="Move later (left)">◀</button>${chip}<button class="evb" data-mv="earlier" ${idx <= 0 ? "disabled" : ""} title="Move earlier (right)">▶</button><button class="evb" data-ed title="Edit">✎</button><button class="evb del" data-dl title="Delete">✕</button></span>` : chip;
   }).join("") || `<span class="muted" style="font-size:12px;padding:8px">Plays show here, newest first. Tap one to move it with arrows; ✎ to edit.</span>`;
   el.scrollLeft = keep;
@@ -834,7 +834,7 @@ function editEv(i) {
     const e = G.ev[idx], team = e.k !== "tm" && e.k !== "adj";
     const near = G.ev.slice(Math.max(0, idx - 2), idx + 3);
     d.innerHTML = `<div class="row"><div class="H" style="font-size:22px;flex:1">${esc(evText(G, e))}</div><button class="ghost" id="eX">Done</button></div>
-      <p class="sub" style="margin:4px 0 10px">${qLabel(e.q)} · ${fmtClock(e.c || 0)} · play ${idx + 1} of ${G.ev.length}</p>
+      <p class="sub" style="margin:4px 0 10px">${qLabel(e.q)} · ${evTime(e)} · play ${idx + 1} of ${G.ev.length}</p>
       <div class="mv"><button id="eUp" ${idx === 0 ? "disabled" : ""}>▲ Earlier</button><div class="mvl">${near.map((x) => `<div class="${x.i === i ? "me" : ""}">${esc(evText(G, x))}</div>`).join("")}</div><button id="eDn" ${idx === G.ev.length - 1 ? "disabled" : ""}>▼ Later</button></div>
       ${team ? `<label class="f" style="margin-top:12px">Credit to<select id="eWho">${["h", "a"].map((s) => `<optgroup label="${esc(G.t[s].name)}">${orderRoster(s).map((x) => `<option value="${s}:${x.id}" ${e.s === s && e.p === x.id ? "selected" : ""}>#${esc(x.n)} ${esc(playerName(x))}</option>`).join("")}<option value="${s}:" ${e.s === s && !e.p ? "selected" : ""}>${esc(G.t[s].name)} (team)</option></optgroup>`).join("")}</select></label>
         <label class="f" style="margin-top:8px">Play<select id="eKind">${KIND_GROUPS.map(([g, ks]) => `<optgroup label="${g}">${ks.map((k) => `<option value="${k}" ${e.k === k ? "selected" : ""}>${EVK[k].l}</option>`).join("")}</optgroup>`).join("")}</select></label>` : ""}
