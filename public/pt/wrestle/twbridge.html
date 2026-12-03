@@ -39,6 +39,8 @@ small{color:#a3a3ad}
   <div class="card">
     <div class="row">
       <label>Matside computer <input id="ip" placeholder="localhost" spellcheck="false"></label>
+      <label>Feed <select id="slot" style="font:inherit;padding:10px;border-radius:10px;background:#0f0f13;color:inherit;border:1px solid #3a3a44"><option value="a">Mat A (main)</option><option value="b">Mat B (second mat)</option></select></label>
+      <label>Label <input id="lbl" placeholder="Boys, Girls, Mat 2…" style="min-width:140px"></label>
       <button class="red" id="go">Start</button><button id="stop" style="display:none">Pause</button>
       <span class="pill" id="st">Off</span>
     </div>
@@ -61,6 +63,7 @@ small{color:#a3a3ad}
       <li><b>Running this page on the matside laptop?</b> Leave the box as <code>localhost</code> and press Start. If Chrome asks to let this site reach devices on your local network, choose Allow.</li>
       <li><b>On a different laptop on the same network?</b> Use <button id="dl" style="padding:4px 10px">Download this bridge</button>, open the downloaded file in Chrome, and type the matside laptop's IP address (on it: Windows key, type <code>cmd</code>, run <code>ipconfig</code>, use the IPv4 address).</li>
       <li>The scorebug switches to Trackwrestling's clock and score while this page is running. The graphics page can switch it back.</li>
+      <li><b>Two mats</b> (tri duals, boys and girls at once): run a bridge for each mat, one as <b>Mat A</b> and one as <b>Mat B</b>, with a label like Boys or Girls. The stream shows one mat on the big scorebug and the other in a small bug; the graphics page picks which.</li>
     </ol>
     <div class="log" id="log"></div>
   </div>
@@ -71,12 +74,14 @@ small{color:#a3a3ad}
   var FS = "https://firestore.googleapis.com/v1/projects/krazo-media-app/databases/(default)/documents/pt/";
   var KEY = "AIzaSyCz0pCY92VlNOWlKiCYlXc7Qd98QSTXaU8";
   var DOC = "wrestle-tw";
+  function setDoc() { DOC = document.getElementById("slot").value === "b" ? "wrestle-tw-b" : "wrestle-tw"; }
   var $ = function (id) { return document.getElementById(id); };
   var by = "twb-" + Math.random().toString(36).slice(2, 8);
   var ip = "", run = false, timer = null, match = null, fetchCount = -1, lastMatchAt = 0;
   var lastSent = null, lastSentAt = 0, okAt = 0, fails = 0, cur = null;
-  try { ip = localStorage.getItem("krazo-twb-ip") || ""; } catch (e) {}
-  $("ip").value = ip;
+  try { ip = localStorage.getItem("krazo-twb-ip") || ""; $("slot").value = localStorage.getItem("krazo-twb-slot") || "a"; $("lbl").value = localStorage.getItem("krazo-twb-lbl") || ""; } catch (e) {}
+  var qs = new URLSearchParams(location.search); if (qs.get("mat")) $("slot").value = qs.get("mat") === "b" ? "b" : "a"; if (qs.get("label")) $("lbl").value = qs.get("label");
+  $("ip").value = ip; setDoc();
   function log(t) { var l = $("log"); l.textContent = new Date().toLocaleTimeString() + "  " + t + "\n" + l.textContent.slice(0, 3000); }
   function setSt(c, t) { var s = $("st"); s.className = "pill " + c; s.textContent = t; }
   function host() { var v = ($("ip").value || "").trim() || "localhost"; return v.replace(/^https?:\/\//, "").replace(/[:\/].*$/, ""); }
@@ -139,7 +144,7 @@ small{color:#a3a3ad}
     var now = Date.now(), c = clockNow(T, now), M = match || {}, A = M.athletes || [];
     var a1 = ath(A[0]), a2 = ath(A[1]);
     var o = {
-      on: true, clockMs: c.ms, running: c.running, at: now,
+      on: true, lbl: ($("lbl").value || "").trim(), clockMs: c.ms, running: c.running, at: now,
       period: perLabel(M.period), pname: M.period || "", tname: T.name || "",
       wt: String(M.weightClass || "").replace(/^.*-\s*/, ""), bout: String(M.boutNo || ""), mat: String(M.mat || ""), mid: String(M.matchId || ""),
       n1: a1.n, t1: a1.t, ab1: a1.ab, s1: a1.s, c1: a1.c, ts1: a1.ts, p1: a1.pos,
@@ -151,7 +156,7 @@ small{color:#a3a3ad}
     // send on any change (and a heartbeat every 8 s) so the graphics follow within a moment
     var L = lastSent, drift = 0;
     if (L) { var pred = L.running ? Math.max(0, L.clockMs - (now - L.at)) : L.clockMs; drift = Math.abs(pred - o.clockMs); }
-    var changed = !L || L.running !== o.running || drift > 350 || ["period", "wt", "bout", "mid", "n1", "n2", "s1", "s2", "t1", "t2", "ts1", "ts2", "c1", "c2", "p1", "p2", "tname"].some(function (k) { return L[k] !== o[k]; });
+    var changed = !L || L.running !== o.running || drift > 350 || ["lbl", "period", "wt", "bout", "mid", "n1", "n2", "s1", "s2", "t1", "t2", "ts1", "ts2", "c1", "c2", "p1", "p2", "tname"].some(function (k) { return L[k] !== o[k]; });
     if (changed || now - lastSentAt > 8000) { lastSent = o; lastSentAt = now; save(Object.assign({}, o)); if (changed && L && (L.s1 !== o.s1 || L.s2 !== o.s2)) log("Score " + o.s1 + "-" + o.s2); }
   }
   function fmt(ms) { var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
@@ -163,13 +168,14 @@ small{color:#a3a3ad}
   }
   setInterval(function () { if (cur) { var ms = cur.running ? Math.max(0, cur.clockMs - (Date.now() - cur.at)) : cur.clockMs; $("clk").textContent = fmt(ms); } }, 100);
   $("go").onclick = function () {
-    try { localStorage.setItem("krazo-twb-ip", ($("ip").value || "").trim()); } catch (e) {}
+    try { localStorage.setItem("krazo-twb-ip", ($("ip").value || "").trim()); localStorage.setItem("krazo-twb-slot", $("slot").value); localStorage.setItem("krazo-twb-lbl", ($("lbl").value || "").trim()); } catch (e) {}
+    setDoc(); $("slot").disabled = true;
     run = true; fetchCount = -1; match = null; lastSent = null; setSt("warn", "Connecting…");
     $("go").style.display = "none"; $("stop").style.display = ""; log("Reading http://" + host() + ":6060"); tick();
   };
   $("stop").onclick = function () {
     run = false; clearTimeout(timer); setSt("", "Paused"); $("go").style.display = ""; $("stop").style.display = "none";
-    save({ on: false }); log("Paused: the scorebug goes back to the Krazo scorer.");
+    save({ on: false }); $("slot").disabled = false; log("Paused: the scorebug goes back to the Krazo scorer.");
   };
   window.addEventListener("beforeunload", function () { if (run) navigator.sendBeacon && fetch(FS + DOC + "?key=" + KEY, { method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc({ on: false, by: by, sent: Date.now(), v: Date.now(), alive: Date.now() })) }); });
   $("dl").onclick = function () {

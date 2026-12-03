@@ -151,12 +151,24 @@ img.lg{object-fit:contain;display:block}
 .big .win{height:90px;display:flex;align-items:center;justify-content:center;font-size:58px;letter-spacing:.1em}
 
 #dbg{position:absolute;left:8px;top:8px;background:#000;color:#7CFC9A;font:14px Menlo,monospace;padding:6px 10px;white-space:pre;z-index:9}
+#m2Box{left:60px;top:40px;width:520px;height:140px}
+#m2{color:#fff;display:flex;flex-direction:column;background:#0d0d10}
+#m2 .hd{display:flex;align-items:center;height:36px;background:#ED1C24;font-size:24px;padding-left:14px}
+#m2 .hd #m2L{flex:1;white-space:nowrap;overflow:hidden}
+#m2 .hd .per{padding:0 12px;background:#0d0d10;height:100%;display:flex;align-items:center}
+#m2 .hd .clk{width:96px;height:100%;display:flex;align-items:center;justify-content:center;background:#fff;color:#0d0d10;font-variant-numeric:tabular-nums}
+#m2 .r{display:flex;align-items:center;height:47px;border-top:3px solid #0d0d10;background:#17171c}
+#m2 .r i{width:10px;height:100%}
+#m2 .r b{flex:1;font-weight:400;font-size:28px;padding:0 14px;white-space:nowrap;overflow:hidden}
+#m2 .r b .top{display:inline-block;margin-left:10px;background:#fff;color:#0d0d10;font-size:16px;padding:1px 6px;vertical-align:middle}
+#m2 .r span{width:70px;height:100%;display:flex;align-items:center;justify-content:center;font-size:36px;background:#0d0d10}
 </style>
 </head>
 <body>
 <div id="stage">
   <div class="clipbox" id="spBox"><div class="slide" id="sp"><div class="lab H">Presented by</div><div class="win"><div class="in" id="spIn"><img id="spImg" alt=""><span class="H" id="spTx"></span></div></div></div></div>
   <div class="clipbox" id="tsBox"><div class="slide" id="ts"><div class="lab H">Dual score</div><div class="row H"><img class="lg" id="tsLh" alt=""><div class="n" id="tsNh"></div><div class="sc" id="tsSh"></div><div class="dash">–</div><div class="sc" id="tsSa"></div><div class="n" id="tsNa" style="justify-content:flex-end"></div><img class="lg" id="tsLa" alt=""></div></div></div>
+  <div class="clipbox" id="m2Box"><div class="slide" id="m2"><div class="hd H"><span id="m2L"></span><span class="per" id="m2P"></span><span class="clk" id="m2C"></span></div><div class="r" id="m2R0"><i></i><b class="H"></b><span class="H"></span></div><div class="r" id="m2R1"><i></i><b class="H"></b><span class="H"></span></div></div></div>
   <div id="grp">
   <div class="clipbox" id="popBox"><div class="slide" id="pop"><div class="side"></div><div class="txt H"></div><div class="pts H"></div></div></div>
   <div class="clipbox" id="mvBox"><div class="slide" id="mv"><div class="bg"></div><div class="side"></div><img class="lg" id="mvL" alt=""><div class="t H" id="mvT"></div><div class="s H" id="mvS"></div><div class="p H" id="mvP"></div><div class="wipe"></div></div></div>
@@ -239,20 +251,48 @@ const SK = makeSkew(); // lines this computer's clock up with the scorer's
 const SKC = makeSkews(); let CL = null; // shared clock record (scorer or clock operator)
 // Trackwrestling bridge (pt/wrestle-tw): when it's running, the scorebug takes the matside
 // controller's clock, period, scores and names. G.src: "auto" (default), "krazo" or "tw".
-let TW = null, twWas = false;
-function twOn() { return !!(TW && TW.on && (G.src || "auto") !== "krazo" && Date.now() - TW.aliveL < 25000); }
+let TW = null, TWB = null, twWas = false, MW = null;
+// Two mats: feed "a" (pt/wrestle-tw) and feed "b" (pt/wrestle-tw-b), one bridge each.
+// G.feat picks which mat is on the big scorebug; the other mat gets the small bug.
+const live = (F) => !!(F && F.on && Date.now() - F.aliveL < 25000);
+function mainFeed() {
+  if ((G.src || "auto") === "krazo") return null;
+  if ((G.feat || "a") === "b" && live(TWB)) return TWB;
+  return live(TW) ? TW : null;
+}
+function twOn() { MW = mainFeed(); return !!MW; }
 // which Trackwrestling athlete (1 or 2) is our home side: ankle band color, then team name, then 1
-function twIdx(s) {
-  const c1 = TW.c1 || "", band = S.bands && S.bands[s];
-  if (band && (band === c1 || band === (TW.c2 || ""))) return band === c1 ? 1 : 2;
+function twIdx(s, F) {
+  F = F || MW || TW;
+  const c1 = F.c1 || "", band = S.bands && S.bands[s];
+  if (band && (band === c1 || band === (F.c2 || ""))) return band === c1 ? 1 : 2;
   const hit = (t) => { const x = String(t || "").toLowerCase(), n = String(S.home.name || "").toLowerCase(); return !!(n && x && (x.includes(n) || n.includes(x))); };
-  const home = hit(TW.t2) && !hit(TW.t1) ? 2 : 1;
+  const home = hit(F.t2) && !hit(F.t1) ? 2 : 1;
   return s === "h" ? home : 3 - home;
 }
-const twName = (s) => TW["n" + twIdx(s)] || "";
-const twScore = (s) => +TW["s" + twIdx(s)] || 0;
-const twTop = (s) => /^top$/i.test(TW["p" + twIdx(s)] || "");
-const vis = { bug: 0, pop: 0, res: 0, next: 0, dual: 0, lt: 0, brk: 0, open: 0, fin: 0, spon: 0, ts: 0 };
+const twName = (s) => MW["n" + twIdx(s)] || "";
+const twScore = (s) => +MW["s" + twIdx(s)] || 0;
+const twTop = (s) => /^top$/i.test(MW["p" + twIdx(s)] || "");
+// The small bug: the mat that isn't on the big scorebug, as { lbl, wt, per, ms, run, at, r: [{ n, s, c, top }] }
+function otherMat() {
+  if (G.mat2 === "off") return null;
+  const feat = G.feat || "a", useTW = (G.src || "auto") !== "krazo";
+  if (feat === "a") {
+    if (!useTW || !live(TWB) || mainFeed() === TWB) return null;
+    return fromTW(TWB, G.lblB);
+  }
+  // mat B is featured: the small bug shows mat A (its bridge, or our scorer)
+  if (mainFeed() !== TWB) return null;
+  if (useTW && live(TW)) return fromTW(TW, G.lblA);
+  const lu = S.lineup[S.weights[S.idx]] || {}, clk = liveClock(S, CL);
+  return { lbl: G.lblA || "", wt: S.weights[S.idx] || "", per: periodById(S.m.period).label, ms: remaining(clk, clk === S.m ? SK.now() : Date.now()), run: false, at: 0,
+    r: ["h", "a"].map((s) => ({ n: name(s, lu), s: S.m[s], c: bandHex(S.bands[s]), top: S.m.pos === s })) };
+}
+function fromTW(F, lbl) {
+  return { lbl: lbl || F.lbl || F.mat || "", wt: F.wt || "", per: F.period || "", ms: F.clockMs, run: F.running, at: F.atL,
+    r: [1, 2].map((i) => ({ n: F["n" + i] || "", s: +F["s" + i] || 0, c: bandHex(F["c" + i] || ""), top: /^top$/i.test(F["p" + i] || "") })) };
+}
+const vis = { m2: 0, bug: 0, pop: 0, res: 0, next: 0, dual: 0, lt: 0, brk: 0, open: 0, fin: 0, spon: 0, ts: 0 };
 const T = { pop: 0, mv: 0, st: 0, resA: 0, resB: 0, tsA: 0, tsB: 0 };   // animation timers (Date.now ms)
 let tsFrom = { h: 0, a: 0 }, tsWin = null;
 const L = { h: "", a: "", hc: "", ac: "" }; let logoKey = "";
@@ -290,7 +330,7 @@ function paintStatic() {
   tsO.forEach((id, i) => { if (id) $(id).style.order = i; });
   $("tsSh").parentElement.querySelector(".dash").style.order = 3;
   $(S.flip ? "tsNa" : "tsNh").style.justifyContent = "flex-start"; $(S.flip ? "tsNh" : "tsNa").style.justifyContent = "flex-end";
-  $("bWt").textContent = (twOn() && TW.wt ? TW.wt : S.weights[S.idx] || "") + " LBS";
+  $("bWt").textContent = (twOn() && otherMat() && (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) ? (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) + " · " : "") + (twOn() && MW.wt ? MW.wt : S.weights[S.idx] || "") + " LBS";
   for (const s of ["h", "a"]) {
     const r = $(s === "h" ? "rowH" : "rowA"), t = teamOf(s);
     r.children[0].style.background = bandHex(S.bands[s]);
@@ -301,7 +341,7 @@ function paintStatic() {
     r.children[3].textContent = tw ? twScore(s) : S.m[s];
   }
   // in a dual run on Trackwrestling, its team scores win; otherwise ours
-  const tts = (x) => (twOn() && TW["ts" + twIdx(x)] !== "" && TW["ts" + twIdx(x)] != null ? TW["ts" + twIdx(x)] : S.team[x]);
+  const tts = (x) => (twOn() && MW["ts" + twIdx(x)] !== "" && MW["ts" + twIdx(x)] != null ? MW["ts" + twIdx(x)] : S.team[x]);
   $("fH").innerHTML = `<span class="sq" style="background:${S.home.color}"></span>${esc(S.home.short)} ${tts("h")}`;
   $("fA").innerHTML = `<span class="sq" style="background:${S.away.color}"></span>${esc(S.away.short)} ${tts("a")}`;
   // up next
@@ -417,6 +457,15 @@ function step() {
   const stOn = T.st && now - T.st < 3400;
   const resOn = now >= T.resA && now < T.resB;
   approach("bug", sh.bug && !anyCard, dt);
+  const M2 = sh.bug ? otherMat() : null;
+  approach("m2", !!M2 && !bigc, dt);
+  if (M2) {
+    $("m2L").textContent = [M2.lbl, M2.wt && M2.wt + " LBS"].filter(Boolean).join(" · ") || "OTHER MAT";
+    $("m2P").textContent = M2.per; $("m2C").textContent = fmtClock(M2.run ? Math.max(0, M2.ms - (now - M2.at)) : M2.ms);
+    M2.r.forEach((x, i) => { const r = $("m2R" + i); r.children[0].style.background = x.c; r.children[1].innerHTML = esc(x.n || "—") + (x.top ? ' <span class="top">TOP</span>' : ""); r.children[2].textContent = x.s; });
+  }
+  $("m2Box").style.top = LAY.top ? "auto" : "40px"; $("m2Box").style.bottom = LAY.top ? "56px" : "auto";
+  Y("m2", vis.m2 || 0, LAY.top ? 160 : -160);
   approach("pop", now < T.pop && sh.bug && !anyCard, dt);
   approach("res", resOn && !anyCard, dt);
   approach("ts", now >= T.tsA && now < T.tsB && !anyCard, dt, 380);
@@ -472,11 +521,11 @@ function step() {
     const y = SP.length < 2 ? 0 : t < 350 ? (1 - ease(t / 350)) * 120 : t > cyc - 350 ? -ease((t - cyc + 350) / 350) * 120 : 0;
     $("spIn").style.transform = `translateY(${y}px)`;
   }
-  const tw = twOn();
-  if (tw !== twWas) { twWas = tw; paintStatic(); }
+  const tw = twOn(), twKey = tw ? (MW === TWB ? "b" : "a") : "";
+  if (twKey !== twWas) { twWas = twKey; paintStatic(); }
   if (tw) {
-    $("bPer").textContent = TW.period || "";
-    $("bClk").textContent = fmtClock(TW.running ? Math.max(0, TW.clockMs - (Date.now() - TW.atL)) : TW.clockMs);
+    $("bPer").textContent = MW.period || "";
+    $("bClk").textContent = fmtClock(MW.running ? Math.max(0, MW.clockMs - (Date.now() - MW.atL)) : MW.clockMs);
   } else {
     $("bPer").textContent = periodById(S.m.period).label;
     const clk = liveClock(S, CL);
@@ -509,6 +558,12 @@ if (QS.has("demo")) {
     if (!d || !d.v) return; SKC.see(d.by, d.sent); if (TW && d.v < TW.v) return;
     const shift = Date.now() - SKC.now(d.by); // this computer minus the bridge's
     TW = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
+    if (twOn()) paintStatic();
+  }, () => {}, 500, { backup: true });
+  listen("wrestle-tw-b", (d) => {
+    if (!d || !d.v) return; SKC.see(d.by, d.sent); if (TWB && d.v < TWB.v) return;
+    const shift = Date.now() - SKC.now(d.by);
+    TWB = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
     if (twOn()) paintStatic();
   }, () => {}, 500, { backup: true });
 
