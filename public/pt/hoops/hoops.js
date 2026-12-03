@@ -296,6 +296,9 @@ function clockMs(v) {
   m = s.match(/^\d+$/); if (m) { const n = +s; return n > 2000 ? n : n * 1000; }
   return null;
 }
+// The relay code a game listens to: what was typed (any case), or the program's own name
+// (boys / girls / boys-test …) so the relay and the scorer pair with no typing at all.
+export const slCode = (G, p) => String((G && G.sl) || p || G.prog || "").trim().toLowerCase();
 export function parseScoreLink(doc) {
   if (!doc) return null;
   let raw = doc.json; try { raw = JSON.parse(doc.json); } catch {}
@@ -321,7 +324,7 @@ export function view(G, D, SL, now = Date.now(), skew = 0) {
   const sc = scOf(G);
   const ipad = { src: "ipad", sc: sc.on, shot: sc.on && G.shot ? clockLeft(G.shot, now - skew) : null, h: D.h, a: D.a, q: G.q, ms: clockLeft(G.clock, now - skew), run: !!(G.clock && G.clock.run), fh: teamFouls(D, "h", G.q), fa: teamFouls(D, "a", G.q), th: (G.tol || 5) - D.tos.h, ta: (G.tol || 5) - D.tos.a };
   if (G.src !== "scorelink" || !SL || !SL.ok) return ipad;
-  if (now - skew - SL.sent > STALE_MS) return { ...ipad, stale: true };
+  if ((SL.rx ? Date.now() - SL.rx : now - skew - SL.sent) > STALE_MS) return { ...ipad, stale: true };
   return { src: "board", sc: sc.on || SL.shot !== null, shot: nz(SL.shot, ipad.shot), h: SL.h, a: SL.a, q: SL.q || G.q, ms: nz(SL.clock, ipad.ms), run: nz(SL.run, ipad.run), fh: nz(SL.fh, ipad.fh), fa: nz(SL.fa, ipad.fa), th: nz(SL.th, ipad.th), ta: nz(SL.ta, ipad.ta) };
 }
 

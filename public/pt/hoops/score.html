@@ -247,7 +247,7 @@ i.star{font-style:normal;color:#f5b301;margin-left:2px;font-size:.8em}
 <div id="rec"></div>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { evTime, HOLDS, holdMs, cardOn, toggleCard, expireGfx, scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
+import { evTime, slCode, parseScoreLink, HOLDS, holdMs, cardOn, toggleCard, expireGfx, scOf, syncShot, resetShot, fmtShot, PROGS, DOCS, CARDS, fillGfx, read, write, listen, pack, unpack, esc, uid, derive, EVK, clockDoc, qLabel, qLong, fmtClock, clockLeft, periodLen, findPlayer, shortName, playerName, teamFouls, inBonus, other, view, loadProg, saveProg, newGame, logoOf, evText, parseRoster, sortRoster, gameCsv, download, STALE_MS } from "/pt/hoops/hoops.js";
 import { gate, loadCodes, hoopsLinks } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
@@ -451,7 +451,7 @@ function paintSrc() {
     $("rec").style.display = mism ? "flex" : "none";
     if (mism) $("rec").innerHTML = `Scoreboard ${SL.h}–${SL.a} · your stats ${D.h}–${D.a}. Fix it in the stats, or <button id="useSb">Match the scoreboard</button>`;
     const b = $("useSb"); if (b) b.onclick = () => change(() => { if (SL.h !== D.h) addEv("adj", "h", "", { n: SL.h - D.h }); if (SL.a !== D.a) addEv("adj", "a", "", { n: SL.a - D.a }); });
-  } else { el.className = "warn"; el.textContent = SL ? "Scoreboard quiet · iPad is running the score" : "Waiting for the scoreboard · iPad is running the score"; $("rec").style.display = "none"; }
+  } else { el.className = "warn"; el.textContent = SL && !SL.ok ? "Scoreboard data can't be read · iPad is running the score" : SL ? "Scoreboard quiet · iPad is running the score" : `Waiting for relay "${slCode(G, p)}" · iPad is running the score`; $("rec").style.display = "none"; }
 }
 function tiles(s) {
   const t = G.t[s], on = LINEUP === "all" ? [] : G.on[s] || [], ro = orderRoster(s);
@@ -902,7 +902,7 @@ function scanTeam(s) {
 }
 
 // ---------- menu ----------
-async function menu() {
+async function menu(start) {
   const d = $("dlg"), v = V();
   d.innerHTML = `<div class="row"><div class="H" style="font-size:26px;flex:1">${esc(G.t.h.short)} ${v.h} – ${v.a} ${esc(G.t.a.short)} · ${qLabel(G.q)}</div><button class="ghost" id="mX">Close</button></div>
   <div class="tabs" id="mt"><button data-m="game" class="on">Game</button><button data-m="teams">Rosters</button><button data-m="src">Scoreboard</button><button data-m="links">Crew links</button></div>
@@ -910,8 +910,10 @@ async function menu() {
   d.showModal(); $("mX").onclick = () => d.close();
   const tab = (m) => { d.querySelectorAll("#mt button").forEach((b) => b.classList.toggle("on", b.dataset.m === m)); menuTab(m); };
   $("mt").onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) tab(b.dataset.m); };
-  tab("game");
+  tab(typeof start === "string" ? start : "game");
 }
+// tapping the score-source line opens the Scoreboard settings
+document.addEventListener("click", (e) => { if (e.target.closest("#src") && G) menu("src"); });
 async function menuTab(m) {
   const mb = $("mb");
   if (m === "game") {
@@ -969,10 +971,29 @@ async function menuTab(m) {
     mb.innerHTML = `<div class="card"><div class="lbl">Where the score comes from</div>
       <label style="display:block;margin:6px 0"><input type="radio" name="src" value="ipad" ${G.src !== "scorelink" ? "checked" : ""}> This iPad (the stats you enter are the score)</label>
       <label style="display:block;margin:6px 0"><input type="radio" name="src" value="scorelink" ${G.src === "scorelink" ? "checked" : ""}> ScoreLink+ scoreboard through the relay</label>
-      <div class="row" style="margin-top:8px"><label class="f">Relay code<input id="slc" value="${esc(G.sl || "")}" placeholder="from the relay page"></label><button id="srcSave" class="red">Save</button></div>
+      <div class="row" style="margin-top:8px"><label class="f">Relay code<input id="slc" value="${esc(G.sl || "")}" placeholder="${esc(p)}" autocapitalize="off" spellcheck="false"></label><button id="srcSave" class="red">Save</button></div>
+      <p class="sub" style="margin:6px 0 0">Leave it blank to use <b>${esc(p)}</b>. On the relay laptop, tap the <b>${esc(PROGS[p].short)}</b> button (or type <b>${esc(p)}</b>) and press Start live feed.</p>
+      <div id="slPair" class="card" style="margin-top:8px;padding:10px"></div>
       <p class="sub" style="margin-top:8px">With the scoreboard on, score, clock, quarter, fouls and timeouts come from ScoreLink+ and your taps add who did it. If the scoreboard goes quiet for ${STALE_MS / 1000} seconds, this iPad takes over the score until it's back.</p>
       <div class="lbl" style="margin-top:10px">What the scoreboard is sending</div><div id="slRaw" class="muted" style="font:12px Menlo,monospace;white-space:pre-wrap">${SL ? esc(`home ${SL.h} · guest ${SL.a} · period ${SL.q} · clock ${SL.clock === null ? "?" : fmtClock(SL.clock)} · ${Math.round((Date.now() - SL.sent) / 1000)} s ago\nfields: ${SL.keys.join(", ")}`) : "Nothing yet."}</div></div>`;
-    $("srcSave").onclick = () => { const src = document.querySelector("input[name=src]:checked").value; change(() => { G.src = src; G.sl = $("slc").value.trim(); }, { keepSel: true }); toast("Saved"); };
+    $("srcSave").onclick = () => { const src = document.querySelector("input[name=src]:checked").value; change(() => { G.src = src; G.sl = $("slc").value.trim().toLowerCase(); }, { keepSel: true }); toast(src === "scorelink" ? "Saved. Listening for relay code " + slCode(G, p) : "Saved"); };
+    // live check of whatever code is typed, before saving
+    let pairStop = null, pairCode = "";
+    const pair = () => {
+      const code = ($("slc").value.trim() || p).toLowerCase(); if (!$("slPair")) { if (pairStop) pairStop.then((f) => f && f()); return; }
+      if (code !== pairCode) {
+        pairCode = code; if (pairStop) pairStop.then((f) => f && f());
+        $("slPair").innerHTML = `<span class="muted">Looking for relay code <b>${esc(code)}</b>…</span>`;
+        pairStop = listen("scorelink-live-" + code, (x) => {
+          if (!$("slPair")) return;
+          const r = parseScoreLink(x), age = x && x.sent ? Math.round((Date.now() - x.sent) / 1000) : null;
+          $("slPair").innerHTML = !x ? `<b style="color:var(--red)">Nothing from relay code ${esc(code)} yet.</b> <span class="muted">On the relay laptop: same code, then Start live feed.</span>`
+            : r && r.ok ? `<b style="color:#16A34A">✓ Relay ${esc(code)} is sending.</b> Reads ${r.h}–${r.a}${r.q ? " · period " + r.q : ""}${r.clock !== null ? " · " + fmtClock(r.clock) : ""}. ${age !== null && Math.abs(age) > 15 ? `<span class="muted">(last update ${age} s ago by the relay's clock)</span>` : ""}`
+            : `<b style="color:#EAB308">Relay ${esc(code)} is sending, but I can't find the score in its data.</b><div class="muted" style="font:12px Menlo,monospace;white-space:pre-wrap;margin-top:4px">fields: ${esc((r ? r.keys : []).join(", ")).slice(0, 600)}</div><span class="muted">Take a screenshot of this list so the fields can be matched to your scoreboard.</span>`;
+        }, () => {}, 1000);
+      }
+    };
+    pair(); $("slc").oninput = pair;
   } else if (m === "links") {
     mb.innerHTML = `<div id="lk"></div>`;
     const codes = (await loadCodes(p)) || {};

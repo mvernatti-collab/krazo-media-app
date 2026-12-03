@@ -1,5 +1,5 @@
 // Shared helpers for the basketball app pages (not the overlay).
-import { listen, DOCS, unpack, fillProg, progOk, fillGfx, makeSkew, parseScoreLink, PROGS, isTestProg, baseProg } from "/pt/hoops/hoops.js";
+import { listen, DOCS, unpack, fillProg, progOk, fillGfx, makeSkew, parseScoreLink, slCode, PROGS, isTestProg, baseProg } from "/pt/hoops/hoops.js";
 
 export const $ = (id) => document.getElementById(id);
 export const QS = new URLSearchParams(location.search);
@@ -46,7 +46,7 @@ export function follow(p, on = {}, opts = {}) {
     }
     return g;
   };
-  const watch = (id, slCode) => {
+  const watch = (id) => {
     stopAll(); gid = id; on.gameId && on.gameId(id); CK = null; lastG = null;
     if (!id) { on.game && on.game(null); return; }
     let lastV = 0, slNow = "";
@@ -56,8 +56,9 @@ export function follow(p, on = {}, opts = {}) {
       const G = unpack(d); if (G && G.v && G.v < lastV) return; if (G) lastV = G.v;
       lastG = G;
       on.game && on.game(local(G), sk0);
-      const want = G && G.src === "scorelink" && G.sl ? G.sl : "";
-      if (want !== slNow && on.sl) { slNow = want; if (slStop) slStop.then((f) => f && f()); slStop = want ? listen("scorelink-live-" + want, (x) => on.sl(parseScoreLink(x)), () => {}, 1000, { backup: opts.backup }) : null; if (!want) on.sl(null); }
+      const want = G && G.src === "scorelink" ? slCode(G, p) : "";
+      // rx = when this device got it, so a relay laptop with a wrong clock can't look "quiet"
+      if (want !== slNow && on.sl) { slNow = want; if (slStop) slStop.then((f) => f && f()); slStop = want ? listen("scorelink-live-" + want, (x) => { const r = parseScoreLink(x); if (r) r.rx = Date.now(); on.sl(r); }, () => {}, 1000, { backup: opts.backup }) : null; if (!want) on.sl(null); }
     }, (st) => on.link && on.link(st), opts.poll || 1000, { backup: opts.backup }));
     if (on.gfx) { let gv = 0; stops.push(listen(DOCS.gfx(id), (d) => { const g = unpack(d); if (g && g.v && g.v < gv) return; if (g) gv = g.v; on.gfx(fillGfx(g)); }, () => {}, opts.poll || 1000, { backup: opts.backup })); }
     // announcers 1-4 each send from their own doc so two phones never overwrite each other

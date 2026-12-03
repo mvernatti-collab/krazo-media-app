@@ -60,9 +60,10 @@ pre{background:#0e0e12;border:1px solid var(--line);border-radius:10px;padding:1
       <span class="help">Sends the last few messages so the graphics can be matched to your scoreboard. Do this once per sport.</span>
     </div>
     <div class="row" style="margin-top:10px">
-      <input id="code" placeholder="Event code (from the hub)" style="flex:0 1 220px">
+      <input id="code" placeholder="Code, e.g. boys" style="flex:0 1 160px" autocapitalize="off" spellcheck="false">
+      <span class="help" style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" data-code="boys">Boys</button><button type="button" data-code="girls">Girls</button><button type="button" data-code="boys-test">Boys test</button><button type="button" data-code="girls-test">Girls test</button></span>
       <button id="live" disabled>Start live feed</button>
-      <span class="help">Streams clock and score to the stream graphics while this page stays open.</span>
+      <span class="help">Streams clock and score to the scorer and graphics while this page stays open. Pick the program that's playing; the scorer for that program finds it on its own.</span>
     </div>
     <div id="log" style="margin-top:10px"></div>
   </div>
@@ -149,6 +150,7 @@ safe-buffer/index.js:
   };
   $("stop").onclick = function () { if (client) { var c = client; client = null; c.end(true); } pill("pSL", "", "ScoreLink: not connected"); this.disabled = true; };
 
+  document.querySelectorAll("[data-code]").forEach(function (b) { b.onclick = function () { $("code").value = b.getAttribute("data-code"); if (liveCode) { $("live").click(); } if (!$("live").disabled) $("live").click(); }; });
   $("sample").onclick = function () {
     var keys = Object.keys(topics);
     if (!keys.length) { alert("No data yet. Is a game or Emulate running?"); return; }
@@ -164,7 +166,7 @@ safe-buffer/index.js:
   $("live").onclick = function () {
     if (liveCode) { liveCode = ""; clearInterval(liveTimer); this.textContent = "Start live feed"; pill("pUp", "", "Krazo: idle"); log("Live feed stopped"); return; }
     var code = $("code").value.trim().toLowerCase();
-    if (!/^[a-z0-9-]{3,40}$/.test(code)) { alert("Enter the event code from the hub."); return; }
+    if (!/^[a-z0-9-]{3,40}$/.test(code)) { alert("Pick Boys or Girls (or type a code with letters, numbers and dashes)."); return; }
     try { localStorage.setItem("slr-code", code); } catch (e) {}
     liveCode = code; this.textContent = "Stop live feed"; sentCount = 0; log("Live feed started for " + code);
     liveTimer = setInterval(function () {
