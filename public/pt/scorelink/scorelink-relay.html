@@ -145,7 +145,7 @@ safe-buffer/index.js:
       t.count++; t.win.push(Date.now()); if (t.win.length > 200) t.win.shift();
       t.last.push(text); if (t.last.length > 8) t.last.shift();
       try { t.pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (e) { t.pretty = text; }
-      if (liveCode && /\/json$/.test(topic)) { pending = { topic: topic, text: text }; }
+      if (liveCode && /\/json$/.test(topic)) { pending = { topic: topic, text: text }; sendSoon(); }
     });
   };
   $("stop").onclick = function () { if (client) { var c = client; client = null; c.end(true); } pill("pSL", "", "ScoreLink: not connected"); this.disabled = true; };
@@ -162,19 +162,39 @@ safe-buffer/index.js:
       .catch(function (e) { pill("pUp", "bad", "Krazo: send failed"); log("Couldn't send the sample: " + e.message + ". Check this laptop's internet."); });
   };
 
-  // Live feed: newest JSON message, at most 4 writes a second.
+  // Live feed. Scores, fouls, period, clock start/stop and shot clock resets go out right away;
+  // a clock that's just counting goes out about once a second (the graphics count it down
+  // themselves in between). That keeps the delay short and the database writes low.
+  var lastImp = "", lastShot = null, lastSentAt = 0, sendTimer = 0, inFlight = false;
+  var TIMEY = /clock|tenths|second|minute|stamp|publish|coverage|horn|epoch/i;
+  function important(text) {
+    var o; try { o = JSON.parse(text); } catch (e) { return { key: text, imp: true }; }
+    var k = Object.keys(o).filter(function (x) { return !TIMEY.test(x) || /^clockstatus$|^period/i.test(x); }).sort().map(function (x) { return x + "=" + o[x]; }).join("|");
+    var shot = parseFloat(o.ShotClock), up = lastShot !== null && !isNaN(shot) && shot > lastShot + 0.5;
+    if (!isNaN(shot)) lastShot = shot;
+    return { key: k, imp: k !== lastImp || up };
+  }
+  function flush() {
+    sendTimer = 0; if (!pending || !liveCode || inFlight) return;
+    var p = pending; pending = null; inFlight = true; lastSentAt = Date.now();
+    put("scorelink-live-" + liveCode, { json: p.text, topic: p.topic, sent: Date.now(), v: Date.now() })
+      .then(function () { sentCount++; pill("pUp", "ok", "Krazo: live · " + sentCount + " updates"); })
+      .catch(function (e) { pill("pUp", "bad", "Krazo: send failed"); log("Live send failed: " + e.message); })
+      .then(function () { inFlight = false; if (pending) sendSoon(); });
+  }
+  function sendSoon() {
+    if (!pending || !liveCode) return;
+    var c = important(pending.text), since = Date.now() - lastSentAt;
+    if (c.imp) { lastImp = c.key; if (!sendTimer) sendTimer = setTimeout(flush, Math.max(0, 80 - since)); }
+    else if (!sendTimer) sendTimer = setTimeout(flush, Math.max(0, 1000 - since));
+  }
   $("live").onclick = function () {
     if (liveCode) { liveCode = ""; clearInterval(liveTimer); this.textContent = "Start live feed"; pill("pUp", "", "Krazo: idle"); log("Live feed stopped"); return; }
     var code = $("code").value.trim().toLowerCase();
     if (!/^[a-z0-9-]{3,40}$/.test(code)) { alert("Pick Boys or Girls (or type a code with letters, numbers and dashes)."); return; }
     try { localStorage.setItem("slr-code", code); } catch (e) {}
     liveCode = code; this.textContent = "Stop live feed"; sentCount = 0; log("Live feed started for " + code);
-    liveTimer = setInterval(function () {
-      if (!pending) return; var p = pending; pending = null;
-      put("scorelink-live-" + liveCode, { json: p.text, topic: p.topic, sent: Date.now(), v: Date.now() })
-        .then(function () { sentCount++; pill("pUp", "ok", "Krazo: live · " + sentCount + " updates"); })
-        .catch(function (e) { pill("pUp", "bad", "Krazo: send failed"); log("Live send failed: " + e.message); });
-    }, 250);
+    lastImp = ""; lastShot = null; liveTimer = setInterval(function () { if (pending && !sendTimer) sendSoon(); }, 500);
   };
 })();
 </script>

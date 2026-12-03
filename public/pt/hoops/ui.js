@@ -46,6 +46,17 @@ export function follow(p, on = {}, opts = {}) {
     }
     return g;
   };
+  // Board data: when it arrived here, roughly how long it took (lowest transit seen in the last
+  // minute counts as "fast", anything above that is delay), and whether the clock is running
+  // when the template doesn't say (it is if it went down since the last update).
+  let slPrev = null, slBase = null, slBaseAt = 0;
+  const slStamp = (r) => {
+    if (!r) return r;
+    const now = Date.now(); r.rx = now;
+    if (r.sent) { const d = now - r.sent; if (slBase === null || d < slBase || now - slBaseAt > 60000) { slBase = d; slBaseAt = now; } r.lag = Math.min(1500, d - slBase) + 150; } else r.lag = 250;
+    if (r.run === null && r.clock !== null && slPrev && slPrev.clock !== null && slPrev.q === r.q) r.run = r.clock < slPrev.clock ? true : r.clock > slPrev.clock ? false : now - slPrev.rx > 1500 ? false : slPrev.run;
+    slPrev = r; return r;
+  };
   const watch = (id) => {
     stopAll(); gid = id; on.gameId && on.gameId(id); CK = null; lastG = null;
     if (!id) { on.game && on.game(null); return; }
@@ -58,7 +69,7 @@ export function follow(p, on = {}, opts = {}) {
       on.game && on.game(local(G), sk0);
       const want = G && G.src === "scorelink" ? slCode(G, p) : "";
       // rx = when this device got it, so a relay laptop with a wrong clock can't look "quiet"
-      if (want !== slNow && on.sl) { slNow = want; if (slStop) slStop.then((f) => f && f()); slStop = want ? listen("scorelink-live-" + want, (x) => { const r = parseScoreLink(x); if (r) r.rx = Date.now(); on.sl(r); }, () => {}, 1000, { backup: opts.backup }) : null; if (!want) on.sl(null); }
+      if (want !== slNow && on.sl) { slNow = want; if (slStop) slStop.then((f) => f && f()); slStop = want ? listen("scorelink-live-" + want, (x) => on.sl(slStamp(parseScoreLink(x))), () => {}, 500, { backup: opts.backup }) : null; if (!want) on.sl(null); }
     }, (st) => on.link && on.link(st), opts.poll || 1000, { backup: opts.backup }));
     if (on.gfx) { let gv = 0; stops.push(listen(DOCS.gfx(id), (d) => { const g = unpack(d); if (g && g.v && g.v < gv) return; if (g) gv = g.v; on.gfx(fillGfx(g)); }, () => {}, opts.poll || 1000, { backup: opts.backup })); }
     // announcers 1-4 each send from their own doc so two phones never overwrite each other
