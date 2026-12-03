@@ -26,6 +26,19 @@
 .ad{display:flex;gap:12px;align-items:center}
 .ad img{width:140px;height:70px;object-fit:contain;background:#fff;border-radius:8px}
 .dirty{color:var(--warn);font-weight:700;display:none}
+.boxd{max-width:min(1180px,98vw)!important;padding:14px!important}
+.boxd .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.boxd table{border-collapse:collapse;width:100%;font-size:14px}
+.boxd th{font-size:11px;letter-spacing:.06em;color:var(--mute);padding:4px 2px;text-align:center;white-space:nowrap}
+.boxd th.l,.boxd td.l{text-align:left}
+.boxd td{padding:2px;border-top:1px solid var(--line);white-space:nowrap}
+.boxd td input{width:46px;padding:7px 2px;text-align:center;font-size:16px}
+.boxd td input.pt{width:52px;font-weight:800}
+.boxd td input.bad{border-color:var(--red);background:#ED1C2422}
+.boxd tr.tot td{font-weight:800;text-align:center}
+.boxd .fin input{width:72px;font-size:22px;text-align:center;font-weight:800}
+.boxd .q input{width:48px}
+.boxd textarea{width:100%;min-height:120px;font:13px ui-monospace,Menlo,monospace}
 </style>
 </head>
 <body>
@@ -35,6 +48,7 @@
     <button data-t="roster" class="on">Roster</button><button data-t="schedule">Schedule</button><button data-t="opps">Opponents</button><button data-t="brand">Brand + graphics</button><button data-t="ads">Sponsors + ads</button>
   </div>
   <section id="t-roster">
+    <div class="card row" id="testTools" style="display:none;border-color:#f2c200"><span style="flex:1">🧪 This is the test area. Start it with your real roster, opponents and brand.</span><button id="ttCopy">Copy from the real program</button></div>
     <p class="sub">Numbers, names and notes the announcer sees. Changes go into games you start after saving; a game already started keeps its own copy (edit it in the scorer).</p>
     <div class="card scroll"><table class="t ro" id="roT"></table>
       <div class="row" style="margin-top:10px"><button id="roAdd">Add player</button><button id="roScan">📷 Scan a roster</button><button id="roPaste" class="ghost">Paste a roster</button><button id="roCsv" class="ghost">Download CSV</button><div class="sp"></div><span class="dirty" id="roDirty">Not saved</span><button id="roSave" class="red">Save roster</button></div></div>
@@ -85,8 +99,9 @@
   </section>
 </main>
 <dialog id="dlg"></dialog>
+<dialog id="boxDlg" class="boxd"></dialog>
 <script type="module">
-import { PROGS, PACKAGES, FONTS, DOCS, read, write, listen, unpack, pack, esc, uid, slug, loadProg, saveProg, parseRoster, sortRoster, playerName, newGame, logoOf, imgSrc, saveImage, shrinkImage, csv, download, theme } from "/pt/hoops/hoops.js";
+import { baseProg, isTestProg, testOf, PROGS, PACKAGES, FONTS, DOCS, read, write, listen, unpack, pack, esc, uid, slug, loadProg, saveProg, parseRoster, sortRoster, playerName, newGame, usSide, other, boxLine, lineEmpty, parseBoxPaste, logoOf, imgSrc, saveImage, shrinkImage, csv, download, theme } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { $, QS, urlProg, toast, busy, HEAD } from "/pt/hoops/ui.js";
@@ -103,6 +118,10 @@ async function saveSection(fn) { const fresh = await loadProg(p); fn(fresh); P =
 const show = (t) => { document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t)); for (const s of ["roster", "schedule", "opps", "brand", "ads"]) $("t-" + s).style.display = s === t ? "block" : "none"; history.replaceState(null, "", "#" + t); };
 $("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.t); };
 
+if (isTestProg(p)) {
+  $("testTools").style.display = "flex";
+  $("ttCopy").onclick = async (e) => { if (!confirm("Copy the real roster, opponents and brand into this test area? Test games stay.")) return; busy(e.target, true); const { copyFromReal } = await import("/pt/hoops/testdata.js"); P = await copyFromReal(p); location.reload(); };
+}
 // ---- roster ----
 let RO = [];
 const dirty = (id, on = true) => ($(id).style.display = on ? "inline" : "none");
@@ -148,7 +167,7 @@ function paintSchedule() {
     const dt = x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "No date";
     return `<div class="gm" data-id="${x.id}"><div class="d">${dt}<div class="muted" style="font-weight:400;font-size:12px">${esc(x.time ? fmtT(x.time) : "")}</div></div>
       <div class="o">${x.site === "A" ? "at" : x.site === "N" ? "vs (neutral)" : "vs"} <b>${esc(x.opp)}</b><small>${esc(x.level)}${x.title ? " · " + esc(x.title) : ""}${x.test ? " · test" : ""}</small></div>${st}
-      ${x.status === "final" ? `<a class="btn" href="stats.html?p=${p}&g=${x.id}">Box score</a><button class="ghost sm" data-a="reopen">Reopen</button>` : `<button class="${live ? "" : "red"}" data-a="live">${live ? "Open scorer" : x.status === "ready" ? "Make live" : "Start game"}</button>`}
+      ${x.status === "final" ? `<a class="btn" href="stats.html?p=${p}&g=${x.id}">Box score</a>${x.box ? `<button class="ghost sm" data-a="box">Edit stats</button>` : `<button class="ghost sm" data-a="reopen">Reopen</button>`}` : `<button class="${live ? "" : "red"}" data-a="live">${live ? "Open scorer" : x.status === "ready" ? "Make live" : "Start game"}</button>${live ? "" : `<button class="ghost sm" data-a="box" title="Type in the stats from a game that wasn't scored here">📝 Enter stats</button>`}`}
       <button class="ghost sm" data-a="edit">Edit</button><button class="ghost sm" data-a="del">✕</button></div>`;
   }).join("") || `<div class="muted" style="padding:14px">No games yet. Add the season above.</div>`;
 }
@@ -160,7 +179,7 @@ $("gAdd").onclick = async (e) => {
   busy(e.target, true);
   await saveSection((F) => {
     if (!key) { key = slug(opp); F.opps[key] = F.opps[key] || { name: opp, short: opp.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase(), color: "#1F4FA0", logo: "", mascot: "", roster: [] }; }
-    F.schedule.push({ id: (p === "girls" ? "g" : "b") + ($("gDate").value || "").replace(/-/g, "").slice(2) + "-" + uid(4), date: $("gDate").value, time: $("gTime").value, opp: F.opps[key].name, oppKey: key, site: $("gSite").value, level: $("gLvl").value, title: $("gTitle").value.trim(), status: "sched" });
+    F.schedule.push({ id: (baseProg(p) === "girls" ? "g" : "b") + (isTestProg(p) ? "x" : "") + ($("gDate").value || "").replace(/-/g, "").slice(2) + "-" + uid(4), date: $("gDate").value, time: $("gTime").value, opp: F.opps[key].name, oppKey: key, site: $("gSite").value, level: $("gLvl").value, title: $("gTitle").value.trim(), status: "sched" });
   });
   $("gOpp").value = ""; $("gTitle").value = ""; paintSchedule(); paintOpps(); busy(e.target, false); toast("Game added");
 };
@@ -183,6 +202,7 @@ $("gList").addEventListener("click", async (e) => {
     if (!confirm(`Delete the ${x.opp} game${x.status === "final" ? " and its stats" : ""}?`)) return;
     await saveSection((F) => { F.schedule = F.schedule.filter((g) => g.id !== id); if (F.live === id) F.live = ""; }); paintSchedule();
   } else if (b.dataset.a === "edit") editGame(x);
+  else if (b.dataset.a === "box") boxEntry(x);
 });
 function editGame(x) {
   const d = $("dlg");
@@ -195,6 +215,96 @@ function editGame(x) {
     <div class="row"><div class="sp"></div><button class="ghost" id="eX">Cancel</button><button class="red" id="eOk">Save</button></div>`;
   d.showModal(); $("eX").onclick = () => d.close();
   $("eOk").onclick = async () => { await saveSection((F) => { const s = F.schedule.find((g) => g.id === x.id); if (s) Object.assign(s, { date: $("eDate").value, time: $("eTime").value, site: $("eSite").value, level: $("eLvl").value, title: $("eTitle").value.trim() }); }); d.close(); paintSchedule(); };
+}
+
+// ---- typed-in stats for a game that wasn't scored here ----
+const BCOLS = [["fgm", "FGM"], ["fga", "FGA"], ["tpm", "3PM"], ["tpa", "3PA"], ["ftm", "FTM"], ["fta", "FTA"], ["or", "OREB"], ["dr", "DREB"], ["as", "AST"], ["st", "STL"], ["bk", "BLK"], ["to", "TO"], ["pf", "PF"]];
+async function boxEntry(x) {
+  let G = unpack(await read(DOCS.game(x.id)).catch(() => null));
+  if (G && (G.ev || []).length && !G.box && !confirm("This game already has plays scored live. Stats you type here are added on top of them. Keep going?")) return;
+  if (!G) G = newGame(P, x);
+  const s = usSide(G), o = other(s);
+  // everyone on the current roster, plus anyone already in this game
+  const ros = sortRoster([...(G.t[s].roster || []), ...P.roster.filter((r) => !(G.t[s].roster || []).some((g) => g.id === r.id))]);
+  const old = (G.box && G.box[s]) || {}, fin = G.fin || {}, fq = G.fq || { h: [], a: [] };
+  const d = $("boxDlg"), v = (n) => (n ? n : "");
+  const qs = ["Q1", "Q2", "Q3", "Q4", "OT"];
+  d.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1"><div class="H" style="font-size:26px">Enter stats</div>
+      <div class="muted">${x.site === "A" ? "at" : "vs"} ${esc(x.opp)} · ${esc(x.date || "no date")} · ${esc(x.level || "Varsity")}</div></div><button class="ghost sm" id="bX">✕</button></div>
+    <div class="row fin" style="margin:10px 0;gap:14px;align-items:flex-end">
+      <label class="f">${esc(G.t[s].name)}<input id="bUs" inputmode="numeric" value="${esc(fin[s] != null ? fin[s] : x.us != null ? x.us : "")}" placeholder="0"></label>
+      <label class="f">${esc(G.t[o].name)}<input id="bThem" inputmode="numeric" value="${esc(fin[o] != null ? fin[o] : x.them != null ? x.them : "")}" placeholder="0"></label>
+      <details class="q"><summary class="muted" style="cursor:pointer">Quarter scores (optional)</summary><div style="margin-top:6px">
+        ${[[s, G.t[s].short], [o, G.t[o].short]].map(([k, nm]) => `<div class="row" style="gap:4px;margin-top:4px"><b style="width:46px">${esc(nm)}</b>${qs.map((q, i) => `<input data-q="${k}" data-i="${i}" inputmode="numeric" placeholder="${q}" value="${esc(fq[k] && fq[k][i] != null ? fq[k][i] : "")}">`).join("")}</div>`).join("")}</div></details>
+      <div class="sp"></div><button class="ghost" id="bPasteT">📋 Paste from a spreadsheet</button></div>
+    <div id="bPaste" style="display:none;margin-bottom:10px"><p class="sub" style="margin:0 0 6px">Copy the box score from Excel, Google Sheets, MaxPreps, Press Row or our own CSV, header row included, and paste it here. Columns like #, Player, FGM, FGA, 3PM, 3PA, FTM, FTA, OREB, DREB, REB, AST, STL, BLK, TO, PF, PTS (or FG as 5-10) are picked up. Players are matched by number, then name.</p>
+      <textarea id="bTx" placeholder="#	Player	PTS	FGM	FGA	3PM	3PA	FTM	FTA	REB	AST&#10;2	Cailyn Fuller	14	5	9	2	4	2	2	6	3"></textarea>
+      <div class="row" style="margin-top:6px"><button class="red" id="bFill">Fill in the table</button><span class="muted" id="bPm"></span></div></div>
+    <div class="scroll"><table><thead><tr><th>#</th><th class="l">Player</th>${BCOLS.map(([, l]) => `<th>${l}</th>`).join("")}<th>PTS</th></tr></thead><tbody id="bRows">
+      ${ros.map((pl) => { const L = old[pl.id] || {}; return `<tr data-id="${pl.id}"><td>${esc(pl.n)}</td><td class="l">${esc(playerName(pl))}</td>${BCOLS.map(([k]) => `<td><input data-k="${k}" inputmode="numeric" value="${v(L[k])}"></td>`).join("")}<td><input class="pt" data-k="pts" inputmode="numeric" value="${v(L.pts)}"></td></tr>`; }).join("")}
+      </tbody><tfoot><tr class="tot" id="bTot"></tr></tfoot></table></div>
+    <p class="sub" style="margin:6px 0 0">Leave a box empty for 0. FGM and FGA count every field goal, 3s included. Points fill in from the makes; if all you have is points, type just those.</p>
+    <div class="row" style="margin-top:10px"><span class="err" id="bErr"></span><div class="sp"></div>${G.box ? `<button class="ghost" id="bDel">Remove typed stats</button>` : ""}<button class="ghost" id="bCan">Cancel</button><button class="red" id="bOk">Save as final</button></div>`;
+  d.showModal();
+  const rowLine = (tr) => { const x2 = {}; tr.querySelectorAll("input").forEach((i) => (x2[i.dataset.k] = +i.value || 0)); return x2; };
+  const totals = () => {
+    const T = {}; let bad = false;
+    d.querySelectorAll("#bRows tr").forEach((tr) => {
+      const r = rowLine(tr), get = (k) => tr.querySelector(`[data-k="${k}"]`);
+      for (const [m, a] of [["fgm", "fga"], ["tpm", "tpa"], ["ftm", "fta"]]) { const b2 = r[m] > r[a] && r[a] > 0; get(a).classList.toggle("bad", b2); bad = bad || b2; }
+      const b3 = r.tpm > r.fgm && r.fgm > 0; get("tpm").classList.toggle("bad", b3); bad = bad || b3;
+      for (const k of Object.keys(r)) T[k] = (T[k] || 0) + r[k];
+    });
+    $("bUs").placeholder = T.pts || 0;
+    $("bTot").innerHTML = `<td></td><td class="l">Totals</td>${BCOLS.map(([k]) => `<td>${T[k] || 0}</td>`).join("")}<td>${T.pts || 0}</td>`;
+    $("bErr").textContent = bad ? "Red boxes: makes can't be more than attempts (and 3PM is part of FGM)." : "";
+    return { T, bad };
+  };
+  $("bRows").addEventListener("input", (e) => {
+    const tr = e.target.closest("tr"); if (!tr) return;
+    if (["fgm", "tpm", "ftm"].includes(e.target.dataset.k)) { const r = rowLine(tr), made = 2 * (r.fgm - r.tpm) + 3 * r.tpm + r.ftm; tr.querySelector('[data-k="pts"]').value = made || ""; }
+    totals();
+  });
+  // Enter / return moves across the row like a spreadsheet
+  $("bRows").addEventListener("keydown", (e) => { if (e.key !== "Enter") return; e.preventDefault(); const all = [...d.querySelectorAll("#bRows input")], i = all.indexOf(e.target); if (all[i + 1]) all[i + 1].focus(); });
+  d.querySelectorAll("#bRows input").forEach((i) => i.addEventListener("focus", () => i.select()));
+  totals();
+  $("bPasteT").onclick = () => { const b = $("bPaste"); b.style.display = b.style.display === "none" ? "block" : "none"; if (b.style.display === "block") $("bTx").focus(); };
+  $("bFill").onclick = () => {
+    const r = parseBoxPaste($("bTx").value, ros);
+    if (r.err) return ($("bPm").textContent = r.err);
+    let n = 0;
+    for (const [id, L] of Object.entries(r.lines)) { const tr = d.querySelector(`#bRows tr[data-id="${id}"]`); if (!tr) continue; n++; tr.querySelectorAll("input").forEach((i) => (i.value = v(L[i.dataset.k]))); }
+    totals();
+    $("bPm").textContent = `Filled ${n} player${n === 1 ? "" : "s"}.` + (r.miss.length ? ` Not on the roster: ${r.miss.join(", ")}. Add them on the Roster tab, then paste again.` : "");
+  };
+  const close = () => d.close();
+  $("bX").onclick = close; $("bCan").onclick = close;
+  if ($("bDel")) $("bDel").onclick = async () => {
+    if (!confirm("Remove the typed stats for this game? It goes back to not played.")) return;
+    delete G.box; delete G.fin; delete G.fq; G.status = (G.ev || []).length ? "live" : "pre"; G.v = Date.now(); await write(DOCS.game(x.id), pack(G));
+    await saveSection((F) => { const e2 = F.schedule.find((g) => g.id === x.id); if (e2) { e2.status = "sched"; delete e2.box; delete e2.us; delete e2.them; delete e2.res; } });
+    close(); paintSchedule(); toast("Typed stats removed");
+  };
+  $("bOk").onclick = async (e) => {
+    const { T, bad } = totals(); if (bad) return;
+    const lines = {};
+    d.querySelectorAll("#bRows tr").forEach((tr) => { const L = boxLine(rowLine(tr)); const typed = +tr.querySelector('[data-k="pts"]').value || 0; if (!L.fgm && !L.ftm && typed) L.pts = typed; if (!lineEmpty(L)) lines[tr.dataset.id] = L; });
+    const us = $("bUs").value.trim() === "" ? T.pts || 0 : +$("bUs").value, them = +$("bThem").value;
+    if ($("bThem").value.trim() === "") return ($("bErr").textContent = `Add ${G.t[o].name}'s score.`);
+    if (!Object.keys(lines).length && !confirm("No player stats were typed. Save just the final score?")) return;
+    const q = { h: [], a: [] }; d.querySelectorAll("[data-q]").forEach((i) => { if (i.value.trim() !== "") q[i.dataset.q][+i.dataset.i] = +i.value; });
+    busy(e.target, true);
+    G.t[s].roster = ros.map((r) => ({ ...r }));
+    G.box = { [s]: lines, [o]: (G.box && G.box[o]) || {} }; G.fin = { [s]: us, [o]: them };
+    if (q.h.length || q.a.length) G.fq = q; else delete G.fq;
+    G.status = "final"; G.src = (G.ev || []).length ? G.src : "box"; G.clock = { ms: 0, run: false, at: 0 }; G.v = Date.now();
+    try {
+      await write(DOCS.game(x.id), pack(G));
+      await saveSection((F) => { const e2 = F.schedule.find((g) => g.id === x.id); if (e2) Object.assign(e2, { status: "final", box: true, us, them, res: us > them ? "W" : us < them ? "L" : "T" }); if (F.live === x.id) F.live = ""; });
+    } catch (err) { busy(e.target, false); return ($("bErr").textContent = "Couldn't save: " + (err.message || err)); }
+    close(); paintSchedule(); toast(`Saved: ${us}-${them}. It's in the season stats now.`, 3000);
+  };
 }
 
 // ---- opponents ----

@@ -5,7 +5,7 @@
 // Like wrestling, this keeps casual visitors out; the database rules are still open.
 import { read, write } from "/pt/pt-sync.js";
 import { loadAccess, isDirector, signIn, sha, newCode } from "/pt/wrestle/gate.js";
-import { DOCS, PROGS } from "/pt/hoops/hoops.js";
+import { DOCS, PROGS, baseProg } from "/pt/hoops/hoops.js";
 export { loadAccess, isDirector, signIn, sha, newCode };
 
 export const ROLES = { coach: "Coach", score: "Scorer", gfx: "Graphics director", ann: "Announcer" };
@@ -61,6 +61,7 @@ export async function signInAny(A, pin) {
 const ALL = () => new Set(Object.keys(ROLES));
 // Everything this device can open for a program, without asking for a PIN.
 export async function access(p) {
+  p = baseProg(p);
   const [A, codes, me] = await Promise.all([loadAccess(), loadCodes(p), currentPerson()]);
   if (!A || !A.pin) return { director: true, setup: true, roles: ALL() };
   if (isDirector(A)) return { director: true, roles: ALL() };
