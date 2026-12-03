@@ -46,6 +46,7 @@ input{width:100%}
 .pv{position:relative;width:100%;aspect-ratio:16/9;background:#3d5a2e;border-radius:10px;overflow:hidden}
 .pv iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0}
 @media (max-width:820px){main{grid-template-columns:1fr}}
+.seg{display:inline-flex;border:1px solid #3a3a44;border-radius:10px;overflow:hidden}.seg button{border:0;border-radius:0;padding:8px 12px;background:transparent;color:inherit;font-weight:700}.seg button.on{background:#ED1C24;color:#fff}
 </style>
 <script src="/pt/theme.js"></script>
 </head>
@@ -60,6 +61,12 @@ input{width:100%}
 <main>
   <div class="card full"><div class="now H" id="now">Waiting for the scorer…</div></div>
 
+  <div class="card" id="twCard">
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><div class="lbl" style="margin:0">Scorebug clock + score from</div>
+      <div class="seg" id="twSrc"><button data-src="auto">Auto</button><button data-src="krazo">Our scorer</button><button data-src="tw">Trackwrestling</button></div>
+      <span class="pill" id="twSt">Trackwrestling off</span><a href="/pt/wrestle/twbridge.html" target="_blank" style="color:inherit;font-size:13px">Open the bridge ↗</a></div>
+    <div class="sub" id="twNow" style="margin-top:6px;font-size:13px"></div>
+  </div>
   <div class="card">
     <div class="lbl">Stream graphics</div>
     <div class="big">
@@ -135,6 +142,18 @@ const rec = (s) => recOf(STATS, (s === "h" ? S.home : S.away).name, lu()[s]);
 function send() { G.v = Date.now(); paint(); write(GFX, pack(G)).catch(() => alert("Couldn't send. Check connection.")); }
 function setShow(fn) { fn(G.show); send(); }
 $("gBug").onclick = () => setShow((g) => (g.bug = !g.bug));
+// Trackwrestling bridge status + which source the scorebug uses (Auto = Trackwrestling while the bridge runs)
+var TWD = null;
+$("twSrc").onclick = (e) => { const b = e.target.closest("[data-src]"); if (b) setShow((g) => { G.src = b.dataset.src; }); };
+function paintTw() {
+  document.querySelectorAll("#twSrc [data-src]").forEach((b) => b.classList.toggle("on", (G.src || "auto") === b.dataset.src));
+  const live = TWD && TWD.on && Date.now() - TWD.seen < 25000;
+  const used = live && (G.src || "auto") !== "krazo";
+  $("twSt").className = "pill " + (used ? "ok" : live ? "warn" : ""); $("twSt").textContent = used ? "Trackwrestling on the scorebug" : live ? "Bridge running (not used)" : "Trackwrestling off";
+  $("twNow").textContent = live ? `${TWD.n1 || "?"} ${TWD.s1} – ${TWD.s2} ${TWD.n2 || "?"} · ${TWD.period || ""}${TWD.wt ? " · " + TWD.wt + " lbs" : ""}${TWD.bout ? " · bout " + TWD.bout : ""}` : (G.src === "tw" ? "Waiting for the bridge. Start it on a laptop on the matside network." : "");
+}
+listen("wrestle-tw", (d) => { if (!d) return; TWD = { ...d, seen: d.on ? Date.now() : 0 }; paintTw(); }, () => {}, 2000);
+setInterval(paintTw, 3000);
 $("gNext").onclick = () => { G.rec = { wt: wt(), h: rec("h"), a: rec("a") }; setShow((g) => toggleCard(g, "next")); };
 $("gDual").onclick = () => setShow((g) => toggleCard(g, "dual"));
 $("gOpen").onclick = () => { G.open = { h: dualRecord(FULL, S.home.name, S.dualId), a: dualRecord(FULL, S.away.name, S.dualId) }; setShow((g) => toggleCard(g, "open")); };
@@ -178,6 +197,7 @@ $("auto").onclick = (e) => { const b = e.target.closest("[data-a]"); if (!b) ret
 
 function paint() {
   $("gBug").classList.toggle("live", !!G.show.bug); $("gBugS").textContent = G.show.bug ? "on" : "off";
+  if (typeof paintTw === "function") paintTw();
   for (const [id, c] of [["gNext", "next"], ["gDual", "dual"], ["gOpen", "open"], ["gBrk", "brk"], ["gFin", "fin"]]) $(id).classList.toggle("live", !!G.show[c]);
   $("gSpon").classList.toggle("live", !!G.show.spon); $("gSpon").textContent = "Sponsor bug: " + (G.show.spon ? "on" : "off");
   $("ltShow").textContent = G.show.lt ? "Update" : "Show";
