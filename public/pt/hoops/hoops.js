@@ -63,21 +63,32 @@ export async function saveProg(P) { P.v = Date.now(); await write(DOCS.prog(P.pr
 export const playerName = (pl) => (pl ? [pl.f, pl.l].filter(Boolean).join(" ") || "#" + pl.n : "");
 export const shortName = (pl) => (pl ? pl.l || pl.f || "#" + pl.n : "");
 // "23 Jake Miller G Sr 6-2" lines or CSV rows → players. Accepts commas or tabs.
+// "AVA FOWLKES" → "Ava Fowlkes" (only when the whole name is in capitals)
+export const nameCase = (s) => (/[a-z]/.test(s) || !/[A-Z]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s\-'’.])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/(['’])([A-Z])(?=[a-z]?\b)/g, (m, a, b) => a + b.toLowerCase()));
+// One line can hold more than one player when a roster is laid out in columns:
+// "#00 AVA FOWLKES #15 KHENEDI PURLEY" or "2 Cailyn Fuller 20 Jenny Sullivan".
+export function splitRosterLine(line) {
+  if (line.includes(",") || line.includes("\t")) return [line];
+  let parts = line.split(/\s+(?=#\s?\d{1,2}\b)/);
+  if (/^#?\d{1,2}\s/.test(line)) parts = parts.flatMap((p) => p.split(/(?<=[A-Za-z'’.])\s+(?=\d{1,2}\s+[A-Za-z][A-Za-z'’.-]+\s+[A-Za-z])/));
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
 export function parseRoster(text) {
   const out = [];
-  for (const raw of String(text || "").split(/\r?\n/)) {
+  for (const raw of String(text || "").split(/\r?\n/).flatMap(splitRosterLine)) {
     const line = raw.trim(); if (!line || /^(#|no|num|number)\b.*name/i.test(line)) continue;
     let parts = line.includes(",") || line.includes("\t") ? line.split(/[,\t]/).map((x) => x.trim()) : null;
     let n = "", f = "", l = "", pos = "", yr = "", ht = "";
     if (parts && parts.length >= 3) { [n, f, l, pos = "", yr = "", ht = ""] = parts; }
     else {
-      const m = line.match(/^#?(\d{1,2})\s*[-.)]?\s+(.+)$/); if (!m) continue; n = m[1];
+      const m = line.match(/^#\s?(\d{1,2})\s*[-.)]?\s+(.+)$/) || line.match(/^(\d{1,2})\s*[-.)]?\s+(.+)$/); if (!m) continue; n = m[1];
       const words = m[2].split(/\s+/);
       const tail = []; while (words.length > 2 && /^(G|F|C|PG|SG|SF|PF|G\/F|F\/C|Fr|So|Jr|Sr|\d-\d{1,2}|\d'\d{1,2}"?)$/i.test(words[words.length - 1])) tail.unshift(words.pop());
       f = words.shift() || ""; l = words.join(" ");
       for (const t of tail) { if (/^(Fr|So|Jr|Sr)$/i.test(t)) yr = t; else if (/\d/.test(t)) ht = t; else pos = t.toUpperCase(); }
     }
     n = String(n).replace(/^#/, "").trim(); if (!/^\d{1,2}$/.test(n) && n !== "00") continue;
+    f = nameCase(f.trim()); l = nameCase(l.trim());
     out.push({ id: uid(6), n, f, l, pos, yr, ht, bio: "" });
   }
   return out;

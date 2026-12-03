@@ -48,7 +48,7 @@ async function readOnDevice(images, step) {
   for (let i = 0; i < images.length; i++) { step(`Reading page ${i + 1} of ${images.length} on this device…`); const r = await window.Tesseract.recognize(images[i], "eng"); text += "\n" + r.data.text; }
   // roster sheets often put the number after the name or use "#23"; normalise the common shapes
   const lines = text.split(/\n/).map((l) => l.replace(/[|_]/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean)
-    .map((l) => { const m = l.match(/^(.+?)\s+#?(\d{1,2})$/); return m && !/^\d/.test(l) ? `${m[2]} ${m[1]}` : l.replace(/^#/, ""); });
+    .map((l) => { const m = l.match(/^(.+?)\s+#?(\d{1,2})$/); return m && !/^[#\d]/.test(l) ? `${m[2]} ${m[1]}` : l; });
   return { team: "", mascot: "", players: parseRoster(lines.join("\n")), model: "device" };
 }
 
