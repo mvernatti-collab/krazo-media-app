@@ -16,6 +16,9 @@ Read every player on it. Return only JSON, no other text:
 {"team":"school name if shown","mascot":"mascot if shown","players":[{"n":"jersey number","f":"first name","l":"last name","pos":"position","yr":"grade","ht":"height"}]}
 Rules:
 - One entry per player. Skip coaches, managers, trainers and staff.
+- Rosters are often laid out in two or more columns, so one line of text can hold several players
+  (e.g. "#00 AVA FOWLKES      #15 KHENEDI PURLEY" is two players). Every number + name pair is its own player.
+- Write names in normal capitalization (AVA FOWLKES → Ava Fowlkes).
 - n is the jersey number as written (keep leading zeros like "00"). Leave it "" if none is shown.
 - Grade: use Fr, So, Jr or Sr (9th=Fr, 10th=So, 11th=Jr, 12th=Sr). Leave "" if not shown.
 - Height like 6-2. Position like G, F, C, PG, G/F. Leave fields "" when not shown; never guess.
@@ -36,6 +39,15 @@ function pullJson(text) {
   return JSON.parse(t.slice(a, b + 1));
 }
 const clean = (v) => String(v == null ? "" : v).trim().slice(0, 40);
+const nameCase = (s) => (/[a-z]/.test(s) || !/[A-Z]/.test(s) ? s : s.toLowerCase().replace(/(^|[\s\-'’.])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/(['’])([A-Z])(?=[a-z]?\b)/g, (m, a, b) => a + b.toLowerCase()));
+// Safety net for column layouts: if the model glued two players into one name
+// ("Ava Fowlkes #15 Khenedi Purley"), split them back out.
+function unglue(p) {
+  const full = `${p.f} ${p.l}`.trim();
+  if (!/#\s?\d{1,2}\s+[A-Za-z]|[A-Za-z]\s+\d{1,2}\s+[A-Za-z]+\s+[A-Za-z]/.test(full)) return [p];
+  const segs = (`#${p.n} ` + full).split(/\s+(?=#?\s?\d{1,2}\s+[A-Za-z])/);
+  return segs.map((s) => { const m = s.match(/^#?\s?(\d{1,2})\s+(\S+)\s*(.*)$/); return m ? { ...p, n: m[1], f: m[2], l: m[3] } : null; }).filter(Boolean);
+}
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -59,7 +71,8 @@ export default async function handler(req, res) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { lastErr = `${model}: ${r.status} ${(j.error && (j.error.message || j.error)) || ""}`; if (r.status === 401 || r.status === 403) break; continue; }
       const out = pullJson(j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content);
-      const players = (out.players || []).map((p) => ({ n: clean(p.n).replace(/^#/, ""), f: clean(p.f), l: clean(p.l), pos: clean(p.pos).toUpperCase(), yr: clean(p.yr), ht: clean(p.ht) })).filter((p) => p.n || p.f || p.l);
+      const players = (out.players || []).map((p) => ({ n: clean(p.n).replace(/^#/, ""), f: clean(p.f), l: clean(p.l), pos: clean(p.pos).toUpperCase(), yr: clean(p.yr), ht: clean(p.ht) })).filter((p) => p.n || p.f || p.l)
+        .flatMap(unglue).map((p) => ({ ...p, f: nameCase(p.f), l: nameCase(p.l) }));
       return res.status(200).json({ team: clean(out.team), mascot: clean(out.mascot), players, model });
     } catch (e) { lastErr = `${model}: ${e.message}`; }
   }
