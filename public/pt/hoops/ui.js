@@ -55,6 +55,7 @@ export function follow(p, on = {}, opts = {}) {
     const now = Date.now(); r.rx = now;
     if (r.sent) { const d = now - r.sent; if (slBase === null || d < slBase || now - slBaseAt > 60000) { slBase = d; slBaseAt = now; } r.lag = Math.min(1500, d - slBase) + 150; } else r.lag = 250;
     if (r.run === null && r.clock !== null && slPrev && slPrev.clock !== null && slPrev.q === r.q) r.run = r.clock < slPrev.clock ? true : r.clock > slPrev.clock ? false : now - slPrev.rx > 1500 ? false : slPrev.run;
+    if (r.clock === 0) r.run = false; // nothing left to run
     slPrev = r; return r;
   };
   const watch = (id) => {
