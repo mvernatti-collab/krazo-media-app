@@ -42,7 +42,7 @@ main{padding:10px;max-width:640px}
   <div class="tg3"><button data-sh="bug">Scorebug</button><button data-sh="spon">Sponsors</button><button id="clear">Clear all</button></div></div>
 <main id="app"><div class="muted">Loading…</div></main>
 <script type="module">
-import { PROGS, DOCS, CARDS, AUTO, write, listen, pack, unpack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, usSide, loadGames, seasonStats, per, HOLDS, holdMs, cardOn, secsLeft, toggleCard, expireGfx } from "/pt/hoops/hoops.js";
+import { PROGS, DOCS, CARDS, AUTO, write, listen, pack, unpack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, usSide, loadGames, seasonStats, per, HOLDS, holdMs, cardOn, secsLeft, toggleCard, expireGfx, OVERLAY_BUILD } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { $, urlProg, toast, follow } from "/pt/hoops/ui.js";
 const p = urlProg();
@@ -134,7 +134,7 @@ document.querySelector(".top").onclick = (e) => { const b = e.target.closest("bu
     gfx: (x) => { if (saving || (GF.v && x.v < GF.v)) return; GF = x; paint(); },
     sl: (x) => { SL = x; },
   }, { poll: 800 });
-  listen("hoops-status-" + p, (d) => { $("ovDot").className = "dot" + (d && Date.now() - d.alive < 15000 ? " ok" : ""); }, () => {}, 5000);
+  listen("hoops-status-" + p, (d) => { const up = d && Date.now() - d.alive < 15000, old = up && (d.ver || 0) < OVERLAY_BUILD; $("ovDot").className = "dot" + (up ? " ok" : ""); if (old && !window.__oldWarned) { window.__oldWarned = 1; toast("Overlay is an old version: reload it from the graphics page or in Production Truck", 6000); } }, () => {}, 5000);
   setInterval(() => { if (G && $("sc2") && G.status !== "final") { const v = view(G, D, SL, Date.now(), 0); $("sc2").textContent = `${qLabel(v.q)} ${fmtClock(v.ms)}`; } }, 500);
 })();
 </script>

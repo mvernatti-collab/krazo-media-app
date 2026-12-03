@@ -368,6 +368,8 @@ export function blankGfx() {
   };
 }
 // Auto timer: how long cards, player cards and lower thirds stay up (seconds, 0 = until cleared).
+// Bump with every overlay change; control pages warn when the running overlay is older.
+export const OVERLAY_BUILD = 46;
 export const HOLDS = [[6, "6s"], [10, "10s"], [15, "15s"], [20, "20s"], [30, "30s"], [0, "Stay up"]];
 export const holdMs = (g) => (g && g.hold != null ? +g.hold : 10) * 1000;
 export function cardOn(g, now = Date.now()) {

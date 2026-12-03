@@ -50,11 +50,11 @@ main{max-width:1400px}
 <main id="app"><div class="muted">Loading…</div></main>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx } from "/pt/hoops/hoops.js";
+import { PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx, OVERLAY_BUILD } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { $, QS, urlProg, toast, follow, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
-$("hd").innerHTML = HEAD("Graphics · " + PROGS[p].short, p, `<span id="stat" class="muted"><span class="dotx" id="ovDot"></span>Overlay</span>`, "gfx");
+$("hd").innerHTML = HEAD("Graphics · " + PROGS[p].short, p, `<span id="stat" class="muted"><span class="dotx" id="ovDot"></span><span id="ovTx">Overlay</span></span><button class="sm red" id="ovRl" style="display:none">Reload overlay</button>`, "gfx");
 let P = null, G = null, D = null, GF = fillGfx(null), SL = null, skew = null, ADS = [], SEASON = null;
 let side = "", picked = null, seenEv = null; const SUG = [];
 
@@ -250,7 +250,12 @@ async function makePng(kind) {
     sl: (x) => { SL = x; },
   });
   listen(DOCS.ads, (d) => { ADS = ((unpack(d) || {}).list) || []; paint(); }, () => {}, 6000);
-  listen("hoops-status-" + p, (d) => { $("ovDot").className = "dotx" + (d && Date.now() - d.alive < 15000 ? " ok" : ""); }, () => {}, 5000);
+  listen("hoops-status-" + p, (d) => {
+    const up = d && Date.now() - d.alive < 15000, old = up && (d.ver || 0) < OVERLAY_BUILD;
+    $("ovDot").className = "dotx" + (up ? " ok" : ""); $("ovTx").textContent = old ? "Overlay is an old version" : "Overlay"; $("ovTx").style.color = old ? "var(--red, #e5222a)" : "";
+    $("ovRl").style.display = old ? "" : "none";
+  }, () => {}, 5000);
+  $("ovRl").onclick = () => { set(() => (GF.rl = (GF.rl || 0) + 1)); toast("Reloading the overlay… if it stays old, refresh the HTML Embed in Production Truck", 5000); };
   setInterval(() => { if (G && $("sc2")) { const v = view(G, D, SL, Date.now(), skew ? skew.off() : 0); $("sc2").textContent = G.status === "final" ? "Final" : `${qLabel(v.q)} · ${fmtClock(v.ms)}${v.src === "board" ? " · scoreboard" : ""}`; } }, 500);
 })();
 </script>
