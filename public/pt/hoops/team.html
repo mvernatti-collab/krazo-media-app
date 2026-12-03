@@ -64,6 +64,8 @@
         <label class="f" style="flex:1 1 160px">Event (optional)<input id="gTitle" placeholder="e.g. Ozark Holiday Classic"></label>
         <button id="gAdd" class="red" style="align-self:flex-end">Add game</button>
       </div><datalist id="oppList"></datalist></div>
+    <div class="card row" style="align-items:center"><div style="flex:1"><b>Game scored somewhere else?</b><div class="muted" style="font-size:13px">Bring in a Press Row export (CSV or text box score): both teams' stats, quarter scores and the scoring order. Or use 📝 Enter stats on a game to type or paste a box score.</div></div>
+      <label class="btn" style="cursor:pointer">⬆ Import Press Row file<input type="file" id="prFile" accept=".csv,.txt,text/csv,text/plain" style="display:none"></label><button class="ghost" id="prPaste">Paste it</button></div>
     <div class="card" id="gList" style="padding:0"></div>
   </section>
   <section id="t-opps" style="display:none">
@@ -101,7 +103,7 @@
 <dialog id="dlg"></dialog>
 <dialog id="boxDlg" class="boxd"></dialog>
 <script type="module">
-import { baseProg, isTestProg, testOf, PROGS, PACKAGES, FONTS, DOCS, read, write, listen, unpack, pack, esc, uid, slug, loadProg, saveProg, parseRoster, sortRoster, playerName, newGame, usSide, other, boxLine, lineEmpty, parseBoxPaste, logoOf, imgSrc, saveImage, shrinkImage, csv, download, theme } from "/pt/hoops/hoops.js";
+import { baseProg, isTestProg, testOf, PROGS, PACKAGES, FONTS, DOCS, read, write, listen, unpack, pack, esc, uid, slug, loadProg, saveProg, parseRoster, sortRoster, playerName, newGame, derive, usSide, other, boxLine, lineEmpty, parseBoxPaste, logoOf, imgSrc, saveImage, shrinkImage, csv, download, theme } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { $, QS, urlProg, toast, busy, HEAD } from "/pt/hoops/ui.js";
@@ -221,12 +223,15 @@ function editGame(x) {
 const BCOLS = [["fgm", "FGM"], ["fga", "FGA"], ["tpm", "3PM"], ["tpa", "3PA"], ["ftm", "FTM"], ["fta", "FTA"], ["or", "OREB"], ["dr", "DREB"], ["as", "AST"], ["st", "STL"], ["bk", "BLK"], ["to", "TO"], ["pf", "PF"]];
 async function boxEntry(x) {
   let G = unpack(await read(DOCS.game(x.id)).catch(() => null));
-  if (G && (G.ev || []).length && !G.box && !confirm("This game already has plays scored live. Stats you type here are added on top of them. Keep going?")) return;
+  if (G && (G.ev || []).length && !G.box && !confirm("This game was scored live. The numbers you change here become its totals; the play by play stays as it was scored. Keep going?")) return;
   if (!G) G = newGame(P, x);
   const s = usSide(G), o = other(s);
   // everyone on the current roster, plus anyone already in this game
   const ros = sortRoster([...(G.t[s].roster || []), ...P.roster.filter((r) => !(G.t[s].roster || []).some((g) => g.id === r.id))]);
-  const old = (G.box && G.box[s]) || {}, fin = G.fin || {}, fq = G.fq || { h: [], a: [] };
+  // the table shows each player's full line (plays + typed); saving keeps the plays and types the difference
+  const EV = derive({ ...G, box: null, fin: null, fq: null }).P[s], CUR = derive({ ...G, fin: null }).P[s];
+  const old = {}; for (const id of Object.keys(CUR)) if (Object.values(CUR[id]).some((v) => v)) old[id] = CUR[id];
+  const fin = G.fin || {}, fq = G.fq || { h: [], a: [] };
   const d = $("boxDlg"), v = (n) => (n ? n : "");
   const qs = ["Q1", "Q2", "Q3", "Q4", "OT"];
   d.innerHTML = `<div class="row" style="align-items:flex-start"><div style="flex:1"><div class="H" style="font-size:26px">Enter stats</div>
@@ -289,7 +294,13 @@ async function boxEntry(x) {
   $("bOk").onclick = async (e) => {
     const { T, bad } = totals(); if (bad) return;
     const lines = {};
-    d.querySelectorAll("#bRows tr").forEach((tr) => { const L = boxLine(rowLine(tr)); const typed = +tr.querySelector('[data-k="pts"]').value || 0; if (!L.fgm && !L.ftm && typed) L.pts = typed; if (!lineEmpty(L)) lines[tr.dataset.id] = L; });
+    let under = [];
+    d.querySelectorAll("#bRows tr").forEach((tr) => {
+      const L = boxLine(rowLine(tr)); const typed = +tr.querySelector('[data-k="pts"]').value || 0; if (!L.fgm && !L.ftm && typed) L.pts = typed;
+      const E = EV[tr.dataset.id]; if (E) for (const k of Object.keys(L)) { L[k] -= E[k] || 0; if (L[k] < 0) { under.push(tr.children[1].textContent); L[k] = 0; } }
+      if (!lineEmpty(L)) lines[tr.dataset.id] = L;
+    });
+    if (under.length) return ($("bErr").textContent = `Can't go below what the play by play already has: ${[...new Set(under)].join(", ")}. Fix those plays in the scorer instead.`);
     const us = $("bUs").value.trim() === "" ? T.pts || 0 : +$("bUs").value, them = +$("bThem").value;
     if ($("bThem").value.trim() === "") return ($("bErr").textContent = `Add ${G.t[o].name}'s score.`);
     if (!Object.keys(lines).length && !confirm("No player stats were typed. Save just the final score?")) return;
@@ -305,6 +316,47 @@ async function boxEntry(x) {
     } catch (err) { busy(e.target, false); return ($("bErr").textContent = "Couldn't save: " + (err.message || err)); }
     close(); paintSchedule(); toast(`Saved: ${us}-${them}. It's in the season stats now.`, 3000);
   };
+}
+
+// ---- Press Row import ----
+$("prFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) prImport(await f.text(), f.name); };
+$("prPaste").onclick = () => {
+  const d = $("dlg");
+  d.innerHTML = `<div class="H" style="font-size:24px">Paste a Press Row box score</div><p class="sub">Open the CSV or the text box score, select all, copy, and paste it here.</p>
+    <textarea id="prTx" style="width:100%;min-height:220px;font:12px ui-monospace,Menlo,monospace"></textarea>
+    <div class="row" style="margin-top:8px"><div class="sp"></div><button class="ghost" id="prX">Cancel</button><button class="red" id="prGo">Next</button></div>`;
+  d.showModal(); $("prX").onclick = () => d.close(); $("prGo").onclick = () => { const t = $("prTx").value; d.close(); prImport(t, ""); };
+};
+async function prImport(text, name) {
+  const M = await import("/pt/hoops/primport.js");
+  let R; try { R = M.parsePressRow(text, name); } catch (err) { return alert(err.message); }
+  if (!R.date) R.date = prompt("What date was this game? (YYYY-MM-DD)", new Date().toISOString().slice(0, 10)) || "";
+  let usIdx = M.ourIndex(R, P); if (usIdx < 0) usIdx = 1;
+  const d = $("dlg");
+  const draw = async () => {
+    const plan = await M.planImport(p, R, usIdx), them = R.teams[1 - usIdx], us = R.teams[usIdx];
+    const live = plan.existing && (plan.existing.ev || []).length && plan.existing.src !== "pressrow";
+    d.innerHTML = `<div class="H" style="font-size:24px">Import from Press Row</div>
+      <div class="card" style="margin:10px 0"><b style="font-size:18px">${esc(R.teams[0].name)} ${R.teams[0].score} · ${esc(R.teams[1].name)} ${R.teams[1].score}</b>
+        <div class="muted">${esc(R.date || "no date")} · ${R.teams[1].name ? esc(R.teams[1].name) + " at home" : ""} · ${R.plays.length} scoring plays</div></div>
+      <div class="row"><span class="muted">Our team:</span>${R.teams.map((t, i) => `<label style="margin-right:12px"><input type="radio" name="prUs" value="${i}" ${i === usIdx ? "checked" : ""}> ${esc(t.name)}</label>`).join("")}</div>
+      <ul style="margin:10px 0 0 18px;padding:0;line-height:1.6">
+        <li>${plan.entry ? `Fills in the <b>${esc(plan.entry.opp)}</b> game on ${esc(plan.entry.date)} from your schedule.` : `Adds a new game: ${usIdx === 1 ? "vs" : "at"} <b>${esc(them.name)}</b>, ${esc(R.date)}.`}</li>
+        <li>${us.players ? us.players.length : 0} of our players${plan.usM.added.length ? `. <b>New to the roster:</b> ${plan.usM.added.map((x) => "#" + esc(x.n) + " " + esc(x.f + " " + x.l)).join(", ")}` : ", all matched to the roster"}.</li>
+        <li>${them.players ? them.players.length : 0} ${esc(them.name)} players saved to the opponent's roster${plan.thM.added.length ? ` (${plan.thM.added.length} new)` : ""}.</li>
+        ${R.notes ? `<li class="muted">${esc(R.notes)}</li>` : ""}</ul>
+      ${live ? `<p class="err">This game already has plays scored live here. Importing replaces them.</p>` : plan.existing && plan.existing.status === "final" ? `<p class="sub">This game already has stats. Importing replaces them.</p>` : ""}
+      <div class="row" style="margin-top:10px"><div class="sp"></div><button class="ghost" id="prX">Cancel</button><button class="red" id="prOk">Import</button></div>`;
+    if (!d.open) d.showModal();
+    d.querySelectorAll('[name="prUs"]').forEach((r) => (r.onchange = () => { usIdx = +r.value; draw(); }));
+    $("prX").onclick = () => d.close();
+    $("prOk").onclick = async (e) => {
+      busy(e.target, true);
+      try { const r = await M.saveImport(plan); P = await loadProg(p); d.close(); paintSchedule(); paintRoster && paintRoster(); paintOpps(); toast(`Imported: ${r.entry.us}-${r.entry.them} ${r.entry.res}.` + (r.playsKept ? "" : " The scoring list didn't match the box score, so only the box score came in."), 4000); }
+      catch (err) { busy(e.target, false); alert("Import failed: " + (err.message || err)); }
+    };
+  };
+  draw();
 }
 
 // ---- opponents ----
