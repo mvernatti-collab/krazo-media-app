@@ -50,7 +50,7 @@ main{max-width:1400px}
 <main id="app"><div class="muted">Loading…</div></main>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx } from "/pt/hoops/hoops.js";
+import { evTime, PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { $, QS, urlProg, toast, follow, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
@@ -226,7 +226,7 @@ function onEvents() {
     for (const t of triggers(G, Dk, e)) {
       const mode = GF.pause ? "ask" : GF.auto[t.kind] || "auto"; if (mode === "off") continue;
       if (t.kind === "score" && mode === "auto") continue; // too frequent to list
-      SUG.unshift({ t, mode, txt: sugText(t), when: `${qLabel(e.q)} ${fmtClock(e.c || 0)}` });
+      SUG.unshift({ t, mode, txt: sugText(t), when: `${qLabel(e.q)} ${evTime(e)}` });
     }
   }
   SUG.length = Math.min(SUG.length, 30); paintSug();

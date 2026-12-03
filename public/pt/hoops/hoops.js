@@ -143,6 +143,8 @@ export const qLabel = (q) => (q <= 4 ? "Q" + q : q === 5 ? "OT" : "OT" + (q - 4)
 export const qLong = (q) => (q <= 4 ? ["1st", "2nd", "3rd", "4th"][q - 1] + " quarter" : q === 5 ? "Overtime" : (q - 4) + "OT");
 export const periodLen = (G, q) => (q <= 4 ? G.qlen || QLEN : G.otlen || OTLEN);
 export function clockLeft(c, now = Date.now()) { if (!c) return 0; return c.run ? Math.max(0, c.ms - Math.max(0, now - c.at)) : Math.max(0, c.ms); }
+// Plays imported without a clock (Press Row text/CSV) show no time.
+export const evTime = (e) => (e.c == null ? "" : fmtClock(e.c));
 export function fmtClock(ms) {
   if (ms < 60000) { const t = Math.floor(ms / 100) / 10; return t.toFixed(1); }
   const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -440,6 +442,6 @@ export function gameCsv(G) {
     rows.push(boxRow(null, D.T[s]).map((v, i) => (i === 1 ? "Totals" : v))); rows.push([]);
   }
   rows.push(["Play by play"]); rows.push(["Qtr", "Clock", "Event", G.t.h.short, G.t.a.short]);
-  for (const e of D.list) rows.push([qLabel(e.q), fmtClock(e.c || 0), evText(G, e), e.h, e.a]);
+  for (const e of D.list) rows.push([qLabel(e.q), evTime(e), evText(G, e), e.h, e.a]);
   return csv(rows);
 }

@@ -42,7 +42,7 @@ main{padding:10px;max-width:640px}
   <div class="tg3"><button data-sh="bug">Scorebug</button><button data-sh="spon">Sponsors</button><button id="clear">Clear all</button></div></div>
 <main id="app"><div class="muted">Loading…</div></main>
 <script type="module">
-import { PROGS, DOCS, CARDS, AUTO, write, listen, pack, unpack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, usSide, loadGames, seasonStats, per, HOLDS, holdMs, cardOn, secsLeft, toggleCard, expireGfx } from "/pt/hoops/hoops.js";
+import { evTime, PROGS, DOCS, CARDS, AUTO, write, listen, pack, unpack, esc, derive, view, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, usSide, loadGames, seasonStats, per, HOLDS, holdMs, cardOn, secsLeft, toggleCard, expireGfx } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { $, urlProg, toast, follow } from "/pt/hoops/ui.js";
 const p = urlProg();
@@ -118,7 +118,7 @@ function onEvents() {
     for (const t of triggers(G, Dk, e)) {
       const m = GF.pause ? "ask" : GF.auto[t.kind] || "auto"; if (m === "off" || (t.kind === "score" && m === "auto")) continue;
       const pl = t.p ? findPlayer(G, t.s, t.p) : null, nm = pl ? `#${pl.n} ${shortName(pl)}` : G.t[t.s].short;
-      SUG.unshift({ t, mode: m, when: `${qLabel(e.q)} ${fmtClock(e.c || 0)}`, txt: { three: `Three by ${nm}`, score: `${nm} scores`, mile: `${nm}: ${t.n} points`, run: `${G.t[t.s].short} ${t.n}-0 run`, foul: `${nm}: ${t.n} fouls`, tm: `Timeout ${G.t[t.s].short}` }[t.kind] });
+      SUG.unshift({ t, mode: m, when: `${qLabel(e.q)} ${evTime(e)}`, txt: { three: `Three by ${nm}`, score: `${nm} scores`, mile: `${nm}: ${t.n} points`, run: `${G.t[t.s].short} ${t.n}-0 run`, foul: `${nm}: ${t.n} fouls`, tm: `Timeout ${G.t[t.s].short}` }[t.kind] });
     }
   }
   SUG.length = Math.min(SUG.length, 20); paintSug();
