@@ -101,9 +101,16 @@ small{color:#a3a3ad}
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); $("sent").textContent = "Sent " + new Date().toLocaleTimeString(); })
       .catch(function (e) { $("sent").textContent = "Couldn't send: " + e.message; });
   }
+  // Trackwrestling's MatsideServer never answers a request that hits an error, and the browser
+  // only keeps 6 connections per address. Without a time limit, a few stuck requests used up all
+  // 6 and the bridge waited forever. Every read now gives up after 1.5 s and the next one goes out.
   function get(fn) {
-    return fetch("http://" + host() + ":6060/tw?function=" + fn + "&r=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.text(); })
-      .then(function (t) { t = (t || "").trim(); return t ? JSON.parse(t) : null; });
+    var ac = window.AbortController ? new AbortController() : null;
+    var kill = setTimeout(function () { if (ac) ac.abort(); }, 1500);
+    return fetch("http://" + host() + ":6060/tw?function=" + fn + "&r=" + Date.now(), { cache: "no-store", signal: ac ? ac.signal : undefined })
+      .then(function (r) { return r.text(); })
+      .then(function (t) { clearTimeout(kill); t = (t || "").trim(); return t ? JSON.parse(t) : null; },
+            function (e) { clearTimeout(kill); throw (e && e.name === "AbortError") ? new Error("no answer in 1.5 s") : e; });
   }
   function perLabel(n) {
     n = String(n || "");
@@ -129,6 +136,7 @@ small{color:#a3a3ad}
     if (!run) return;
     var t0 = Date.now();
     get("getCurrentTimer").then(function (T) {
+      if (fails >= 3) log("Controller is answering again.");
       okAt = Date.now(); fails = 0; $("lag").textContent = "Controller answered in " + (okAt - t0) + " ms";
       if (!T) { setSt("warn", "No match loaded"); return; }
       var cm = T.currentMatch || {};
@@ -137,8 +145,8 @@ small{color:#a3a3ad}
       return p.then(function () { push(T); });
     }).catch(function (e) {
       fails++;
-      if (fails === 3) { setSt("bad", "Can't reach controller"); log("Can't reach http://" + host() + ":6060. Is MatsideServer.bat running? (" + e.message + ")"); }
-    }).then(function () { if (run) timer = setTimeout(tick, 150); });
+      if (fails === 3) { setSt("bad", "Can't reach controller"); log("Can't reach http://" + host() + ":6060 (" + e.message + "). Is the MatsideServer window open? If you clicked inside it, press Esc in that window. Still trying…"); }
+    }).then(function () { if (run) timer = setTimeout(tick, fails >= 3 ? 1000 : 250); });
   }
   function push(T) {
     var now = Date.now(), c = clockNow(T, now), M = match || {}, A = M.athletes || [];
