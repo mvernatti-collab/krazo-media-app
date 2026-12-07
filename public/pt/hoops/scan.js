@@ -6,6 +6,7 @@ import { esc, uid, parseRoster } from "/pt/hoops/hoops.js";
 const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs";
 const PDFJS_WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs";
 const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+const SHEETJS = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
 const MAX = 1800;
 
 function toJpeg(src, w, h) {
@@ -35,13 +36,51 @@ async function toImages(files) {
   for (const f of files) { if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) out.push(...(await pdfFile(f))); else out.push(await imageFile(f)); }
   return out.slice(0, 6);
 }
+// ---- spreadsheets (.xlsx, .xls, .csv): read the cells directly, no scanning needed ----
+const isSheet = (f) => /\.(xlsx|xlsm|xls|csv|ods)$/i.test(f.name) || /spreadsheet|excel|csv/i.test(f.type);
+const GRADE = { "9": "Fr", "10": "So", "11": "Jr", "12": "Sr", fr: "Fr", so: "So", jr: "Jr", sr: "Sr", freshman: "Fr", sophomore: "So", junior: "Jr", senior: "Sr" };
+const cell = (v) => String(v == null ? "" : v).replace(/\s+/g, " ").trim();
+function grade(v) { const k = cell(v).toLowerCase().replace(/(st|nd|rd|th|\.)$/, ""); return GRADE[k] || cell(v); }
+function height(v) { const t = cell(v); const m = t.match(/^(\d)\s*['’ -]\s*(\d{1,2})/); return m ? m[1] + "-" + m[2] : t; }
+function splitName(t) { t = cell(t); if (t.includes(",")) { const [l, f] = t.split(",").map(cell); return [f, l]; } const w = t.split(" "); return [w.shift() || "", w.join(" ")]; }
+// One sheet can hold several tables (a header row, players, a blank or coach line, another header…).
+function playersFromRows(rows) {
+  const out = []; let H = null;
+  for (const r of rows) {
+    const c = r.map(cell), low = c.map((x) => x.toLowerCase());
+    const ni = low.findIndex((x) => /^(number|no\.?|#|num|jersey)$/.test(x)), mi = low.findIndex((x) => /name/.test(x));
+    if (mi >= 0 && (ni >= 0 || low.some((x) => /^(year|yr|grade|class|height|ht|pos|position)$/.test(x)))) {
+      const at = (re) => low.findIndex((x) => re.test(x));
+      const fi = at(/^first/), li = at(/^last/);
+      H = { n: ni, name: mi, f: fi, l: li, yr: at(/^(year|yr|grade|class)$/), ht: at(/^(height|ht)$/), pos: at(/^(pos|position)$/) };
+      // "Name" over two columns (first | last) when the next header cell is blank
+      if (H.f < 0 && H.l < 0 && !c[mi + 1]) { H.f = mi; H.l = mi + 1; }
+      continue;
+    }
+    if (!H) continue;
+    const num = H.n >= 0 ? c[H.n].replace(/^#\s*/, "") : "";
+    if (/coach|manager|trainer|statistician/i.test(c.join(" "))) continue;
+    let f = "", l = "";
+    if (H.f >= 0 && H.l >= 0) { f = c[H.f]; l = c[H.l]; } else { [f, l] = splitName(c[H.name]); }
+    if (!f && !l) continue;
+    if (num && !/^\d{1,2}$/.test(num) && num !== "00") continue;
+    out.push({ n: num, f, l, pos: H.pos >= 0 ? c[H.pos].toUpperCase() : "", yr: H.yr >= 0 ? grade(c[H.yr]) : "", ht: H.ht >= 0 ? height(c[H.ht]) : "" });
+  }
+  return out;
+}
+async function readSheets(file) {
+  await loadScript(SHEETJS, "XLSX");
+  const wb = window.XLSX.read(await file.arrayBuffer(), { type: "array" });
+  return wb.SheetNames.map((name) => ({ name, players: playersFromRows(window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, blankrows: false, defval: "" })) })).filter((x) => x.players.length);
+}
+
 async function readWithAi(images, sport) {
   const r = await fetch("/api/roster-scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ images, sport }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.message || "HTTP " + r.status);
   return j;
 }
-function loadScript(src) { return new Promise((ok, no) => { if (window.Tesseract) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("Couldn't load the text reader")); document.head.appendChild(s); }); }
+function loadScript(src, glob = "Tesseract") { return new Promise((ok, no) => { if (window[glob]) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("Couldn't load the text reader")); document.head.appendChild(s); }); }
 async function readOnDevice(images, step) {
   await loadScript(TESSERACT);
   let text = "";
@@ -75,20 +114,35 @@ export function openScan(opts = {}) {
     d.innerHTML = `<div class="row"><div class="H" style="font-size:26px;flex:1">${esc(opts.title || "Scan a roster")}</div><button class="ghost" data-x>Close</button></div>
       <p class="sub">Take a picture of the roster sheet or program, or pick a screenshot or PDF. You'll check every player before anything is saved.</p>
       <div class="pick"><label><b>📷</b>Take a photo<span>Hold it flat, fill the frame</span><input type="file" accept="image/*" capture="environment" hidden data-f></label>
-        <label><b>📄</b>Photo, screenshot or PDF<span>Up to 4 PDF pages or 6 photos</span><input type="file" accept="image/*,application/pdf" multiple hidden data-f></label></div>
+        <label><b>📄</b>Photo, screenshot or PDF<span>Up to 4 PDF pages or 6 photos</span><input type="file" accept="image/*,application/pdf" multiple hidden data-f></label>
+        <label style="grid-column:1/-1;padding:14px 10px"><b>📊</b>Spreadsheet (Excel or CSV)<span>Best: read exactly, no scanning. Each tab can be its own team (Varsity, JV…)</span><input type="file" accept=".xlsx,.xls,.xlsm,.csv,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden data-f></label></div>
       <div class="err">${esc(msg)}</div>`;
     d.querySelector("[data-x]").onclick = close;
     d.querySelectorAll("[data-f]").forEach((i) => (i.onchange = () => i.files.length && run([...i.files])));
   };
   const step = (t, thumbs = []) => { d.innerHTML = `<div class="H" style="font-size:26px">${esc(opts.title || "Scan a roster")}</div><div class="thumbs">${thumbs.map((s) => `<img src="${s}" alt="">`).join("")}</div><p><span class="spin"></span>${esc(t)}</p>`; };
   async function run(files) {
+    const sh = files.find(isSheet);
+    if (sh) {
+      let tabs;
+      try { step("Reading the spreadsheet…"); tabs = await readSheets(sh); } catch (e) { return pick("Couldn't read that spreadsheet: " + e.message); }
+      if (!tabs.length) return pick("No players found in that spreadsheet. It needs a header row with Number and Name.");
+      const use = (t) => { info = { team: "", mascot: "" }; rows = t.players.map((p) => ({ id: uid(6), ...p, bio: "", on: true })); review(tabs.length > 1 ? `From the "${t.name}" tab.` : "", []); };
+      if (tabs.length === 1) return use(tabs[0]);
+      d.innerHTML = `<div class="row"><div class="H" style="font-size:26px;flex:1">Which tab?</div><button class="ghost" data-x>Cancel</button></div>
+        <p class="sub">${esc(sh.name)} has more than one roster. Pick the one for this team.</p>
+        <div class="pick">${tabs.map((t, i) => `<label data-tab="${i}"><b>📋</b>${esc(t.name.trim())}<span>${t.players.length} players · ${esc(t.players.slice(0, 3).map((p) => p.f + " " + p.l).join(", "))}…</span></label>`).join("")}</div>`;
+      d.querySelector("[data-x]").onclick = close;
+      d.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => use(tabs[+b.dataset.tab])));
+      return;
+    }
     let images;
     try { step("Getting the pages ready…"); images = await toImages(files); } catch (e) { return pick(e.message); }
     if (!images.length) return pick("No pages found.");
     let res, note = "";
     try { step("Reading the roster…", images); res = await readWithAi(images, opts.sport || "basketball"); }
     catch (e) {
-      try { res = await readOnDevice(images, (t) => step(t, images)); note = "The AI reader isn't available, so this was read on the iPad. It's less accurate. Check every line."; }
+      try { res = await readOnDevice(images, (t) => step(t, images)); note = "The AI reader isn't available (" + e.message + "), so this was read on this device. It's less accurate. Check every line, or use the spreadsheet if you have one."; }
       catch (e2) { return pick("Couldn't read it: " + e.message); }
     }
     info = { team: res.team || "", mascot: res.mascot || "" };
@@ -99,7 +153,7 @@ export function openScan(opts = {}) {
     const nums = rows.map((r) => r.n).filter(Boolean), dup = new Set(nums.filter((n, i) => nums.indexOf(n) !== i));
     d.innerHTML = `<div class="row"><div class="H" style="font-size:26px;flex:1">Check the roster</div><button class="ghost" data-x>Cancel</button></div>
       ${info.team ? `<p class="sub">Read as <b>${esc(info.team)}</b>${info.mascot ? " " + esc(info.mascot) : ""}</p>` : ""}${note ? `<p class="err">${esc(note)}</p>` : ""}
-      <div class="thumbs">${images.map((s) => `<img src="${s}" alt="">`).join("")}</div>
+      ${images.length ? `<div class="thumbs">${images.map((s) => `<img src="${s}" alt="">`).join("")}</div>` : ""}
       <div class="scroll" style="max-height:52vh;overflow:auto"><table class="t"><tr><th></th><th>#</th><th>First</th><th>Last</th><th>Pos</th><th>Yr</th><th>Ht</th></tr>
       ${rows.map((r, i) => `<tr data-i="${i}"><td><input type="checkbox" data-k="on" ${r.on ? "checked" : ""} style="width:auto"></td><td><input class="num" data-k="n" value="${esc(r.n)}" inputmode="numeric" ${dup.has(r.n) || !r.n ? 'style="border-color:#f59e0b"' : ""}></td><td><input data-k="f" value="${esc(r.f)}"></td><td><input data-k="l" value="${esc(r.l)}"></td><td><input class="sm" data-k="pos" value="${esc(r.pos)}"></td><td><input class="sm" data-k="yr" value="${esc(r.yr)}"></td><td><input class="sm" data-k="ht" value="${esc(r.ht)}"></td></tr>`).join("")}
       </table></div>
