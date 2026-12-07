@@ -29,6 +29,9 @@ export function heldRoles(p, codes) {
     if (k === c) ls.set(`krazo-hp-${p}-${r}`, c);
     if (ls.get(`krazo-hp-${p}-${r}`) === c) out.add(r);
   }
+  // Coaches signed in on the crew site (krazomedia.com/crew) get the team page only:
+  // roster, schedule and imports, but not the scorer, graphics or announcer pages.
+  if (codes && codes.coach && ls.get(`krazo-hp-${p}-team`) === codes.coach) out.add("team");
   return out;
 }
 // ---- People: their own name + PIN, with only the pages you give them ----
@@ -70,11 +73,11 @@ export async function access(p) {
   if (roles.has("coach")) return { director: false, person: me, coach: true, roles: ALL() };
   return { director: false, person: me, roles };
 }
-export const can = (acc, role) => acc.director || acc.roles.has("coach") || acc.roles.has(role);
+export const can = (acc, role) => acc.director || acc.roles.has("coach") || acc.roles.has(role) || (role === "coach" && acc.roles.has("team"));
 // Resolve when the page may be used. Returns { director, coach, roles }.
 export async function gate(p, role, title) {
   let acc = await access(p);
-  if (acc.setup || can(acc, role)) return { ...acc, coach: acc.director || acc.roles.has("coach") };
+  if (acc.setup || can(acc, role)) return { ...acc, coach: acc.director || acc.roles.has("coach") || (role === "coach" && acc.roles.has("team")) };
   const A = await loadAccess();
   for (;;) {
     const who = await pinScreen(A, title || ROLES[role] || "Basketball", PROGS[p].label);

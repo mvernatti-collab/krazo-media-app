@@ -10,7 +10,7 @@ import { db } from "../firebase";
 export const HOOPS = { boys: "Boys basketball", girls: "Girls basketball" };
 export const PROGRAMS = { ...HOOPS, wrestling: "Wrestling" };
 const WR_ROLES = ["score", "clock", "gfx", "design"];
-const HP_ROLES = ["coach", "score", "gfx", "ann"];
+const HP_ROLES = ["coach", "team", "score", "gfx", "ann"];
 
 const ls = {
   set: (k, v) => { try { if (v) localStorage.setItem(k, v); } catch {} },
@@ -37,9 +37,11 @@ export async function grantBroadcast(role, programs = []) {
   if (role === "director") { ls.set("krazo-wr-dir", C.wrestle.pin); return C; }
   const hoops = role === "coach" ? programs.filter((p) => HOOPS[p]) : Object.keys(HOOPS);
   for (const p of hoops) {
-    for (const r of role === "coach" ? ["coach"] : ["score", "gfx", "ann"]) ls.set(`krazo-hp-${p}-${r}`, C[p][r]);
+    // Coaches get the team page only ("team" key, checked against the coach code in access.js).
+    if (role === "coach") ls.set(`krazo-hp-${p}-team`, C[p].coach);
+    else for (const r of ["score", "gfx", "ann"]) ls.set(`krazo-hp-${p}-${r}`, C[p][r]);
   }
-  if (role === "crew" || programs.includes("wrestling")) for (const r of WR_ROLES) ls.set("krazo-wr-" + r, C.wrestle[r]);
+  if (role === "crew") for (const r of WR_ROLES) ls.set("krazo-wr-" + r, C.wrestle[r]);
   return C;
 }
 

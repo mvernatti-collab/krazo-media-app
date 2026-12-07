@@ -59,6 +59,9 @@ section { margin-top: 44px; }
 .tm .s { font: 400 42px/1 var(--disp); font-variant-numeric: tabular-nums; }
 .board .st { font: 700 15px var(--cond); color: var(--mute); text-transform: uppercase; letter-spacing: .08em; padding-top: 4px; }
 
+.player { margin-top: 20px; aspect-ratio: 16/9; width: 100%; border-radius: 14px; overflow: hidden; background: #000; border: 1px solid var(--line); }
+.player iframe { width: 100%; height: 100%; border: 0; display: block; }
+
 /* quick tiles */
 .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
 .quick a { text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
