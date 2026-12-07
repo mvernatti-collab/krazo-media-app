@@ -59,6 +59,20 @@ document.addEventListener("click", (e) => {
   const c = e.target.closest("[data-f]"); if (c) { S.filter = c.dataset.f; paintSchedule(); }
 });
 
+// YouTube links can play right on the page; anything else (Hudl, etc.) opens in a new tab.
+function embedOf(u) {
+  const id = ytId(u);
+  return id ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1` : "";
+}
+function setPlayer(src) {
+  const el = $("player");
+  if (!src) { if (!el.hidden) { el.hidden = true; el.innerHTML = ""; } return; }
+  if (el.dataset.src === src && !el.hidden) return; // don't restart the video every second
+  el.dataset.src = src; el.hidden = false;
+  el.innerHTML = `<iframe src="${esc(src)}" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+}
+const noLink = `<span class="btn" style="opacity:.6;cursor:default">Stream link posted at game time</span>`;
+
 // ---------- hero ----------
 let countTo = null;
 function liveHoops() {
@@ -75,7 +89,7 @@ function paintHero() {
   const L = liveHoops(), H = S.H;
   const live = (S.streams || []).find((s) => s.status === "live" && isBroadcast(s));
   const next = upcoming()[0];
-  let kick = "", head = "", sub = "", btns = [], board = "", target = null, isLive = false;
+  let kick = "", head = "", sub = "", btns = [], board = "", target = null, isLive = false, play = "";
 
   if (L) {
     isLive = L.G.status !== "pre";
@@ -86,19 +100,21 @@ function paintHero() {
     const row = (k) => `<div class="tm"><span class="ph" style="background:${esc(L.G.t[k].color || "#333")}">${esc(L.G.t[k].short || "")}</span><span class="n">${esc(L.G.t[k].name)}</span><span class="s">${L.D[k]}</span></div>`;
     board = row("h") + row("a") + `<div class="st">${L.G.status === "pre" ? "Starting soon" : H.qLabel(L.G.q) + " · " + H.fmtClock(H.clockLeft(L.G.clock))}</div>`;
     const w = watchOf(match);
-    if (w) btns.push(`<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch live</a>`);
+    btns.push(w ? `<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch live</a>` : noLink);
+    play = embedOf(w);
     btns.push(`<a class="btn" href="/pt/hoops/live.html?p=${L.p}&g=${encodeURIComponent(L.G.id)}">Box score + play by play</a>`);
   } else if (live) {
     isLive = true; kick = "Live now"; head = title(live); sub = esc(vsLine(live));
     const w = watchOf(live);
-    btns.push(w ? `<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch live</a>` : `<span class="btn">Stream link coming soon</span>`);
+    btns.push(w ? `<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch live</a>` : noLink);
+    play = embedOf(w);
   } else if (next) {
     const today = sameDay(next.d, now);
     kick = today ? "Tonight" : "Next broadcast";
     head = title(next.s); sub = `${esc(vsLine(next.s))} · ${today ? "Today" : fmtDay(next.d)}${next.s.time && next.s.time !== "TBA" ? " · " + esc(next.s.time) : ""}`;
     if (next.d.timed && next.d > now) target = next.d;
     const w = watchOf(next.s);
-    if (w) btns.push(`<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch ${today ? "live" : "here"}</a>`);
+    btns.push(w ? `<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch ${today ? "live" : "here"}</a>` : noLink);
     btns.push(`<button class="btn" data-cal="${esc(next.s.id)}">+ Add to calendar</button>`);
   } else if (S.streams) {
     kick = "Off air"; head = "No broadcasts scheduled"; sub = "Check back soon, or catch a replay below.";
@@ -110,7 +126,9 @@ function paintHero() {
   $("heroTitle").textContent = head;
   $("heroSub").innerHTML = sub;
   $("heroBoard").hidden = !board; $("heroBoard").innerHTML = board;
-  $("heroBtns").innerHTML = btns.join("");
+  const html = btns.join("");
+  if ($("heroBtns").innerHTML !== html) $("heroBtns").innerHTML = html;
+  setPlayer(play);
   countTo = target; paintCount();
 }
 function paintCount() {
@@ -204,7 +222,7 @@ try {
 if (new URLSearchParams(location.search).has("demo")) {
   const t = new Date(), m = (d) => new Date(t.getFullYear(), t.getMonth(), t.getDate() + d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   S.streams = [
-    { id: "d1", sportKey: "Basketball (Boys)", opponent: "vs Capital City", site: "Home", date: m(0), time: "7:30 PM", status: "upcoming" },
+    { id: "d1", sportKey: "Basketball (Boys)", opponent: "vs Capital City", site: "Home", date: m(0), time: "7:30 PM", status: new URLSearchParams(location.search).get("demo") === "live" ? "live" : "upcoming", watchUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
     { id: "d2", sportKey: "Wrestling", opponent: "vs Nixa (Senior Night)", site: "Home", date: m(2), time: "6:00 PM", status: "upcoming" },
     { id: "d3", sportKey: "Basketball (Girls)", opponent: "vs Republic", site: "Home", date: m(4), time: "6:00 PM", status: "upcoming" },
     { id: "d4", sportKey: "Basketball (Boys)", opponent: "vs Kickapoo", site: "Home", date: m(-3), time: "7:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
