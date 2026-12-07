@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0f">
+<title>Scorebug look · Krazo Basketball</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;700&family=Bebas+Neue&family=Teko:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pt/hoops/hoops.css">
+<script>try{var m=localStorage.getItem("krazo-hoops-theme");if(m==="light"||(m==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.classList.add("light")}catch(e){}</script>
+<style>
+.lk{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:14px;align-items:start}
+@media (max-width:980px){.lk{grid-template-columns:1fr}}
+.stagebox{position:sticky;top:70px}
+.pv{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#1a1a1f}
+.pv.chk{background-color:#2a2a30;background-image:linear-gradient(45deg,#33333a 25%,transparent 25%,transparent 75%,#33333a 75%),linear-gradient(45deg,#33333a 25%,transparent 25%,transparent 75%,#33333a 75%);background-size:32px 32px;background-position:0 0,16px 16px}
+.pv iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;background:transparent}
+.pvbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--mute)}
+.posg{display:grid;grid-template-columns:repeat(3,52px);gap:5px}
+.posg button{padding:10px 0;font-size:14px}
+.posg button.on{background:#fff;color:#000}
+.pk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pk button{display:flex;align-items:center;gap:10px;text-align:left;padding:10px}
+.pk button.on{outline:2px solid #fff;outline-offset:1px}
+.pk .sw{display:flex;border-radius:6px;overflow:hidden;flex:none}
+.pk .sw i{display:block;width:12px;height:28px}
+.f2{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.f2 label.f{min-width:90px}
+.dirty{color:var(--warn);font-weight:700;display:none}
+.savebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="hd"></div>
+<main>
+  <p class="sub" style="margin-top:0">Set the scorebug's look and spot before game day. Every new game starts with it. The graphics director can still change it for one game, and "Use the program default look" on the Graphics page brings it back.</p>
+  <div class="lk">
+    <div class="stagebox">
+      <div class="pv chk" id="pv"><iframe id="pvf" title="Scorebug preview"></iframe></div>
+      <div class="pvbar"><span>Preview with a made-up game · not on the stream</span><div class="sp"></div>
+        <label><input type="checkbox" id="pvBg"> Gym photo behind</label></div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="lbl">Starting look</div>
+        <div class="pk" id="pk"></div>
+      </div>
+      <div class="card">
+        <div class="lbl">Colors + font</div>
+        <div class="f2">
+          <label class="f">Accent<input type="color" id="acc"></label>
+          <label class="f">Panels<input type="color" id="dark"></label>
+          <label class="f">Text<input type="color" id="text"></label>
+          <label class="f" style="flex:1">Font<select id="font"></select></label>
+        </div>
+        <div class="row" style="margin-top:10px"><button class="ghost sm" id="pkReset">Back to this look's colors</button></div>
+        <p class="sub" style="margin:8px 0 0">Each team's own color (left edge of its name) comes from the roster and opponent pages.</p>
+      </div>
+      <div class="card">
+        <div class="lbl">Where it sits</div>
+        <div class="row" style="align-items:flex-start;gap:16px">
+          <div class="posg" id="pos"></div>
+          <div style="flex:1;min-width:170px">
+            <label class="f">Size <span id="scV"></span><input type="range" id="scl" min="0.6" max="1.4" step="0.05"></label>
+            <div class="row" style="margin-top:8px"><button class="sm" data-n="x,-10">◀</button><button class="sm" data-n="x,10">▶</button><button class="sm" data-n="y,10">▲</button><button class="sm" data-n="y,-10">▼</button><button class="sm ghost" data-n="0">Reset</button></div>
+            <div class="sub" id="nudge" style="margin:6px 0 0"></div>
+          </div>
+        </div>
+        <label style="display:block;margin-top:12px"><input type="checkbox" id="flip"> Away team first on the scorebug</label>
+      </div>
+      <div class="card savebar"><button class="red" id="save">Save as the default look</button><span class="dirty" id="dirty">Not saved</span><div class="sp"></div><button class="ghost sm" id="undo">Undo changes</button></div>
+      <div class="card"><div class="lbl">Copy to the other program</div>
+        <p class="sub" style="margin:0 0 8px">Same look for boys and girls? Save here, then copy it over.</p>
+        <div class="row" id="copyTo"></div></div>
+    </div>
+  </div>
+</main>
+<script type="module">
+import { PROGS, PACKAGES, FONTS, LAYOUT0, theme, loadProg, saveProg, esc } from "/pt/hoops/hoops.js";
+import { gate } from "/pt/hoops/access.js";
+import { $, urlProg, toast, busy, HEAD } from "/pt/hoops/ui.js";
+const p = urlProg();
+document.title = PROGS[p].label + " · Scorebug look";
+$("hd").innerHTML = HEAD("Scorebug look · " + PROGS[p].short, p, "", "look");
+let P = null, B = null, saved = "";
+
+// B is the brand being edited: { pkg, acc, dark, mid, lite, text, font, layout, flip, ...rest }
+const dirty = (on = true) => { $("dirty").style.display = on ? "inline" : "none"; };
+const cur = () => JSON.stringify(B);
+function send() {
+  const f = $("pvf"); if (!f.contentWindow) return;
+  f.contentWindow.postMessage({ type: "krazo-look", brand: B }, "*");
+  dirty(cur() !== saved);
+}
+function lay() { return Object.assign({}, LAYOUT0, B.layout || {}); }
+function paint() {
+  const t = theme(B);
+  $("pk").innerHTML = Object.entries(PACKAGES).map(([k, v]) => `<button data-pk="${k}" class="${(B.pkg || "tiger") === k ? "on" : ""}"><span class="sw"><i style="background:${v.dark}"></i><i style="background:${v.mid}"></i><i style="background:${v.acc}"></i></span><span>${esc(v.label)}</span></button>`).join("");
+  $("acc").value = t.acc; $("dark").value = t.dark; $("text").value = t.text; $("font").value = t.font;
+  const L = lay();
+  document.querySelectorAll("[data-pos]").forEach((b) => b.classList.toggle("on", L.pos === b.dataset.pos));
+  $("scl").value = L.scale; $("scV").textContent = Math.round(L.scale * 100) + "%";
+  $("nudge").textContent = L.x || L.y ? `Nudged ${L.x > 0 ? "right" : "left"} ${Math.abs(L.x)} · ${L.y > 0 ? "up" : "down"} ${Math.abs(L.y)}`.replace(/(left|right) 0 · /, "").replace(/ · (up|down) 0$/, "") : "";
+  $("flip").checked = !!B.flip;
+  send();
+}
+function setLook(k, v) {
+  const pk = PACKAGES[B.pkg] || PACKAGES.tiger;
+  B[k] = v === pk[k] ? "" : v;
+  if (k === "dark") { B.mid = ""; B.lite = ""; }
+  paint();
+}
+function setLay(fn) { B.layout = lay(); fn(B.layout); paint(); }
+function fitPv() { const w = $("pv").clientWidth; $("pvf").style.transform = `scale(${w / 1920})`; }
+addEventListener("resize", fitPv);
+
+$("font").innerHTML = FONTS.map((f) => `<option>${f}</option>`).join("");
+$("pos").innerHTML = ["tl", "tc", "tr", "bl", "bc", "br"].map((k) => `<button data-pos="${k}" title="${{ tl: "Top left", tc: "Top center", tr: "Top right", bl: "Bottom left", bc: "Bottom center", br: "Bottom right" }[k]}">${{ tl: "↖", tc: "↑", tr: "↗", bl: "↙", bc: "↓", br: "↘" }[k]}</button>`).join("");
+$("pk").onclick = (e) => { const b = e.target.closest("[data-pk]"); if (!b) return; B = { ...B, pkg: b.dataset.pk, acc: "", dark: "", mid: "", lite: "", text: "", sub: "", font: "" }; paint(); };
+$("pkReset").onclick = () => { B = { ...B, acc: "", dark: "", mid: "", lite: "", text: "", sub: "", font: "" }; paint(); };
+for (const k of ["acc", "dark", "text"]) $(k).oninput = () => setLook(k, $(k).value);
+$("font").onchange = () => setLook("font", $("font").value);
+$("scl").oninput = () => setLay((L) => (L.scale = +$("scl").value));
+$("flip").onchange = () => { B.flip = $("flip").checked; paint(); };
+document.addEventListener("click", (e) => {
+  const ps = e.target.closest("[data-pos]"); if (ps) return setLay((L) => (L.pos = ps.dataset.pos));
+  const n = e.target.closest("[data-n]"); if (!n) return;
+  if (n.dataset.n === "0") return setLay((L) => { L.x = 0; L.y = 0; L.scale = 1; });
+  const [k, d] = n.dataset.n.split(","); setLay((L) => (L[k] = (+L[k] || 0) + +d));
+});
+$("pvBg").onchange = () => { $("pvf").src = `overlay.html?p=${p}&preview&demo${$("pvBg").checked ? "&bg" : ""}`; $("pv").classList.toggle("chk", !$("pvBg").checked); };
+$("pvf").onload = () => { setTimeout(send, 300); setTimeout(send, 1500); };
+$("undo").onclick = () => { B = JSON.parse(saved); paint(); };
+const KEYS = ["pkg", "acc", "dark", "mid", "lite", "text", "sub", "font", "layout", "flip"];
+async function saveTo(prog) {
+  const fresh = await loadProg(prog);
+  fresh.brand = { ...fresh.brand };
+  for (const k of KEYS) { if (B[k] === undefined || B[k] === "") delete fresh.brand[k]; else fresh.brand[k] = B[k]; }
+  return saveProg(fresh);
+}
+$("save").onclick = async (e) => {
+  busy(e.target, true);
+  try { P = await saveTo(p); saved = cur(); dirty(false); toast("Saved. New games start with this look."); }
+  catch (err) { alert("Couldn't save: " + err.message); }
+  busy(e.target, false);
+};
+$("copyTo").innerHTML = Object.keys(PROGS).filter((k) => k !== p).map((k) => `<button class="sm" data-copy="${k}">Copy to ${esc(PROGS[k].label)}</button>`).join("");
+$("copyTo").onclick = async (e) => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  if (!confirm(`Give ${PROGS[b.dataset.copy].label} this look and spot? (Its team colors and logo don't change.)`)) return;
+  busy(b, true); try { await saveTo(b.dataset.copy); toast("Copied to " + PROGS[b.dataset.copy].label); } catch (err) { alert("Couldn't copy: " + err.message); } busy(b, false);
+};
+
+(async () => {
+  const g = await gate(p, "gfx", "Scorebug look");
+  if (g.setup) return (location.href = "/pt/hub.html");
+  P = await loadProg(p);
+  B = {}; for (const k of KEYS) if (P.brand && P.brand[k] !== undefined) B[k] = P.brand[k];
+  if (B.layout) B.layout = { ...B.layout };
+  saved = cur();
+  $("pvf").src = `overlay.html?p=${p}&preview&demo`; fitPv();
+  paint();
+})();
+</script>
+</body>
+</html>

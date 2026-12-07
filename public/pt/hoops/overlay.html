@@ -204,7 +204,7 @@ table.bx tr.tot td{background:var(--lite)}
   <div class="clipbox" id="spBox"><div class="slide" id="sp"><div class="lab">Presented by</div><div class="win2"><div class="in" id="spIn"><img id="spImg" alt=""><span id="spTx"></span></div></div></div></div>
 </div>
 <script type="module">
-import { holdMs, fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, derive, view, theme, fillProg, fillGfx, qLabel, fmtClock, findPlayer, shortName, playerName, leaders, pct, blankLine, triggers, logoOf, imgSrc, teamFouls, other, usSide } from "/pt/hoops/hoops.js";
+import { holdMs, fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, derive, view, theme, fillProg, fillGfx, layoutOf, flipOf, newGame, qLabel, fmtClock, findPlayer, shortName, playerName, leaders, pct, blankLine, triggers, logoOf, imgSrc, teamFouls, other, usSide } from "/pt/hoops/hoops.js";
 import { follow } from "/pt/hoops/ui.js";
 const QS = new URLSearchParams(location.search);
 const p = PROGS[QS.get("p")] ? QS.get("p") : "boys";
@@ -233,7 +233,7 @@ function applyLook() {
 }
 const LAY = { top: false, h: "c" };
 function applyLayout() {
-  const Lo = GF.layout || {}, pos = Lo.pos || QS.get("pos") || "bc", sc = Math.max(0.5, Math.min(1.6, +Lo.scale || 1)), x = +Lo.x || 0, y = +Lo.y || 0;
+  const Lo = layoutOf(P, GF), pos = (GF.layout && GF.layout.pos) || (P.brand && P.brand.layout && P.brand.layout.pos) || QS.get("pos") || "bc", sc = Math.max(0.5, Math.min(1.6, +Lo.scale || 1)), x = +Lo.x || 0, y = +Lo.y || 0;
   LAY.top = pos[0] === "t"; LAY.h = pos[1] || "c";
   const g = $("grp").style;
   g.left = LAY.h === "l" ? 60 + x + "px" : LAY.h === "r" ? 1920 - 60 - 1200 + x + "px" : 360 + x + "px";
@@ -254,7 +254,7 @@ let lastSc = { h: null, a: null }, flash = { h: 0, a: 0 };
 function paintBug() {
   if (!G) return;
   const v = view(G, D, SL, Date.now(), skew ? skew.off() : 0);
-  const ord = GF.flip ? ["a", "h"] : ["h", "a"];
+  const ord = flipOf(P, GF) ? ["a", "h"] : ["h", "a"];
   ord.forEach((s, i) => {
     const el = $("bT" + i), t = teamOf(s);
     el.children[0].style.background = t.color || "#444";
@@ -551,8 +551,26 @@ function onFireDoc(src, d) {
   if (!f) return;
   if ((f.n || 0) > fireBase[src]) { fireBase[src] = f.n; if (src.startsWith("ann") && GF.ann === false) return; if (Date.now() - (f.at || Date.now()) < 30000) onFire(f); }
 }
-follow(p, {
-  prog: (x) => { P = x; applyLook(); },
+// ?demo: the Scorebug look page shows this overlay with a made-up game, and sends the look
+// it's editing with postMessage, so nothing has to be saved to see a change.
+const DEMO = QS.has("demo");
+function demoGame() {
+  const keys = Object.keys(P.opps || {}), ok = keys.length ? keys[0] : "";
+  const g = newGame(P, { id: "demo", oppKey: ok, opp: "Away", site: "H" });
+  g.status = "live"; g.q = 3; g.clock = { ms: 5 * 60000 + 42000, run: false, at: 0 };
+  g.ev = [{ i: "d1", k: "adj", s: "h", n: 42, q: 3, at: 0 }, { i: "d2", k: "adj", s: "a", n: 38, q: 3, at: 0 }];
+  return g;
+}
+function demoShow() { G = demoGame(); D = derive(G); seen = new Set(["d1", "d2"]); lastSc = { h: null, a: null }; resolveLogos(); }
+addEventListener("message", function (e) {
+  const m = e.data; if (!DEMO || !m || m.type !== "krazo-look") return;
+  P = Object.assign({}, P, { brand: Object.assign({}, P.brand, m.brand || {}) });
+  lookKey = ""; applyLook(); applyLayout(); paintBug();
+});
+if (DEMO) listen(DOCS.prog(p), function (d) { const x = unpack(d); if (!x) return; const keep = P.brand; P = fillProg(x, p); if (seen) P.brand = keep; applyLook(); applyLayout(); if (!seen) demoShow(); }, function () {}, 5000);
+if (DEMO) { P = fillProg(null, p); demoShow(); }
+if (!DEMO) follow(p, {
+  prog: (x) => { P = x; applyLook(); applyLayout(); },
   gameId: (id) => { if (!id) { G = null; } fireBase = { gfx: null }; seen = null; },
   game: (x, sk) => onGame(x, sk),
   gfx: (g) => { if (g.v && GF.v && g.v < GF.v) return; const firstG = !GF.v; GF = g; applyLook(); applyLayout(); onFireDoc("gfx", g); if (firstG) cardKey = ""; },
@@ -560,8 +578,8 @@ follow(p, {
   sl: (x) => { SL = x; },
   link: (st) => { link = st; },
 }, { backup: true, poll: 1000 });
-listen(DOCS.ads, (d) => { const x = unpack(d); ADS = (x && x.list) || []; spIdx = -1; }, () => {}, 5000);
-if (!QS.has("preview")) { const beat = () => write("hoops-status-" + p, { alive: Date.now(), game: G ? G.id : "" }).catch(() => {}); setTimeout(beat, 1500); setInterval(beat, 5000); }
+if (!DEMO) listen(DOCS.ads, (d) => { const x = unpack(d); ADS = (x && x.list) || []; spIdx = -1; }, () => {}, 5000);
+if (!QS.has("preview") && !DEMO) { const beat = () => write("hoops-status-" + p, { alive: Date.now(), game: G ? G.id : "" }).catch(() => {}); setTimeout(beat, 1500); setInterval(beat, 5000); }
 </script>
 </body>
 </html>

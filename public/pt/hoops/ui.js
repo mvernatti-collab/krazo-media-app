@@ -114,6 +114,7 @@ export const PAGES = [
   { id: "gfx", t: "Graphics", d: "Full graphics desk", need: "gfx", url: (p) => `/pt/hoops/graphics.html?p=${p}`, size: [1300, 900] },
   { id: "remote", t: "Phone graphics", d: "Condensed graphics remote", need: "gfx", url: (p) => `/pt/hoops/remote.html?p=${p}`, size: [420, 900] },
   { id: "ann", t: "Announcer", d: "Player stat lines, graphics, season notes", need: "ann", url: (p) => `/pt/hoops/announcer.html?p=${p}`, size: [520, 900] },
+  { id: "look", t: "Scorebug look", d: "Set the scorebug colors, font, spot and size before game day", need: "gfx", url: (p) => `/pt/hoops/look.html?p=${p}`, size: [1300, 900] },
   { id: "team", t: "Team manager", d: "Roster, schedule, opponents, brand, sponsors", need: "coach", url: (p) => `/pt/hoops/team.html?p=${p}`, size: [1200, 900] },
   { id: "live", t: "Fan view", d: "One game: live score, box score, play by play", url: (p) => `/pt/hoops/live.html?p=${p}`, size: [430, 900] },
   { id: "stats", t: "Season stats", d: "Players, games, exports", url: (p) => `/pt/hoops/stats.html?p=${p}`, size: [1200, 900] },

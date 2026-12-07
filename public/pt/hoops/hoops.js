@@ -394,8 +394,19 @@ export function blankGfx() {
   return {
     v: 0, hold: 10, show: { bug: true, spon: false, lt: false, card: "", size: "compact" }, lt: { title: "", sub: "" }, ad: "",
     auto: { three: "auto", score: "auto", mile: "auto", run: "auto", foul: "ask", tm: "auto" }, pause: false, ann: true,
-    layout: { pos: "bc", scale: 1, x: 0, y: 0 }, look: {}, fire: { n: 0 },
+    layout: {}, look: {}, fire: { n: 0 },
   };
+}
+// Scorebug placement: built-in default, then the program's saved default (brand.layout,
+// set on the Scorebug look page), then anything the graphics director changed for this game.
+export const LAYOUT0 = { pos: "bc", scale: 1, x: 0, y: 0 };
+export function layoutOf(P, GF) {
+  const b = (P && P.brand && P.brand.layout) || {}, g = (GF && GF.layout) || {};
+  return Object.assign({}, LAYOUT0, b, g);
+}
+export function flipOf(P, GF) {
+  if (GF && (GF.flip === true || GF.flip === false)) return GF.flip;
+  return !!(P && P.brand && P.brand.flip);
 }
 // Auto timer: how long cards, player cards and lower thirds stay up (seconds, 0 = until cleared).
 export const HOLDS = [[6, "6s"], [10, "10s"], [15, "15s"], [20, "20s"], [30, "30s"], [0, "Stay up"]];
