@@ -5,7 +5,7 @@ import {
   PlusCircle, X, ChevronLeft, ChevronRight, Upload, Star, Calendar,
   Trash2, Link2, FileVideo, Image as ImageIcon, FileText, Megaphone,
   Settings, ExternalLink, Pencil, ListChecks, Download, Lock, LogOut, KeyRound, Archive,
-  Zap, Trophy
+  Zap, Trophy, Globe
 } from "lucide-react";
 import { db, auth, google, SCHOOL_DOMAIN } from "./firebase";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
@@ -238,7 +238,7 @@ const SPECIAL_EVENT_SPORT = "Special Event";
 
 // Top-level sections. Some hold two views (a small toggle at the top switches them).
 const TABS = [
-  { key: "gamenight", label: "Game Night", shortLabel: "Game", icon: Zap, views: ["gamenight"], who: ["admin", "student", "coach"] },
+  { key: "gamenight", label: "Game Night", shortLabel: "Game", icon: Zap, views: ["gamenight"], who: ["admin", "student"] },
   { key: "calendar", label: "Schedule", shortLabel: "Schedule", icon: Calendar, views: ["calendar", "live"], who: ["admin", "student"] },
   { key: "content", label: "Content", shortLabel: "Content", icon: Clapperboard, views: ["content", "focus"], who: ["admin", "student"] },
   { key: "teams", label: "Teams", shortLabel: "Teams", icon: Trophy, views: ["teams"], who: ["admin", "coach"] },
@@ -3822,12 +3822,14 @@ function AppInner() {
     setAccessLevel(level);
     setStudentIdentity(identity || null);
     setCoachPrograms(programs);
-    setTab("gamenight");
+    setTab(level === "coach" ? "teams" : "gamenight");
+    try { localStorage.setItem("krazo-crew", JSON.stringify({ name: (identity && identity.name) || "", level })); } catch {}
     if (level !== "dm") grantBroadcast(level === "admin" ? "director" : level === "coach" ? "coach" : "crew", programs).catch(() => {});
   };
   const lockOut = () => {
     setAccessLevel(null); setStudentIdentity(null); setCoachPrograms([]); setUsePin(false);
     clearBroadcast();
+    try { localStorage.removeItem("krazo-crew"); } catch {}
     setGateState({ status: "idle" });
     signOut(auth).catch(() => {});
   };
@@ -4181,6 +4183,14 @@ function AppInner() {
                 <KeyRound size={13} /> <span className="hidden sm:inline">Sign In</span>
               </button>
             )}
+            <a
+              href="/"
+              title="Public site (krazomedia.com)"
+              className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide font-medium px-2.5 py-1.5 rounded border"
+              style={{ borderColor: "#E2E5EA", color: "#6B7280", fontFamily: "'IBM Plex Mono', monospace" }}
+            >
+              <Globe size={13} /> <span className="hidden sm:inline">Public site</span>
+            </a>
             <button
               onClick={lockOut}
               title="Sign out"
