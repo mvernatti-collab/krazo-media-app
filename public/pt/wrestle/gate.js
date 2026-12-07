@@ -7,7 +7,7 @@
 import { read, write } from "/pt/pt-sync.js";
 
 export const ACCESS = "wrestle-access";
-export const ROLES = { score: "Scorer", clock: "Clock operator", gfx: "Graphics director" };
+export const ROLES = { score: "Scorer", clock: "Clock operator", gfx: "Graphics director", design: "Graphics designer" };
 
 export async function sha(text) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("krazo-wrestle:" + text));
@@ -20,11 +20,11 @@ const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { retur
 export async function loadAccess() {
   const d = await read(ACCESS).catch(() => null);
   if (!d || !d.pin) return d || null;
-  return { pin: d.pin, v: d.v, codes: d.codes && typeof d.codes === "object" ? d.codes : { score: d.c_score, clock: d.c_clock, gfx: d.c_gfx } };
+  return { pin: d.pin, v: d.v, codes: d.codes && typeof d.codes === "object" ? d.codes : { score: d.c_score, clock: d.c_clock, gfx: d.c_gfx, design: d.c_design || "" } };
 }
 export async function saveAccess(a) {
   a.v = Date.now();
-  await write(ACCESS, { pin: a.pin, c_score: a.codes.score, c_clock: a.codes.clock, c_gfx: a.codes.gfx, v: a.v });
+  await write(ACCESS, { pin: a.pin, c_score: a.codes.score, c_clock: a.codes.clock, c_gfx: a.codes.gfx, c_design: a.codes.design || "", v: a.v });
   return a;
 }
 export function isDirector(a) { return !!(a && a.pin && ls.get("krazo-wr-dir") === a.pin); }
