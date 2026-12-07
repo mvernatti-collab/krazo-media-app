@@ -409,6 +409,7 @@ function props() {
   }
   if (T === "pips") h += `<div class="lbl">Dots</div><div class="row"><label class="f g">Counts<select data-k="bind">${(COUNT_FIELDS[gid] || []).map(([k, l]) => `<option value="${k}" ${e.bind === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>
       <div class="row"><label class="f">How many<input type="number" data-k="max" value="${e.max || 5}"></label><label class="f">Gap<input type="number" data-k="gap" value="${e.gap === undefined ? 6 : e.gap}"></label><label class="f">Corners<input type="number" data-k="rad" value="${e.rad || 2}"></label></div>
+      <div class="row"><div class="seg">${[["h", "Across"], ["v", "Down"]].map(([v, l]) => `<button data-set="dir" data-v="${v}" class="${(e.dir || "h") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
       <div class="row"><div class="seg">${[["bar", "Bars"], ["dot", "Dots"]].map(([v, l]) => `<button data-set="shape" data-v="${v}" class="${(e.shape || "bar") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
       <div class="lbl">On colour</div>${colorCtl("on", e.on || "$acc")}<div class="lbl">Off colour</div>${colorCtl("off", e.off || "$lite")}`;
   if (T === "slot") h += `<p class="hint">The full-screen card's stats (box score, leaders, team stats…) are drawn here in this design's colours and fonts. Make it about 1400 × 860, or keep that shape.</p>`;

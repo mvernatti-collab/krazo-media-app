@@ -52,7 +52,7 @@ export const SHOW_FIELDS = { hbug: [["t1.bonus", "Team 1 in the bonus"], ["t2.bo
 export function sample(gid) {
   const t = { t1: { name: "Ozark", short: "OZK", mascot: "Tigers", score: 42, record: "5-1", color: "#ED1C24", logo: "/pt/wrestle/img/ozark-paw.png", fouls: 4, timeouts: 3, bonus: false, bonusTx: "", poss: true, possTx: "◀" },
     t2: { name: "Capital City", short: "CAP", mascot: "Cavaliers", score: 38, record: "3-2", color: "#1F4FA0", logo: "", fouls: 6, timeouts: 2, bonus: true, bonusTx: "BONUS", poss: false, possTx: "" } };
-  const base = Object.assign({}, t, { period: "Q3", clock: "5:42", shot: "", status: "", final: false, title: "", level: "Varsity", handle: "A Krazo Media broadcast" });
+  const base = Object.assign({}, t, { period: "Q3", clock: "5:42", shot: "19", status: "", final: false, title: "", level: "Varsity", handle: "A Krazo Media broadcast" });
   if (gid === "wbug") return Object.assign({}, base, { t1: Object.assign({}, t.t1, { score: 21 }), t2: Object.assign({}, t.t2, { score: 15 }), w1: { name: "Carter York", score: 5, color: "#E0262B", top: true, topTx: "TOP" }, w2: { name: "Sam Ellis", score: 2, color: "#1E9E4A", top: false, topTx: "" }, weight: "126 LBS", period: "P2", clock: "1:18", label: "" });
   if (gid === "lt") return Object.assign({}, base, { lt: { tag: "Career high", title: "#23 Jordan Ellis", sub: "Ozark · Senior · Guard", num: "23", color: "#ED1C24", logo: "/pt/wrestle/img/ozark-paw.png", s1: 18, s1k: "PTS", s2: 6, s2k: "REB", s3: 4, s3k: "AST" } });
   if (gid === "pop") return Object.assign({}, base, { pop: { text: "#23 Ellis · 3 points", value: "18 PTS", color: "#ED1C24" } });
@@ -176,8 +176,9 @@ export function mount(host, g, design, opts) {
       else if (e.t === "img" && contentChanged) { const im = n.firstChild; if (!content) im.style.display = "none"; else imgRef(content).then(function (s) { if (s && x.k.split("§")[1] === content) { im.setAttribute("src", s); im.style.display = "block"; } }); }
       else if (e.t === "pips") {
         const parts = content.split("|"), cnt = +parts[0], max = +parts[1], gap = e.gap === undefined ? 6 : e.gap;
-        let h = ""; for (let j = 0; j < max; j++) h += `<i style="flex:1;height:100%;margin-left:${j ? gap : 0}px;border-radius:${e.shape === "dot" ? "50%" : (e.rad || 2) + "px"};background:${j < cnt ? color(e.on || "$acc", P, data) : color(e.off || "$lite", P, data)};${e.shape === "dot" ? "aspect-ratio:1;flex:none;height:100%;" : ""}"></i>`;
-        n.style.display = "flex"; n.style.alignItems = "center"; n.innerHTML = h;
+        const v = e.dir === "v";
+        let h = ""; for (let j = 0; j < max; j++) h += `<i style="flex:1;${v ? "width:100%;margin-top" : "height:100%;margin-left"}:${j ? gap : 0}px;border-radius:${e.shape === "dot" ? "50%" : (e.rad || 2) + "px"};background:${j < cnt ? color(e.on || "$acc", P, data) : color(e.off || "$lite", P, data)};${e.shape === "dot" ? "aspect-ratio:1;flex:none;height:100%;" : ""}"></i>`;
+        n.style.display = "flex"; n.style.alignItems = "center"; n.style.flexDirection = v ? "column" : "row"; n.innerHTML = h;
       }
     }
   }

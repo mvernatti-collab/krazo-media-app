@@ -141,6 +141,121 @@ function angle() {
   return pack("angle", "Angle Split", "Slanted team panels and an accent clock panel, bottom left.", { font: "Anton", font2: "Saira Condensed" }, hbug, wbug, { anim: "left" }, ltBar(4), popTag(4), cardFrame(4));
 }
 
+
+// ---------- 6. Primetime: big logos and scores, brand + clock in the middle ----------
+function primetime() {
+  n = 0;
+  const X = 400, Y = 916, H0 = 120, TW = 360, CW = 400;
+  const gloss = (x) => box(x, Y, TW, H0 / 2, "rgba(255,255,255,.16)", { fill2: "rgba(255,255,255,0)", ang: 180, name: "Shine" });
+  const hbug = [
+    box(X, Y, TW, H0, "@t1.color", { fill2: "rgba(0,0,0,.45)", ang: 180, name: "Team 1 panel", sh: 1 }), gloss(X),
+    img(X + 12, Y + 10, 120, 100, "t1.logo", { show: "t1.logo" }), txt(X + 12, Y + 10, 120, 100, "{t1.short}", 40, { show: "!t1.logo", col: "#ffffff" }),
+    txt(X + 132, Y + 4, 186, 92, "{t1.score}", 88, { al: "r", font: "Archivo Black", tsh: true }),
+    txt(X + 200, Y + 90, 118, 26, "{t1.record}", 20, { al: "r", font: "$font2", fw: 700, col: "rgba(255,255,255,.85)" }),
+    pips(X + TW - 22, Y + 12, 8, 96, "t1.timeouts", { dir: "v", gap: 5, on: "#ffffff", off: "rgba(255,255,255,.22)", rad: 1 }),
+    box(X + TW, Y, CW, H0, "$dark", { name: "Centre panel", sh: 1 }),
+    box(X + TW, Y, CW, 3, "rgba(255,255,255,.12)", { name: "Top line" }),
+    img(X + TW + 60, Y + 10, CW - 120, 52, "", { src: "/pt/krazo.png", name: "Brand logo" }),
+    txt(X + TW + 16, Y + 66, 120, 46, "{period}", 34, { font: "Roboto Condensed", fw: 700, up: false }),
+    box(X + TW + 140, Y + 74, 3, 30, "rgba(255,255,255,.5)", { name: "Divider" }),
+    txt(X + TW + 146, Y + 66, 160, 46, "{clock}", 36, { font: "Roboto Condensed", fw: 700 }),
+    txt(X + TW + 146, Y + 66, 160, 46, "{status}", 32, { font: "Roboto Condensed", fw: 700, show: "final", bg: "$dark" }),
+    txt(X + TW + 316, Y + 72, 64, 34, "{shot}", 26, { font: "Roboto Condensed", fw: 700, bg: "$lite", rad: 4, show: "shot" }),
+    box(X + TW + CW, Y, TW, H0, "@t2.color", { fill2: "rgba(0,0,0,.45)", ang: 180, name: "Team 2 panel", sh: 1 }), gloss(X + TW + CW),
+    pips(X + TW + CW + 14, Y + 12, 8, 96, "t2.timeouts", { dir: "v", gap: 5, on: "#ffffff", off: "rgba(255,255,255,.22)", rad: 1 }),
+    txt(X + TW + CW + 42, Y + 4, 186, 92, "{t2.score}", 88, { al: "l", font: "Archivo Black", tsh: true }),
+    txt(X + TW + CW + 42, Y + 90, 118, 26, "{t2.record}", 20, { al: "l", font: "$font2", fw: 700, col: "rgba(255,255,255,.85)" }),
+    img(X + 2 * TW + CW - 132, Y + 10, 120, 100, "t2.logo", { show: "t2.logo" }), txt(X + 2 * TW + CW - 132, Y + 10, 120, 100, "{t2.short}", 40, { show: "!t2.logo", col: "#ffffff" }),
+    txt(X + 140, Y - 30, 200, 28, "{t1.bonusTx}", 20, { al: "r", font: "$font2", fw: 800, col: "#f2b51c", tsh: true }),
+    txt(X + TW + CW + 20, Y - 30, 200, 28, "{t2.bonusTx}", 20, { al: "l", font: "$font2", fw: 800, col: "#f2b51c", tsh: true }),
+  ];
+  const wbug = wrestleRows(560, 836, 800, { rowH: 74, grad: true });
+  return pack("primetime", "Primetime", "Big logos and scores in team colours, brand logo with the quarter and clock in the middle.", { dark: "#0e0e12", mid: "#1a1a20", lite: "#2c2c34", font: "Archivo Black", font2: "Roboto Condensed" }, hbug, wbug, { anim: "up" }, ltBar(0), popTag(0), cardFrame(1));
+}
+
+// ---------- 7. Split Strip: dark name panels, white score boxes, header strip ----------
+function strip() {
+  n = 0;
+  const X = 300, Y = 940, R = 76, T = 400; // T = one team's width
+  const team = (s, x) => [
+    box(x, Y, R, R, "@" + s + ".color", { name: "Logo box" }),
+    img(x + 6, Y + 6, R - 12, R - 12, s + ".logo", { show: s + ".logo" }), txt(x, Y, R, R, "{" + s + ".short}", 26, { show: "!" + s + ".logo", col: "#ffffff" }),
+    box(x + R, Y, T - R - 90, R, "$mid", { name: "Name panel" }),
+    txt(x + R + 12, Y, T - R - 110, R - 18, "{" + s + ".name}", 40, { al: "l", font: "$font2", fw: 800 }),
+    pips(x + R + 12, Y + R - 14, 96, 5, s + ".timeouts", { gap: 6, on: "#ffffff", off: "rgba(255,255,255,.18)" }),
+    txt(x + R + 120, Y + R - 22, 130, 20, "{" + s + ".bonusTx}", 15, { al: "l", font: "$font2", fw: 800, col: "#f2b51c" }),
+    box(x + T - 90, Y, 90, R, "#ffffff", { name: "Score box" }),
+    txt(x + T - 90, Y, 90, R, "{" + s + ".score}", 54, { col: "#111114", font: "$font2", fw: 800 }),
+    box(x + T - 140, Y + R, 140, 24, "$mid", { name: "Fouls tab" }),
+    txt(x + T - 140, Y + R, 130, 24, "Fouls  {" + s + ".fouls}", 16, { al: "r", font: "$font2", fw: 800 }),
+  ];
+  const hbug = [].concat(
+    [box(X, Y - 34, 2 * T, 34, "#e9ebee", { name: "Header strip", show: "title" }), txt(X, Y - 34, 2 * T, 34, "{title}", 22, { col: "#111114", font: "$font2", fw: 800, show: "title" })],
+    team("t1", X), team("t2", X + T), [
+      box(X + 2 * T, Y, 110, R, "$mid", { name: "Quarter box" }), txt(X + 2 * T, Y, 110, R, "{period}", 34, { font: "$font2", fw: 800, up: false }),
+      box(X + 2 * T + 110, Y, 190, R, "$dark", { name: "Clock box" }), txt(X + 2 * T + 110, Y, 190, R, "{clock}", 48, { font: "$font2", fw: 800 }),
+      txt(X + 2 * T + 110, Y, 190, R, "{status}", 40, { font: "$font2", fw: 800, show: "final", bg: "$dark" }),
+      box(X + 2 * T + 300, Y, 80, R, "$acc", { name: "Shot clock box", show: "shot" }), txt(X + 2 * T + 300, Y, 80, R, "{shot}", 44, { font: "$font2", fw: 800, col: "#ffffff", show: "shot" }),
+      box(X + 2 * T + 380, Y, 80, R, "#ffffff", { name: "Brand box" }), img(X + 2 * T + 388, Y + 8, 64, 60, "", { src: "/pt/ozark-o.png", name: "Brand logo" }),
+    ]);
+  const wbug = wrestleRows(300, 840, 1100, { rowH: 70 });
+  return pack("strip", "Split Strip", "Dark name panels with white score boxes, a header strip for the game note, and the clock boxes on the end.", { dark: "#000000", mid: "#1c1c22", lite: "#3a3a42", font: "Barlow Condensed", font2: "Barlow Condensed" }, hbug, wbug, { anim: "up" }, ltBar(1), popTag(1), cardFrame(0));
+}
+
+// ---------- 8. Colour Bars: full team-colour name bars, one line ----------
+function colorbars() {
+  n = 0;
+  const X = 160, Y = 950, R = 72, T = 500;
+  const team = (s, x, arrow) => [
+    box(x, Y, T - 80, R, "@" + s + ".color", { name: "Team bar" }),
+    img(x + 10, Y + 8, 64, R - 16, s + ".logo", { show: s + ".logo" }),
+    txt(x + 84, Y, T - 200, R - 12, "{" + s + ".name}", 46, { al: "l", font: "$font2", fw: 800, tsh: true }),
+    pips(x + 86, Y + R - 12, 84, 5, s + ".timeouts", { gap: 6, on: "#ffffff", off: "rgba(255,255,255,.25)" }),
+    txt(x + T - 130, Y, 46, R, "{" + s + "." + "possTx}", 28, { col: "#ffffff" }),
+    txt(x + 190, Y + R - 22, 120, 20, "{" + s + ".bonusTx}", 15, { al: "l", font: "$font2", fw: 800, col: "#ffffff" }),
+    box(x + T - 80, Y, 80, R, "#ffffff", { name: "Score box" }),
+    txt(x + T - 80, Y, 80, R, "{" + s + ".score}", 50, { col: "#111114", font: "$font2", fw: 800 }),
+  ];
+  const hbug = [].concat([box(X, Y - 10, 2 * T + 400, 10, "#0b0b0d", { name: "Top edge" })], team("t1", X), team("t2", X + T), [
+    box(X + 2 * T, Y, 120, R, "#3a3a40", { name: "Quarter box" }), txt(X + 2 * T, Y, 120, R, "{period}", 36, { font: "$font2", fw: 800 }),
+    box(X + 2 * T + 120, Y, 180, R, "#0b0b0d", { name: "Clock box" }), txt(X + 2 * T + 120, Y, 180, R, "{clock}", 46, { font: "$font2", fw: 800, ls: 0.04 }),
+    txt(X + 2 * T + 120, Y, 180, R, "{status}", 40, { font: "$font2", fw: 800, show: "final", bg: "#0b0b0d" }),
+    box(X + 2 * T + 300, Y, 100, R, "$acc", { name: "Shot clock box", show: "shot" }), txt(X + 2 * T + 300, Y, 100, R, "{shot}", 46, { font: "$font2", fw: 800, col: "#ffffff", show: "shot" }),
+  ]);
+  const wbug = wrestleRows(160, 846, 1100, { rowH: 70, grad: true });
+  return pack("colorbars", "Colour Bars", "Full team-colour name bars with white score boxes, quarter, clock and shot clock in one line.", { font: "Barlow Condensed", font2: "Barlow Condensed" }, hbug, wbug, { anim: "up" }, ltBar(1), popTag(1), cardFrame(1));
+}
+
+// ---------- 9. Header Bar: wide bar with a title strip across the top ----------
+function headerbar() {
+  n = 0;
+  const X = 90, Y = 930, R = 62, T = 560;
+  const team = (s, x) => [
+    box(x, Y, T - 90, R, "@" + s + ".color", { name: "Team bar" }),
+    img(x + 10, Y + 6, 70, R - 12, s + ".logo", { show: s + ".logo" }),
+    txt(x + 90, Y, T - 220, R, "{" + s + ".name}", 40, { al: "l", font: "$font2", fw: 800 }),
+    txt(x + T - 130, Y, 40, R, "{" + s + ".possTx}", 24, { col: "#ffffff" }),
+    box(x + T - 90, Y, 90, R, "#ffffff", { name: "Score box" }),
+    txt(x + T - 90, Y, 90, R, "{" + s + ".score}", 46, { col: "#111114", font: "$font2", fw: 800 }),
+    box(x, Y + R, T, 26, "#0b0b0d", { name: "Under strip" }),
+    pips(x + 92, Y + R + 10, 90, 5, s + ".timeouts", { gap: 6, on: "#ffffff", off: "rgba(255,255,255,.2)" }),
+    txt(x + 200, Y + R, 150, 26, "{" + s + ".bonusTx}", 16, { al: "l", font: "$font2", fw: 800, col: "#f2b51c" }),
+    txt(x + T - 170, Y + R, 160, 26, "Fouls {" + s + ".fouls}", 17, { al: "r", font: "$font2", fw: 800 }),
+  ];
+  const hbug = [].concat(
+    [box(X, Y - 34, 2 * T + 410, 34, "#0b0b0d", { name: "Title strip" }),
+     txt(X, Y - 34, 2 * T + 410, 34, "{title}", 22, { font: "$font2", fw: 800, show: "title" }),
+     txt(X, Y - 34, 2 * T + 410, 34, "Ozark Tigers Basketball", 22, { font: "$font2", fw: 800, show: "!title" })],
+    team("t1", X), team("t2", X + T), [
+      box(X + 2 * T, Y, 110, R + 26, "#1c1c22", { name: "Quarter box" }), txt(X + 2 * T, Y, 110, R + 26, "{period}", 36, { font: "$font2", fw: 800 }),
+      box(X + 2 * T + 110, Y, 200, R + 26, "#0b0b0d", { name: "Clock box" }), txt(X + 2 * T + 110, Y, 200, R + 26, "{clock}", 46, { font: "$font2", fw: 800 }),
+      txt(X + 2 * T + 110, Y, 200, R + 26, "{status}", 40, { font: "$font2", fw: 800, show: "final", bg: "#0b0b0d" }),
+      box(X + 2 * T + 310, Y, 100, R + 26, "$acc", { name: "Shot clock box", show: "shot" }), txt(X + 2 * T + 310, Y, 100, R + 26, "{shot}", 46, { font: "$font2", fw: 800, col: "#ffffff", show: "shot" }),
+    ]);
+  const wbug = wrestleRows(90, 846, 1100, { rowH: 70 });
+  return pack("headerbar", "Header Bar", "Wide team-colour bar with a title strip on top and fouls and timeouts underneath.", { font: "Barlow Condensed", font2: "Barlow Condensed" }, hbug, wbug, { anim: "up" }, ltBar(1), popTag(1), cardFrame(1));
+}
+
 // ---------- shared pieces ----------
 // Wrestling: weight / period / clock header, two wrestler rows, dual score footer.
 function wrestleRows(X, Y, Wd, o) {
@@ -216,7 +331,7 @@ function pack(key, name, about, palO, hbug, wbug, bugO, lt, pop, card) {
   };
 }
 
-const MAKERS = { classic: classic, bar: bar, corner: corner, glass: glass, angle: angle };
+const MAKERS = { primetime: primetime, classic: classic, bar: bar, strip: strip, colorbars: colorbars, headerbar: headerbar, corner: corner, glass: glass, angle: angle };
 export const PRESETS = Object.keys(MAKERS);
 export function preset(key) { const m = MAKERS[key]; return m ? m() : null; }
 export function allPresets() { return PRESETS.map(function (k) { return MAKERS[k](); }); }
