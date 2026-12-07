@@ -4,9 +4,17 @@ import {
   Radio, Video, Mic, Camera, Users, Clapperboard, CheckCircle2, Circle,
   PlusCircle, X, ChevronLeft, ChevronRight, Upload, Star, Calendar,
   Trash2, Link2, FileVideo, Image as ImageIcon, FileText, Megaphone,
-  Settings, ExternalLink, Pencil, ListChecks, Download, Lock, LogOut, KeyRound, Archive
+  Settings, ExternalLink, Pencil, ListChecks, Download, Lock, LogOut, KeyRound, Archive,
+  Zap, Trophy
 } from "lucide-react";
-import { db } from "./firebase";
+import { db, auth, google, SCHOOL_DOMAIN } from "./firebase";
+import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
+import GoogleGate from "./crew/GoogleGate";
+import GameNight from "./crew/GameNight";
+import TeamsTab from "./crew/TeamsTab";
+import PeopleAdmin from "./crew/PeopleAdmin";
+import PublicSiteAdmin from "./crew/PublicSiteAdmin";
+import { grantBroadcast, clearBroadcast } from "./crew/sso";
 import {
   collection, doc, getDoc, getDocs, onSnapshot,
   setDoc, updateDoc, deleteDoc, writeBatch, arrayUnion, runTransaction, FieldPath,
@@ -228,13 +236,31 @@ function getEffectiveOpenRoles(stream) {
 
 const SPECIAL_EVENT_SPORT = "Special Event";
 
+// Top-level sections. Some hold two views (a small toggle at the top switches them).
 const TABS = [
-  { key: "calendar", label: "Calendar", shortLabel: "Calendar", icon: Calendar },
-  { key: "live", label: "Stream Board", shortLabel: "Streams", icon: Camera },
-  { key: "content", label: "Content Board", shortLabel: "Content", icon: Clapperboard },
-  { key: "focus", label: "Focus", shortLabel: "Focus", icon: ListChecks },
-  { key: "links", label: "Links", shortLabel: "Links", icon: ExternalLink },
+  { key: "gamenight", label: "Game Night", shortLabel: "Game", icon: Zap, views: ["gamenight"], who: ["admin", "student", "coach"] },
+  { key: "calendar", label: "Schedule", shortLabel: "Schedule", icon: Calendar, views: ["calendar", "live"], who: ["admin", "student"] },
+  { key: "content", label: "Content", shortLabel: "Content", icon: Clapperboard, views: ["content", "focus"], who: ["admin", "student"] },
+  { key: "teams", label: "Teams", shortLabel: "Teams", icon: Trophy, views: ["teams"], who: ["admin", "coach"] },
+  { key: "links", label: "Links", shortLabel: "Links", icon: ExternalLink, views: ["links"], who: ["admin", "student"] },
 ];
+const SUBVIEWS = {
+  calendar: [["calendar", "Calendar"], ["live", "Crew sign-ups"]],
+  content: [["content", "Content board"], ["focus", "Focus"]],
+};
+function SubToggle({ group, tab, setTab }) {
+  return (
+    <div className="inline-flex rounded border mb-4 overflow-hidden" style={{ borderColor: "#E2E5EA" }}>
+      {SUBVIEWS[group].map(([k, label]) => (
+        <button key={k} onClick={() => setTab(k)}
+          className="text-[10px] uppercase tracking-wide font-medium px-3 py-1.5"
+          style={{ fontFamily: "'IBM Plex Mono', monospace", backgroundColor: tab === k ? "#14171C" : "#FFFFFF", color: tab === k ? "#FFFFFF" : "#6B7280" }}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 const SPORT_ABBR = {
   Football: "FB", Volleyball: "VB", "Boys Soccer": "SOC", Softball: "SB",
   "Basketball (Boys)": "BBB", "Basketball (Girls)": "GBB",
@@ -1768,7 +1794,7 @@ function emptyEventForm() {
     category: "sport", sportKey: "", customTitle: "", opponent: "", site: "Home",
     date: "", time: "", kind: "broadcast", openRoles: [...ROLES],
     roleSlots: Object.fromEntries(ALL_ROLES.map((r) => [r, 1])),
-    includeInBoard: true, status: "upcoming",
+    includeInBoard: true, status: "upcoming", watchUrl: "", replayUrl: "",
   };
 }
 
@@ -1784,6 +1810,7 @@ function buildEditForm(s) {
     roleSlots: s.roleSlots || Object.fromEntries(ALL_ROLES.map((r) => [r, 1])),
     includeInBoard: s.includeInBoard !== false,
     status: s.status || "upcoming",
+    watchUrl: s.watchUrl || "", replayUrl: s.replayUrl || "",
   };
 }
 
@@ -2272,6 +2299,7 @@ function AdminPanel({
   streams, onAdd, onUpdate, onDelete, passcodes, onUpdatePasscodes,
   roster, onAddRosterEntry, onAddRosterEntries, onDeleteRosterEntry,
   admins, onAddAdmin, onDeleteAdmin,
+  coaches = [], onSaveCoach, onDeleteCoach, publicSettings, onSavePublic,
   dmSections, dmRoster, dmWeeks,
   onAddDmSection, onDeleteDmSection,
   onAddDmRosterEntry, onAddDmRosterEntries, onDeleteDmRosterEntry,
@@ -2583,6 +2611,8 @@ function AdminPanel({
           needsVideoBoard: form.openRoles.includes(VIDEO_BOARD_ROLE),
           includeInBoard: form.includeInBoard,
           status: form.status,
+          watchUrl: (form.watchUrl || "").trim(),
+          replayUrl: (form.replayUrl || "").trim(),
         }
       : {
           sportKey: form.sportKey.trim(),
@@ -2597,6 +2627,8 @@ function AdminPanel({
           needsVideoBoard: form.openRoles.includes(VIDEO_BOARD_ROLE),
           includeInBoard: form.includeInBoard,
           status: form.status,
+          watchUrl: (form.watchUrl || "").trim(),
+          replayUrl: (form.replayUrl || "").trim(),
         };
     if (editingId) {
       onUpdate(editingId, payload);
@@ -2626,6 +2658,8 @@ function AdminPanel({
             { key: "schedule", label: "Schedule" },
             { key: "roster", label: `Roster (${roster.length})` },
             { key: "admins", label: `Admins (${admins.length})` },
+            { key: "people", label: "Google sign-in" },
+            { key: "public", label: "Public site" },
             { key: "digitalmedia", label: "Digital Media" },
             { key: "reminders", label: "Reminders" },
             { key: "security", label: "Security" },
@@ -2827,6 +2861,23 @@ function AdminPanel({
                 style={{ borderColor: "#E2E5EA" }}
               />
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                value={form.watchUrl || ""}
+                onChange={(e) => setForm((f) => ({ ...f, watchUrl: e.target.value }))}
+                placeholder="Watch link (blank = main stream link)"
+                className="bg-[#EEF1F4] border rounded px-2 py-2 text-sm text-[#14171C] placeholder-[#6B7280] outline-none"
+                style={{ borderColor: "#E2E5EA" }}
+              />
+              <input
+                value={form.replayUrl || ""}
+                onChange={(e) => setForm((f) => ({ ...f, replayUrl: e.target.value }))}
+                placeholder="Replay link (YouTube, after the game)"
+                className="bg-[#EEF1F4] border rounded px-2 py-2 text-sm text-[#14171C] placeholder-[#6B7280] outline-none"
+                style={{ borderColor: "#E2E5EA" }}
+              />
+            </div>
+            <p className="text-[11px] text-[#6B7280] -mt-1">Livestream games show on the public home page at krazomedia.com. Replay links fill the "Missed the game?" list.</p>
 
             <div className="rounded border px-2.5 py-2" style={{ borderColor: "#1D6FBD", backgroundColor: "#1D6FBD11" }}>
               <label className="flex items-center gap-2 text-xs font-medium text-[#14171C]">
@@ -3253,6 +3304,13 @@ function AdminPanel({
           </>
           )}
 
+          {adminTab === "people" && (
+            <PeopleAdmin admins={admins} onAddAdmin={onAddAdmin} roster={roster} coaches={coaches} onSaveCoach={onSaveCoach} onDeleteCoach={onDeleteCoach} />
+          )}
+          {adminTab === "public" && (
+            publicSettings ? <PublicSiteAdmin value={publicSettings} onSave={onSavePublic} /> : <p className="text-[11px] text-[#6B7280]">Loading…</p>
+          )}
+
           {adminTab === "security" && (
           <>
           {/* Admin identity */}
@@ -3339,7 +3397,7 @@ function AdminPanel({
   );
 }
 
-function PasscodeGate({ passcodes, admins = [], dmRoster = [], onUnlock }) {
+function PasscodeGate({ passcodes, admins = [], dmRoster = [], onUnlock, onBack }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState(false);
 
@@ -3387,6 +3445,11 @@ function PasscodeGate({ passcodes, admins = [], dmRoster = [], onUnlock }) {
         >
           Enter
         </button>
+        {onBack && (
+          <button onClick={onBack} className="mt-5 text-[11px] uppercase tracking-wide text-[#6B7280] hover:text-[#14171C]" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>
+            ← Sign in with Google
+          </button>
+        )}
       </div>
     </div>
   );
@@ -3606,7 +3669,12 @@ function AppInner() {
   const [adminName, setAdminNameLocal] = useState("Producer");
   const [dismissedFixes, setDismissedFixesLocal] = useState({ category: false, positions: false });
   const [reminderHours, setReminderHoursLocal] = useState(24);
-  const [tab, setTab] = useState("calendar");
+  const [tab, setTab] = useState("gamenight");
+  const [coaches, setCoaches] = useState([]);
+  const [coachPrograms, setCoachPrograms] = useState([]);
+  const [publicSettings, setPublicSettings] = useState(null);
+  const [gateState, setGateState] = useState({ status: "busy" }); // Google sign-in screen
+  const [usePin, setUsePin] = useState(false);
   const [streams, setStreams] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [links, setLinks] = useState([]);
@@ -3747,9 +3815,53 @@ function AppInner() {
   // Signing in as admin drops you straight into your own Admin tab instead of
   // the student-facing boards — it's just another tab from here on, so you can
   // freely switch to Calendar/Stream Board/etc. and back without losing anything.
-  useEffect(() => {
-    if (accessLevel === "admin") setTab("admin");
-  }, [accessLevel]);
+  // ---- Sign-in (school Google account, PIN as a backup) ----
+  // One place that opens the app: sets the role, lands on Game Night and hands
+  // the broadcast pages the same access (see crew/sso.js).
+  const unlock = (level, identity, programs = []) => {
+    setAccessLevel(level);
+    setStudentIdentity(identity || null);
+    setCoachPrograms(programs);
+    setTab("gamenight");
+    if (level !== "dm") grantBroadcast(level === "admin" ? "director" : level === "coach" ? "coach" : "crew", programs).catch(() => {});
+  };
+  const lockOut = () => {
+    setAccessLevel(null); setStudentIdentity(null); setCoachPrograms([]); setUsePin(false);
+    clearBroadcast();
+    setGateState({ status: "idle" });
+    signOut(auth).catch(() => {});
+  };
+  // Match a Google account to a director (Admin list), coach or crew member (Roster).
+  const resolveGoogle = async (user) => {
+    const email = String(user.email || "").toLowerCase();
+    const list = async (c) => (await getDocs(collection(db, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
+    const same = (x) => String(x.email || "").trim().toLowerCase() === email;
+    try {
+      const [a, c, r] = await Promise.all([list("admins"), list("coaches"), list("roster")]);
+      const ad = a.find(same), co = c.find(same), st = r.find(same);
+      if (ad) return unlock("admin", { id: ad.id, name: ad.name, email });
+      if (co) return unlock("coach", { id: co.id, name: co.name, email }, co.programs || []);
+      if (st) return unlock("student", { id: st.id, name: st.name, email });
+      setGateState({ status: "noaccess", email: email || (user.email || "") });
+    } catch (err) {
+      setGateState({ status: "error", message: "Couldn't load the crew list. Check your connection and try again." });
+    }
+  };
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    if (user) resolveGoogle(user);
+    else setGateState((g) => (g.status === "busy" ? { status: "idle" } : g));
+  }), []);
+  const googleSignIn = async () => {
+    setGateState({ status: "busy" });
+    try {
+      await signInWithPopup(auth, google); // onAuthStateChanged takes it from here
+    } catch (err) {
+      const code = (err && err.code) || "";
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") { setGateState({ status: "idle" }); return; }
+      const off = code === "auth/unauthorized-domain" || code === "auth/operation-not-allowed" || code === "auth/configuration-not-found";
+      setGateState({ status: "error", message: off ? "Google sign-in isn't switched on for this site yet. Use a PIN for now." : code === "auth/popup-blocked" ? "Your browser blocked the sign-in window. Allow pop-ups for krazomedia.com and try again." : "Google sign-in didn't finish. Try again." });
+    }
+  };
 
   useEffect(() => {
     const t = setInterval(() => setClock(new Date()), 1000);
@@ -3799,6 +3911,7 @@ function AppInner() {
       onSnapshot(collection(db, "dmSections"), (snap) => setDmSections(snap.docs.map((d) => ({ id: d.id, ...d.data() })))),
       onSnapshot(collection(db, "dmRoster"), (snap) => setDmRoster(snap.docs.map((d) => ({ id: d.id, ...d.data() })))),
       onSnapshot(collection(db, "dmWeeks"), (snap) => setDmWeeks(snap.docs.map((d) => ({ id: d.id, ...d.data() })))),
+      onSnapshot(collection(db, "coaches"), (snap) => setCoaches(snap.docs.map((d) => ({ id: d.id, ...d.data() })))),
       onSnapshot(doc(db, "settings", "app"), (d) => {
         if (!d.exists()) return;
         const data = d.data();
@@ -3806,6 +3919,7 @@ function AppInner() {
         if (typeof data.reminderHours === "number") setReminderHoursLocal(data.reminderHours);
         if (data.adminName) setAdminNameLocal(data.adminName);
         if (data.dismissedFixes) setDismissedFixesLocal(data.dismissedFixes);
+        setPublicSettings(data.public || {});
       }),
     ];
     return () => unsubs.forEach((u) => u());
@@ -3833,15 +3947,25 @@ function AppInner() {
   }
 
   if (!accessLevel) {
+    if (!usePin) {
+      return (
+        <GoogleGate
+          status={gateState.status}
+          email={gateState.email}
+          message={gateState.message}
+          onGoogle={googleSignIn}
+          onUsePin={() => setUsePin(true)}
+          onSignOut={lockOut}
+        />
+      );
+    }
     return (
       <PasscodeGate
         passcodes={passcodes}
         admins={admins}
         dmRoster={dmRoster}
-        onUnlock={(level, identity) => {
-          setAccessLevel(level);
-          if (identity) setStudentIdentity(identity);
-        }}
+        onBack={() => setUsePin(false)}
+        onUnlock={(level, identity) => unlock(level, identity)}
       />
     );
   }
@@ -3857,7 +3981,7 @@ function AppInner() {
         onRelease={releaseDmSlot}
         onMoveStage={moveDmSignupStage}
         onUpdateLinks={updateDmSignupLinks}
-        onLogout={() => { setAccessLevel(null); setStudentIdentity(null); }}
+        onLogout={lockOut}
       />
     );
   }
@@ -3998,9 +4122,12 @@ function AppInner() {
   const effectiveIdentity = studentIdentity || (accessLevel === "admin" ? { id: "admin", name: adminName, email: "" } : null);
 
   const liveCount = streams.filter((s) => s.status === "live").length;
+  const roleTabs = TABS.filter((t) => t.who.includes(accessLevel));
   const visibleTabs = accessLevel === "admin"
-    ? [...TABS, { key: "admin", label: "Admin", shortLabel: "Admin", icon: Settings }]
-    : TABS;
+    ? [...roleTabs, { key: "admin", label: "Admin", shortLabel: "Admin", icon: Settings, views: ["admin"] }]
+    : roleTabs;
+  const groupOf = (k) => (visibleTabs.find((t) => (t.views || [t.key]).includes(k)) || {}).key;
+  const crewRole = accessLevel === "admin" ? "director" : accessLevel === "coach" ? "coach" : "crew";
 
   return (
     <div className="min-h-screen w-full" style={{ backgroundColor: "#FFFFFF" }}>
@@ -4055,8 +4182,8 @@ function AppInner() {
               </button>
             )}
             <button
-              onClick={() => { setAccessLevel(null); setStudentIdentity(null); }}
-              title="Lock / switch access code"
+              onClick={lockOut}
+              title="Sign out"
               className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide font-medium px-2.5 py-1.5 rounded border"
               style={{ borderColor: "#E2E5EA", color: "#6B7280", fontFamily: "'IBM Plex Mono', monospace" }}
             >
@@ -4068,7 +4195,7 @@ function AppInner() {
         {/* Tab / tally switcher — desktop only, mobile uses the bottom nav bar */}
         <div className="hidden sm:flex max-w-5xl mx-auto px-4 sm:px-6 gap-1 pb-2">
           {visibleTabs.map(({ key, label, icon: Icon }) => {
-            const active = tab === key;
+            const active = groupOf(tab) === key;
             return (
               <button
                 key={key}
@@ -4090,6 +4217,11 @@ function AppInner() {
 
       {/* Body */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 sm:pb-6">
+        {(tab === "calendar" || tab === "live") && <SubToggle group="calendar" tab={tab} setTab={setTab} />}
+        {(tab === "content" || tab === "focus") && <SubToggle group="content" tab={tab} setTab={setTab} />}
+        {tab === "gamenight" && <GameNight role={crewRole} programs={coachPrograms} streams={streams} />}
+        {tab === "teams" && <TeamsTab role={crewRole} programs={coachPrograms} />}
+
         {tab === "live" && (
           <div className="space-y-3">
             <div className="flex items-center justify-between mb-1 flex-wrap gap-y-2">
@@ -4321,6 +4453,11 @@ function AppInner() {
             admins={admins}
             onAddAdmin={addAdmin}
             onDeleteAdmin={deleteAdmin}
+            coaches={coaches}
+            onSaveCoach={(c) => setDoc(doc(db, "coaches", c.id), c)}
+            onDeleteCoach={(id) => deleteDoc(doc(db, "coaches", id))}
+            publicSettings={publicSettings}
+            onSavePublic={(v) => setDoc(doc(db, "settings", "app"), { public: v }, { merge: true })}
             dmSections={dmSections}
             dmRoster={dmRoster}
             dmWeeks={dmWeeks}
@@ -4411,7 +4548,7 @@ function AppInner() {
         style={{ borderColor: "#E2E5EA", backgroundColor: "#FFFFFFf7", backdropFilter: "blur(6px)", paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         {visibleTabs.map(({ key, shortLabel, icon: Icon }) => {
-          const active = tab === key;
+          const active = groupOf(tab) === key;
           return (
             <button
               key={key}

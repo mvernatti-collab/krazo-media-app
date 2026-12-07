@@ -1,0 +1,239 @@
+// Public home page (krazomedia.com). No sign-in: reads the broadcast schedule
+// (livestream events from the crew Schedule), the public settings, and live
+// basketball games from the scoring suite.
+import { initializeApp } from "firebase/app";
+import { getFirestore, collection, doc, onSnapshot } from "firebase/firestore";
+import { firebaseConfig } from "../firebaseConfig";
+import { streamDate, sportName, isBroadcast } from "../crew/dates";
+
+const db = getFirestore(initializeApp(firebaseConfig));
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "");
+const S = { streams: null, pub: {}, filter: "All", hoops: {}, H: null };
+
+// ---------- helpers ----------
+const dayStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
+const fmtDay = (d) => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+const title = (s) => (s.sportKey === "Special Event" ? s.title : sportName(s.sportKey)) || s.title || "";
+const vsLine = (s) => String(s.opponent || "").trim();
+const watchOf = (s) => safeUrl(s && s.watchUrl) || safeUrl(S.pub.watchUrl);
+function ytId(u) {
+  const m = String(u || "").match(/(?:youtu\.be\/|v=|\/live\/|\/shorts\/|\/embed\/)([\w-]{11})/);
+  return m ? m[1] : "";
+}
+function upcoming() {
+  const now = new Date(), from = dayStart(now);
+  return (S.streams || [])
+    .filter((s) => isBroadcast(s) && s.status !== "complete")
+    .map((s) => ({ s, d: streamDate(s, now) }))
+    .filter((x) => x.d && x.d >= from)
+    .sort((a, b) => a.d - b.d);
+}
+
+// ---------- add to calendar ----------
+function ics(s, d) {
+  const p = (n) => String(n).padStart(2, "0");
+  const ymd = (x) => `${x.getFullYear()}${p(x.getMonth() + 1)}${p(x.getDate())}`;
+  const hms = (x) => `T${p(x.getHours())}${p(x.getMinutes())}00`;
+  const end = new Date(d.getTime() + 2 * 3600e3);
+  const when = d.timed ? `DTSTART:${ymd(d)}${hms(d)}\r\nDTEND:${ymd(end)}${hms(end)}` : `DTSTART;VALUE=DATE:${ymd(d)}`;
+  const txt = (t) => String(t).replace(/[\\,;]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+  const url = watchOf(s) || location.origin;
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Krazo Media//Ozark Tigers//EN", "BEGIN:VEVENT",
+    `UID:${s.id}@krazomedia.com`, `DTSTAMP:${ymd(new Date())}T000000Z`, when,
+    `SUMMARY:${txt(`${title(s)} ${vsLine(s)} (Krazo Media live)`)}`,
+    s.site === "Home" ? "LOCATION:Ozark High School" : "", `URL:${url}`, `DESCRIPTION:${txt("Watch live: " + url)}`,
+    "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
+}
+function addToCal(id) {
+  const x = upcoming().find((u) => u.s.id === id); if (!x) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics(x.s, x.d)], { type: "text/calendar" }));
+  a.download = `ozark-${String(x.s.sportKey || "game").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${x.s.id}.ics`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cal]"); if (b) { e.preventDefault(); addToCal(b.dataset.cal); }
+  const c = e.target.closest("[data-f]"); if (c) { S.filter = c.dataset.f; paintSchedule(); }
+});
+
+// ---------- hero ----------
+let countTo = null;
+function liveHoops() {
+  const H = S.H; if (!H) return null;
+  for (const [p, x] of Object.entries(S.hoops)) {
+    const G = x && x.G; if (!G) continue;
+    if (G.status === "final") continue;
+    return { p, G, D: H.derive(G), label: H.PROGS[p].label };
+  }
+  return null;
+}
+function paintHero() {
+  const box = $("watch"), now = new Date();
+  const L = liveHoops(), H = S.H;
+  const live = (S.streams || []).find((s) => s.status === "live" && isBroadcast(s));
+  const next = upcoming()[0];
+  let kick = "", head = "", sub = "", btns = [], board = "", target = null, isLive = false;
+
+  if (L) {
+    isLive = L.G.status !== "pre";
+    const match = (S.streams || []).find((s) => /basketball/i.test(s.sportKey || "") && (s.sportKey || "").toLowerCase().includes(L.p) && sameDay(streamDate(s, now) || new Date(0), now));
+    kick = isLive ? "Live now" : "Starting soon";
+    head = `${L.label}`;
+    sub = `${L.G.level || "Varsity"} · ${esc(L.G.t.a.name)} at ${esc(L.G.t.h.name)}`;
+    const row = (k) => `<div class="tm"><span class="ph" style="background:${esc(L.G.t[k].color || "#333")}">${esc(L.G.t[k].short || "")}</span><span class="n">${esc(L.G.t[k].name)}</span><span class="s">${L.D[k]}</span></div>`;
+    board = row("h") + row("a") + `<div class="st">${L.G.status === "pre" ? "Starting soon" : H.qLabel(L.G.q) + " · " + H.fmtClock(H.clockLeft(L.G.clock))}</div>`;
+    const w = watchOf(match);
+    if (w) btns.push(`<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch live</a>`);
+    btns.push(`<a class="btn" href="/pt/hoops/live.html?p=${L.p}&g=${encodeURIComponent(L.G.id)}">Box score + play by play</a>`);
+  } else if (live) {
+    isLive = true; kick = "Live now"; head = title(live); sub = esc(vsLine(live));
+    const w = watchOf(live);
+    btns.push(w ? `<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch live</a>` : `<span class="btn">Stream link coming soon</span>`);
+  } else if (next) {
+    const today = sameDay(next.d, now);
+    kick = today ? "Tonight" : "Next broadcast";
+    head = title(next.s); sub = `${esc(vsLine(next.s))} · ${today ? "Today" : fmtDay(next.d)}${next.s.time && next.s.time !== "TBA" ? " · " + esc(next.s.time) : ""}`;
+    if (next.d.timed && next.d > now) target = next.d;
+    const w = watchOf(next.s);
+    if (w) btns.push(`<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch ${today ? "live" : "here"}</a>`);
+    btns.push(`<button class="btn" data-cal="${esc(next.s.id)}">+ Add to calendar</button>`);
+  } else if (S.streams) {
+    kick = "Off air"; head = "No broadcasts scheduled"; sub = "Check back soon, or catch a replay below.";
+    btns.push(`<a class="btn" href="#replays">Watch replays</a>`);
+  } else return;
+
+  box.classList.toggle("live", isLive);
+  $("heroKick").textContent = kick;
+  $("heroTitle").textContent = head;
+  $("heroSub").innerHTML = sub;
+  $("heroBoard").hidden = !board; $("heroBoard").innerHTML = board;
+  $("heroBtns").innerHTML = btns.join("");
+  countTo = target; paintCount();
+}
+function paintCount() {
+  const el = $("count");
+  if (!countTo) { el.hidden = true; return; }
+  let ms = countTo - Date.now();
+  if (ms <= 0) { countTo = null; el.hidden = true; paintHero(); return; }
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
+  const cell = (v, l) => `<div><b>${String(v).padStart(2, "0")}</b><i>${l}</i></div>`;
+  el.hidden = false;
+  el.innerHTML = (d ? cell(d, d === 1 ? "day" : "days") : "") + cell(h, "hrs") + cell(m, "min") + cell(s, "sec");
+}
+setInterval(() => { paintCount(); if (liveHoops()) paintHero(); }, 1000);
+
+// ---------- schedule ----------
+function paintSchedule() {
+  if (!S.streams) return;
+  const all = upcoming(), now = new Date();
+  const sports = [...new Set(all.map((x) => title(x.s)))];
+  if (S.filter !== "All" && !sports.includes(S.filter)) S.filter = "All";
+  $("chips").innerHTML = sports.length > 1 ? ["All", ...sports].map((k) => `<button data-f="${esc(k)}" class="${k === S.filter ? "on" : ""}">${esc(k)}</button>`).join("") : "";
+  const list = all.filter((x) => S.filter === "All" || title(x.s) === S.filter).slice(0, 30);
+  $("sched").innerHTML = list.map(({ s, d }) => {
+    const today = sameDay(d, now), w = watchOf(s);
+    return `<div class="ev">
+      <div class="d"><i>${d.toLocaleDateString("en-US", { weekday: "short" })}</i><b>${d.getDate()}</b><s>${d.toLocaleDateString("en-US", { month: "short" })}</s></div>
+      <div class="o"><b>${esc(title(s))}</b><span>${esc(vsLine(s))} · ${esc(s.time || "TBA")}</span>${today ? '<span class="tag today">Today</span>' : ""}<span class="tag">${s.site === "Away" ? "Away" : "Home"}</span></div>
+      <div class="a">${today && w ? `<a class="red" href="${esc(w)}" target="_blank" rel="noopener">Watch</a>` : ""}<button data-cal="${esc(s.id)}" title="Add to calendar">+ Calendar</button></div>
+    </div>`;
+  }).join("") || `<div class="empty" style="border:0">No upcoming broadcasts on the schedule yet.</div>`;
+}
+
+// ---------- replays ----------
+function paintReplays() {
+  if (!S.streams) return;
+  const now = new Date();
+  const list = S.streams.filter((s) => safeUrl(s.replayUrl))
+    .map((s) => ({ s, d: streamDate(s, now) || new Date(0) }))
+    .sort((a, b) => b.d - a.d).slice(0, 6);
+  const all = safeUrl(S.pub.replaysUrl);
+  $("allReplays").hidden = !all; if (all) { $("allReplays").href = all; $("allReplays").target = "_blank"; }
+  $("replayList").innerHTML = list.map(({ s, d }) => {
+    const id = ytId(s.replayUrl);
+    return `<a class="rp" href="${esc(safeUrl(s.replayUrl))}" target="_blank" rel="noopener"><div class="th">${id ? `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">` : ""}<span class="pl"></span></div>
+      <div class="tx"><b>${esc(title(s))}</b><span>${esc(vsLine(s))}${d.getTime() ? " · " + d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</span></div></a>`;
+  }).join("") || `<div class="empty">Replays show up here after each broadcast.${all ? ` <a href="${esc(all)}" target="_blank" rel="noopener">See past games →</a>` : ""}</div>`;
+}
+
+// ---------- scores ----------
+async function paintScores() {
+  const H = S.H; if (!H) return;
+  const cards = [];
+  const L = liveHoops();
+  if (L) cards.push(`<a class="sc" href="/pt/hoops/live.html?p=${L.p}&g=${encodeURIComponent(L.G.id)}"><div class="lv"><span>${esc(L.label)} · ${esc(L.G.level || "Varsity")}</span><span class="on">${L.G.status === "pre" ? "Soon" : "Live"}</span></div>
+    <div class="ln"><span>${esc(L.G.t.h.name)}</span><b>${L.D.h}</b></div><div class="ln"><span>${esc(L.G.t.a.name)}</span><b>${L.D.a}</b></div></a>`);
+  const fin = [];
+  for (const [p, x] of Object.entries(S.hoops)) {
+    const P = x && x.P; if (!P) continue;
+    for (const g of P.schedule || []) if (g.status === "final" && !g.test) fin.push({ p, g, label: H.PROGS[p].label });
+  }
+  fin.sort((a, b) => (b.g.date + b.g.time).localeCompare(a.g.date + a.g.time));
+  for (const { p, g, label } of fin.slice(0, L ? 5 : 6)) {
+    const d = g.date ? new Date(g.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+    cards.push(`<a class="sc" href="/pt/hoops/live.html?p=${p}&g=${encodeURIComponent(g.id)}"><div class="lv"><span>${esc(label)} · ${esc(g.level || "Varsity")} · ${esc(d)}</span><span class="${g.res === "W" ? "w" : "l"}">${esc(g.res || "Final")}</span></div>
+      <div class="ln"><span>Ozark</span><b>${esc(g.us)}</b></div><div class="ln"><span>${esc(g.opp)}</span><b>${esc(g.them)}</b></div></a>`);
+  }
+  $("scoreList").innerHTML = cards.join("") || `<div class="empty">Scores show up here once games start.</div>`;
+}
+
+// ---------- follow ----------
+const SOC = [["instagram", "Instagram"], ["x", "X"], ["facebook", "Facebook"], ["tiktok", "TikTok"], ["youtube", "YouTube"]];
+function paintFollow() {
+  const so = S.pub.socials || {};
+  const links = SOC.filter(([k]) => safeUrl(so[k])).map(([k, l]) => `<a class="btn" href="${esc(safeUrl(so[k]))}" target="_blank" rel="noopener">${l}</a>`);
+  $("follow").hidden = !links.length; $("soc").innerHTML = links.join("");
+  const ann = String(S.pub.announcement || "").trim();
+  $("banner").hidden = !ann; $("banner").textContent = ann;
+}
+
+function paintAll() { paintHero(); paintSchedule(); paintReplays(); paintFollow(); }
+
+// ---------- data ----------
+// ?demo shows sample games, for checking the layout without live data.
+if (new URLSearchParams(location.search).has("demo")) {
+  const t = new Date(), m = (d) => new Date(t.getFullYear(), t.getMonth(), t.getDate() + d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  S.streams = [
+    { id: "d1", sportKey: "Basketball (Boys)", opponent: "vs Capital City", site: "Home", date: m(0), time: "7:30 PM", status: "upcoming" },
+    { id: "d2", sportKey: "Wrestling", opponent: "vs Nixa (Senior Night)", site: "Home", date: m(2), time: "6:00 PM", status: "upcoming" },
+    { id: "d3", sportKey: "Basketball (Girls)", opponent: "vs Republic", site: "Home", date: m(4), time: "6:00 PM", status: "upcoming" },
+    { id: "d4", sportKey: "Basketball (Boys)", opponent: "vs Kickapoo", site: "Home", date: m(-3), time: "7:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
+    { id: "d5", sportKey: "Basketball (Girls)", opponent: "vs Greenwood", site: "Home", date: m(-6), time: "6:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
+  ];
+  S.pub = { watchUrl: "https://example.com/watch", replaysUrl: "https://youtube.com", announcement: "", socials: { instagram: "https://instagram.com", x: "https://x.com" } };
+  setTimeout(paintAll, 0);
+} else {
+onSnapshot(collection(db, "streams"), (snap) => { S.streams = snap.docs.map((d) => ({ id: d.id, ...d.data() })); paintAll(); },
+  () => { S.streams = []; paintAll(); });
+onSnapshot(doc(db, "settings", "app"), (d) => { S.pub = (d.exists() && d.data().public) || {}; paintAll(); }, () => {});
+}
+
+(async () => {
+  try {
+    const url = "/pt/hoops/hoops.js";
+    const H = await import(/* @vite-ignore */ url);
+    S.H = H;
+    for (const p of H.REAL_PROGS) {
+      S.hoops[p] = { P: null, G: null };
+      let gid = "", stop = null;
+      H.listen(H.DOCS.prog(p), async (d) => {
+        const P = H.fillProg(H.unpack(d), p);
+        S.hoops[p].P = P; paintScores();
+        if (P.live !== gid) {
+          gid = P.live; if (stop) (await stop)(); stop = null; S.hoops[p].G = null; paintHero(); paintScores();
+          if (gid) stop = H.listen(H.DOCS.game(gid), (gd) => {
+            const G = H.unpack(gd);
+            // a game that ended hours ago is not "live"
+            S.hoops[p].G = G && G.status !== "final" && Date.now() - (G.v || 0) < 12 * 3600e3 ? G : null;
+            paintHero(); paintScores();
+          }, () => {}, 4000);
+        }
+      }, () => {}, 8000);
+    }
+  } catch (e) {
+    $("scoreList").innerHTML = `<div class="empty">Live scores are at <a href="/live">krazomedia.com/live</a>.</div>`;
+  }
+})();

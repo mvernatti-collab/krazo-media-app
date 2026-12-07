@@ -1,12 +1,73 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Krazo Media</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<title>Krazo Media · Ozark Tigers live</title>
+<meta name="description" content="Watch Ozark Tigers games live, follow live scores, see the broadcast schedule and catch replays. Produced by Krazo Media, Ozark High School student media.">
+<link rel="icon" href="/pt/krazo.png">
+<link rel="apple-touch-icon" href="/pt/krazo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/home/home.css">
+</head>
+<body>
+<div id="banner" hidden></div>
+<header class="top">
+  <a class="brand" href="/"><img src="/pt/krazo.png" alt=""><span><b>Krazo Media</b><i>Ozark Tigers live</i></span></a>
+  <nav><a href="#scores">Scores</a><a href="#schedule">Schedule</a><a href="#replays">Replays</a></nav>
+  <a class="signin" href="/crew">Crew sign in</a>
+</header>
+
+<main>
+  <section class="hero" id="watch">
+    <div class="heroCard" id="hero">
+      <div class="kick"><span class="dot"></span><span id="heroKick">Loading…</span></div>
+      <h1 id="heroTitle">&nbsp;</h1>
+      <div class="heroSub" id="heroSub"></div>
+      <div class="board" id="heroBoard" hidden></div>
+      <div class="count" id="count" hidden></div>
+      <div class="heroBtns" id="heroBtns"></div>
+    </div>
+    <img class="paw" src="/pt/wrestle/img/ozark-paw.png" alt="">
+  </section>
+
+  <div class="quick">
+    <a href="#watch" id="qWatch"><b>Watch live</b><i>Stream every home broadcast</i></a>
+    <a href="#scores"><b>Live scores</b><i>Box scores and results</i></a>
+    <a href="#schedule"><b>Schedule</b><i>Every upcoming broadcast</i></a>
+    <a href="#replays"><b>Replays</b><i>Missed the game?</i></a>
+  </div>
+
+  <section id="scores">
+    <div class="sh"><h2>Scores</h2><a href="/live">All basketball scores →</a></div>
+    <div class="scores" id="scoreList"><div class="empty">Loading scores…</div></div>
+    <a class="side" href="/pt/wrestle/spectator.html">Wrestling dual in progress? Follow it live →</a>
+  </section>
+
+  <section id="schedule">
+    <div class="sh"><h2>Broadcast schedule</h2></div>
+    <div class="chips" id="chips"></div>
+    <div class="sched" id="sched"><div class="empty">Loading the schedule…</div></div>
+  </section>
+
+  <section id="replays">
+    <div class="sh"><h2>Missed the game?</h2><a id="allReplays" href="#" hidden>All replays →</a></div>
+    <div class="replays" id="replayList"></div>
+  </section>
+
+  <section class="follow" id="follow" hidden>
+    <h2>Follow the Tigers</h2>
+    <div class="soc" id="soc"></div>
+  </section>
+</main>
+
+<footer>
+  <img src="/pt/krazo.png" alt="">
+  <div><b>Krazo Media</b> · Ozark High School student media. Every broadcast is produced by students.</div>
+  <a href="/crew">Crew, coaches and directors sign in →</a>
+</footer>
+<script type="module" src="/src/home/home.js"></script>
+</body>
 </html>
