@@ -152,3 +152,21 @@ Placement options (add to the address, measured in 1920×1080 pixels):
   - `?demo=1` shows sample data, `?bg=1` adds a green test background, `?debug=1` shows a status box
 - Syncs through Firestore doc `pt/wrestle`. The overlay writes a heartbeat to `pt/wrestle-status` (that drives the scorer's "Overlay online" pill).
 - The overlay follows the PT-safe rules: no CSS animation, filters, shadows, rounded corners or partial opacity; script-driven slides only.
+
+## Public site + crew sign-in
+
+- **krazomedia.com** is the public page: next livestream with a countdown, Watch Live, live basketball scores, the broadcast schedule (livestream events from the crew Schedule, with add-to-calendar) and replays. Set the stream link, replays link, banner and follow links in the crew app under **Admin → Public site**. Each event can also have its own watch link and replay link.
+- **krazomedia.com/crew** is the signed-in side. People sign in with their school Google account:
+  - **Directors** (Admin list, with an email) see everything.
+  - **Crew** (Roster, matched by email) see Game Night, Schedule, Content and Links.
+  - **Coaches** (Admin → Google sign-in → Coaches) see Game Night and Teams for their programs only.
+  - Signing in also opens the broadcast pages (scorer, graphics, announcer, clock, design studio) with no PIN or crew link.
+  - PINs still work as a backup ("Use a PIN instead").
+
+### Turning on Google sign-in (once)
+
+1. Firebase console → **Authentication** → Get started → **Sign-in method** → **Google** → Enable → Save.
+2. Authentication → **Settings** → **Authorized domains** → add `krazomedia.com` (and `www.krazomedia.com` if you use it).
+3. Sign in at krazomedia.com/crew with your PIN, open **Admin → Google sign-in**, and put your school email next to your name. Make sure crew have emails on the Roster tab.
+
+Note: the database rules are still open (see `firestore.rules`), so sign-in keeps people out of the pages, not out of the data. Locking the rules down to signed-in users is a later step.

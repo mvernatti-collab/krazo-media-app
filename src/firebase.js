@@ -9,15 +9,16 @@
 // ---------------------------------------------------------------
 import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
+import { getAuth, GoogleAuthProvider } from "firebase/auth";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyCz0pCY92VlNOWlKiCYlXc7Qd98QSTXaU8",
-  authDomain: "krazo-media-app.firebaseapp.com",
-  projectId: "krazo-media-app",
-  storageBucket: "krazo-media-app.firebasestorage.app",
-  messagingSenderId: "115596582238",
-  appId: "1:115596582238:web:6d5b8a526290976b5803cf",
-};
+import { firebaseConfig } from "./firebaseConfig";
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
+
+// School Google sign-in. "hd" asks Google to show ozarktigers.org accounts first;
+// the app still checks the email against the people lists before letting anyone in.
+export const SCHOOL_DOMAIN = "ozarktigers.org";
+export const auth = getAuth(app);
+export const google = new GoogleAuthProvider();
+google.setCustomParameters({ hd: SCHOOL_DOMAIN, prompt: "select_account" });

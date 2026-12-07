@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/crew",
+      "destination": "/crew/index.html"
+    },
+    {
       "source": "/live",
       "destination": "/pt/hoops/public.html"
     },
