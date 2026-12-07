@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0f">
+<title>Design studio · Krazo Media</title>
+<link rel="apple-touch-icon" href="/pt/krazo.png">
+<style>
+:root{--red:#ED1C24;--bg:#0c0c0f;--card:#17171c;--card2:#1f1f25;--line:#2b2b32;--mute:#9a9aa3;--sel:#3aa0ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:#fff;font:14px -apple-system,Helvetica,Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:#fff;background:#24242b;border:1px solid #34343c;border-radius:8px;padding:7px 9px}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+button.red{background:var(--red);border-color:var(--red)}
+button.ghost{background:transparent}
+button.on{background:#fff;color:#000;border-color:#fff}
+input[type=color]{padding:0;width:38px;height:34px;border-radius:8px;overflow:hidden}
+input[type=range]{padding:0;accent-color:var(--red)}
+input[type=number]{width:74px}
+select{max-width:100%}
+.H{font:400 20px Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+header{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header img{height:26px}
+header .nm{flex:0 1 260px;font-weight:700}
+.sp{flex:1}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{padding:6px 10px;background:transparent;border-color:var(--line)}
+.tabs button.on{background:#fff;color:#000}
+.dirty{color:#f2c200;font-weight:700;font-size:13px}
+.wrap{flex:1;display:grid;grid-template-columns:230px minmax(0,1fr) 300px;min-height:0}
+@media (max-width:1100px){.wrap{grid-template-columns:190px minmax(0,1fr) 270px}}
+aside{overflow:auto;border-right:1px solid var(--line);padding:10px}
+aside.r{border-right:0;border-left:1px solid var(--line)}
+.lbl{font:700 11px -apple-system,Arial;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:12px 0 6px}
+.lbl:first-child{margin-top:0}
+.adds{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.adds button{padding:8px 6px;font-size:13px}
+.layers{display:flex;flex-direction:column;gap:3px}
+.ly{display:flex;align-items:center;gap:5px;padding:5px 6px;border-radius:7px;background:var(--card);border:1px solid transparent;cursor:pointer;font-size:13px}
+.ly.sel{border-color:var(--sel);background:#13263a}
+.ly .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ly .ic{width:18px;text-align:center;color:var(--mute);font-size:12px}
+.ly .b{background:none;border:0;padding:0 3px;color:var(--mute);font-size:13px}
+.ly.hid .t{opacity:.4}
+main{position:relative;overflow:hidden;background:#111114;display:flex;flex-direction:column;min-width:0}
+.bar2{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.bar2 select,.bar2 button{padding:5px 8px;font-size:13px}
+#vp{flex:1;position:relative;overflow:hidden;touch-action:none}
+#board{position:absolute;width:1920px;height:1080px;transform-origin:0 0;box-shadow:0 0 0 1px #333}
+#board.chk{background-color:#2a2a30;background-image:linear-gradient(45deg,#33333a 25%,transparent 25%,transparent 75%,#33333a 75%),linear-gradient(45deg,#33333a 25%,transparent 25%,transparent 75%,#33333a 75%);background-size:48px 48px;background-position:0 0,24px 24px}
+#board.gym{background:linear-gradient(180deg,#3a2c22 0%,#6b4b32 45%,#b98a5b 46%,#a57648 100%)}
+#board.green{background:#00b140}
+#board.black{background:#000}
+#render,#hits,#guides{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#hits .h{position:absolute;cursor:move}
+#hits .h.lock{cursor:default}
+#sel{position:absolute;border:2px solid var(--sel);pointer-events:none;display:none}
+#sel .hd{position:absolute;width:22px;height:22px;background:#fff;border:3px solid var(--sel);border-radius:5px;pointer-events:auto;touch-action:none}
+#guides i{position:absolute;background:#ff3cac}
+.safe{position:absolute;border:2px dashed #ffffff22;pointer-events:none;display:none}
+.props .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:7px}
+.props label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.props label.f.g{flex:1}
+.props input[type=text],.props textarea{width:100%}
+.props textarea{min-height:58px;resize:vertical}
+.seg{display:inline-flex;border:1px solid #34343c;border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:6px 10px}
+.seg button.on{background:#fff;color:#000}
+.cf{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.sw{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px}
+.sw button{width:22px;height:22px;padding:0;border-radius:5px;border:1px solid #444}
+.sw button.on{outline:2px solid #fff;outline-offset:1px}
+.muted{color:var(--mute);font-size:12px}
+.hint{color:var(--mute);font-size:12px;line-height:1.45}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:999px;font-weight:700;display:none;z-index:50}
+.lockbar{background:#3a2d05;border-bottom:1px solid #6b5408;color:#ffe48a;padding:7px 12px;font-size:13px;display:none}
+.menu{position:absolute;z-index:30;background:#1d1d23;border:1px solid #3a3a44;border-radius:10px;padding:5px;min-width:220px;max-height:60vh;overflow:auto;box-shadow:0 12px 30px #0009}
+.menu button{display:block;width:100%;text-align:left;background:transparent;border:0;padding:7px 9px;font-weight:500}
+.menu button:hover{background:#2a2a33}
+.menu .mh{font:700 11px -apple-system,Arial;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);padding:6px 9px 3px}
+</style>
+</head>
+<body>
+<header>
+  <a href="/pt/design/index.html" title="All designs"><img src="/pt/krazo.png" alt="Krazo Media"></a>
+  <input class="nm" id="name" placeholder="Design name">
+  <div class="tabs" id="gtabs"></div>
+  <div class="sp"></div>
+  <span class="dirty" id="dirty"></span>
+  <button id="undo" title="Undo (Ctrl/Cmd+Z)">↶</button><button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷</button>
+  <button id="play" title="Play the graphic coming in and out">▶ Play</button>
+  <button id="save" class="red">Save</button>
+</header>
+<div class="lockbar" id="lockbar">This design is locked by the director. You can look and try things, but to keep changes use <b>Save as copy</b>.</div>
+<div class="wrap">
+  <aside>
+    <div class="lbl">Add</div>
+    <div class="adds" id="adds"></div>
+    <div class="lbl" style="display:flex;align-items:center">Layers <span class="sp"></span><span class="muted" style="letter-spacing:0;text-transform:none;font-weight:500">top first</span></div>
+    <div class="layers" id="layers"></div>
+    <div class="lbl">Tips</div>
+    <div class="hint">Drag to move, drag the white corners to resize. Arrow keys nudge (Shift = 10px). Shift-click to pick more than one. Ctrl/Cmd + D duplicates, C / V copy and paste (also between graphics), Delete removes.</div>
+  </aside>
+  <main>
+    <div class="bar2">
+      <span>Sample</span><select id="samp"><option value="">Ozark vs Capital City</option><option value="final">Final score</option><option value="nologo">No logos</option><option value="empty">Empty stats</option></select>
+      <span>Behind</span><select id="bgSel"><option value="chk">Checkerboard</option><option value="gym">Gym (warm)</option><option value="green">Green</option><option value="black">Black</option></select>
+      <label><input type="checkbox" id="safe"> Safe area</label>
+      <div class="sp"></div>
+      <span id="zoomTx"></span>
+    </div>
+    <div id="vp"><div id="board" class="chk"><div id="render"></div><div class="safe" id="safeBox" style="left:96px;top:54px;width:1728px;height:972px"></div><div id="guides"></div><div id="hits"></div><div id="sel"></div></div></div>
+  </main>
+  <aside class="r props" id="props"></aside>
+</div>
+<div class="toast" id="toast"></div>
+<script type="module">
+import { GRAPHICS, FIELDS, COLOR_FIELDS, IMG_FIELDS, COUNT_FIELDS, SHOW_FIELDS, FONTS, ANIMS, PAL0, sample, mount, loadFonts, pal, uid, loadDesign, saveDesign, saveImg, imgRef } from "/pt/design/design.js";
+import { gate } from "/pt/wrestle/gate.js";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const toast = (t) => { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (e.style.display = "none"), 1800); };
+const QS = new URLSearchParams(location.search);
+loadFonts();
+
+let D = null, gid = QS.get("g") || "hbug", sel = [], director = false, savedJson = "";
+const HIST = [], FUT = [];
+const G = () => { if (!D.g[gid]) D.g[gid] = { anim: "up", els: [] }; return D.g[gid]; };
+const els = () => G().els;
+const byId = (id) => els().find((e) => e.id === id);
+const me = () => { try { return localStorage.getItem("krazo-designer") || ""; } catch { return ""; } };
+
+// ---------- history ----------
+function snap() { HIST.push(JSON.stringify(D)); if (HIST.length > 80) HIST.shift(); FUT.length = 0; }
+function undo() { if (!HIST.length) return; FUT.push(JSON.stringify(D)); D = JSON.parse(HIST.pop()); sel = sel.filter((id) => byId(id)); paint(); }
+function redo() { if (!FUT.length) return; HIST.push(JSON.stringify(D)); D = JSON.parse(FUT.pop()); sel = sel.filter((id) => byId(id)); paint(); }
+// change(fn): one undo step. live(fn): continuous change (drag, slider) after a single snap.
+function change(fn) { snap(); fn(); paint(); }
+
+// ---------- stage ----------
+let K = 1, OX = 0, OY = 0;
+function fitBoard() {
+  const vp = $("vp"), w = vp.clientWidth - 30, h = vp.clientHeight - 30;
+  K = Math.min(w / 1920, h / 1080); OX = (vp.clientWidth - 1920 * K) / 2; OY = (vp.clientHeight - 1080 * K) / 2;
+  $("board").style.transform = `translate(${OX}px,${OY}px) scale(${K})`;
+  $("zoomTx").textContent = Math.round(K * 100) + "%";
+  const hs = Math.max(14, 22 / K * 0.6); document.querySelectorAll("#sel .hd").forEach((h) => { h.style.width = h.style.height = hs + "px"; });
+  placeSel();
+}
+addEventListener("resize", fitBoard);
+let M = null;
+function sampData() {
+  const s = sample(gid), v = $("samp").value;
+  if (v === "final") { s.final = true; s.status = "FINAL"; s.clock = ""; }
+  if (v === "nologo") { for (const t of ["t1", "t2"]) if (s[t]) s[t].logo = ""; if (s.lt) s.lt.logo = ""; }
+  if (v === "empty" && s.lt) { s.lt.s1 = ""; s.lt.num = ""; s.lt.tag = ""; }
+  return s;
+}
+function render() {
+  $("render").innerHTML = "";
+  M = mount($("render"), G(), D, { noClip: true });
+  M.update(sampData()); M.vis(1);
+  if (M.slot) M.slot.innerHTML = `<div style="width:100%;height:100%;background:repeating-linear-gradient(45deg,#ffffff10 0 18px,#ffffff06 18px 36px);border:3px dashed #ffffff50;display:flex;align-items:center;justify-content:center;color:#ffffffa0;font:700 54px 'Barlow Condensed',sans-serif;text-transform:uppercase">Card stats go here</div>`;
+}
+function hits() {
+  // locked pieces (often a background) don't catch taps, so what's on top of them can be picked; pick them in Layers
+  $("hits").innerHTML = els().map((e) => e.hide || e.lock ? "" : `<div class="h" data-h="${e.id}" style="left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.h}px"></div>`).join("");
+}
+function placeSel() {
+  const s = $("sel");
+  if (!sel.length) { s.style.display = "none"; return; }
+  const r = selBox();
+  s.style.display = "block"; s.style.left = r.x + "px"; s.style.top = r.y + "px"; s.style.width = r.w + "px"; s.style.height = r.h + "px";
+  s.style.borderWidth = Math.max(2, 2 / K) + "px";
+  const hs = Math.max(14, 22 / K * 0.6);
+  s.innerHTML = sel.length === 1 && !byId(sel[0]).lock ? ["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((d) => {
+    const L = d.includes("w") ? 0 : d.includes("e") ? 100 : 50, T = d.includes("n") ? 0 : d.includes("s") ? 100 : 50;
+    return `<div class="hd" data-rz="${d}" style="width:${hs}px;height:${hs}px;left:calc(${L}% - ${hs / 2}px);top:calc(${T}% - ${hs / 2}px);cursor:${d}-resize"></div>`;
+  }).join("") : "";
+}
+function selBox() {
+  const a = sel.map(byId).filter(Boolean); if (!a.length) return { x: 0, y: 0, w: 0, h: 0 };
+  const x0 = Math.min(...a.map((e) => e.x)), y0 = Math.min(...a.map((e) => e.y)), x1 = Math.max(...a.map((e) => e.x + e.w)), y1 = Math.max(...a.map((e) => e.y + e.h));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+function paint(keepProps) {
+  render(); hits(); placeSel(); layers(); if (!keepProps) props();
+  $("name").value = D.name || "";
+  document.querySelectorAll("#gtabs button").forEach((b) => b.classList.toggle("on", b.dataset.g === gid));
+  const dj = JSON.stringify(D); $("dirty").textContent = dj === savedJson ? "" : "Not saved";
+  $("undo").disabled = !HIST.length; $("redo").disabled = !FUT.length;
+}
+function light() { render(); hits(); placeSel(); const dj = JSON.stringify(D); $("dirty").textContent = dj === savedJson ? "" : "Not saved"; }
+
+// ---------- dragging ----------
+const pt = (ev) => { const r = $("vp").getBoundingClientRect(); return { x: (ev.clientX - r.left - OX) / K, y: (ev.clientY - r.top - OY) / K }; };
+let drag = null;
+const SNAP = 8;
+function snapMove(dx, dy) {
+  // snap the selection's edges and centre to the stage centre, the safe area and other elements
+  const b = drag.box, nx = b.x + dx, ny = b.y + dy;
+  const xs = [0, 960, 1920, 96, 1824], ys = [0, 540, 1080, 54, 1026];
+  els().forEach((e) => { if (sel.includes(e.id) || e.hide) return; xs.push(e.x, e.x + e.w, e.x + e.w / 2); ys.push(e.y, e.y + e.h, e.y + e.h / 2); });
+  let bx = null, by = null, gx = null, gy = null;
+  for (const [off, k] of [[0, "l"], [b.w / 2, "c"], [b.w, "r"]]) for (const x of xs) { const d = x - (nx + off); if (Math.abs(d) < SNAP / K * 0.5 + 2 && (bx === null || Math.abs(d) < Math.abs(bx))) { bx = d; gx = x; } }
+  for (const [off] of [[0], [b.h / 2], [b.h]]) for (const y of ys) { const d = y - (ny + off); if (Math.abs(d) < SNAP / K * 0.5 + 2 && (by === null || Math.abs(d) < Math.abs(by))) { by = d; gy = y; } }
+  $("guides").innerHTML = (gx !== null ? `<i style="left:${gx - 1}px;top:0;width:${Math.max(2, 2 / K)}px;height:1080px"></i>` : "") + (gy !== null ? `<i style="top:${gy - 1}px;left:0;height:${Math.max(2, 2 / K)}px;width:1920px"></i>` : "");
+  return { dx: dx + (bx || 0), dy: dy + (by || 0) };
+}
+$("vp").addEventListener("pointerdown", (ev) => {
+  closeMenu();
+  const rz = ev.target.closest("[data-rz]");
+  const h = ev.target.closest("[data-h]");
+  const p0 = pt(ev);
+  if (rz) {
+    const e = byId(sel[0]); snap();
+    drag = { mode: "rz", d: rz.dataset.rz, p0, o: { x: e.x, y: e.y, w: e.w, h: e.h } };
+  } else if (h) {
+    const id = h.dataset.h;
+    if (ev.shiftKey) sel = sel.includes(id) ? sel.filter((x) => x !== id) : sel.concat(id);
+    else if (!sel.includes(id)) sel = [id];
+    // pick the top-most element under the finger that isn't locked, unless it's already picked
+    const movable = sel.map(byId).filter((e) => e && !e.lock);
+    paint();
+    if (!movable.length) return;
+    snap();
+    drag = { mode: "mv", p0, box: selBox(), o: movable.map((e) => ({ id: e.id, x: e.x, y: e.y })) };
+  } else { sel = []; paint(); return; }
+  $("vp").setPointerCapture(ev.pointerId);
+});
+$("vp").addEventListener("pointermove", (ev) => {
+  if (!drag) return;
+  const p = pt(ev), dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
+  if (drag.mode === "mv") {
+    const s = ev.altKey ? { dx, dy } : snapMove(dx, dy);
+    drag.o.forEach((o) => { const e = byId(o.id); e.x = Math.round(o.x + s.dx); e.y = Math.round(o.y + s.dy); });
+  } else {
+    const e = byId(sel[0]), o = drag.o, d = drag.d;
+    let x = o.x, y = o.y, w = o.w, h = o.h;
+    if (d.includes("e")) w = Math.max(4, o.w + dx);
+    if (d.includes("s")) h = Math.max(4, o.h + dy);
+    if (d.includes("w")) { w = Math.max(4, o.w - dx); x = o.x + o.w - w; }
+    if (d.includes("n")) { h = Math.max(4, o.h - dy); y = o.y + o.h - h; }
+    if (ev.shiftKey && e.t === "img") { const r = o.w / o.h; if (w / h > r) w = h * r; else h = w / r; }
+    Object.assign(e, { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
+  }
+  light(); propsXY();
+});
+const endDrag = () => { if (!drag) return; drag = null; $("guides").innerHTML = ""; if (HIST.length && HIST[HIST.length - 1] === JSON.stringify(D)) HIST.pop(); paint(); };
+$("vp").addEventListener("pointerup", endDrag); $("vp").addEventListener("pointercancel", endDrag);
+
+// ---------- keys ----------
+let CLIP = null;
+addEventListener("keydown", (ev) => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  const mod = ev.metaKey || ev.ctrlKey;
+  if (mod && ev.key.toLowerCase() === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
+  if (mod && ev.key.toLowerCase() === "s") { ev.preventDefault(); $("save").click(); return; }
+  if (typing) return;
+  if (mod && ev.key.toLowerCase() === "d") { ev.preventDefault(); dup(); return; }
+  if (mod && ev.key.toLowerCase() === "c") { CLIP = sel.map(byId).filter(Boolean).map((e) => JSON.parse(JSON.stringify(e))); if (CLIP.length) toast("Copied " + CLIP.length); return; }
+  if (mod && ev.key.toLowerCase() === "v") { if (!CLIP || !CLIP.length) return; change(() => { const add = CLIP.map((e) => Object.assign(JSON.parse(JSON.stringify(e)), { id: uid(6) })); els().push(...add); sel = add.map((e) => e.id); }); return; }
+  if (ev.key === "Delete" || ev.key === "Backspace") { if (sel.length) { ev.preventDefault(); del(); } return; }
+  if (ev.key === "Escape") { sel = []; paint(); return; }
+  const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+  if (mv && sel.length) { ev.preventDefault(); const k = ev.shiftKey ? 10 : 1; change(() => sel.map(byId).forEach((e) => { if (!e.lock) { e.x += mv[0] * k; e.y += mv[1] * k; } })); }
+});
+function dup() { if (!sel.length) return; change(() => { const add = sel.map(byId).filter(Boolean).map((e) => Object.assign(JSON.parse(JSON.stringify(e)), { id: uid(6), x: e.x + 20, y: e.y + 20, lock: false })); els().push(...add); sel = add.map((e) => e.id); }); }
+function del() { change(() => { G().els = els().filter((e) => !sel.includes(e.id)); sel = []; }); }
+
+// ---------- add ----------
+const ADD = [
+  ["box", "▭ Box"], ["text", "T Text"], ["data", "{ } Live text"], ["logo", "◎ Logo"], ["pic", "🖼 Picture"], ["pips", "••• Dots"], ["slot", "▦ Card stats"],
+];
+function addEl(e) { change(() => { e.id = uid(6); els().push(e); sel = [e.id]; }); }
+let menuEl = null;
+function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+function menu(anchor, items, pick) {
+  closeMenu();
+  const r = anchor.getBoundingClientRect(), m = document.createElement("div");
+  m.className = "menu"; m.style.left = Math.min(innerWidth - 240, r.left) + "px"; m.style.top = r.bottom + 4 + "px";
+  m.innerHTML = items.map((x) => x[0] === "#" ? `<div class="mh">${esc(x[1])}</div>` : `<button data-v="${esc(x[0])}">${esc(x[1])}</button>`).join("");
+  m.onclick = (ev) => { const b = ev.target.closest("[data-v]"); if (b) { closeMenu(); pick(b.dataset.v); } };
+  document.body.appendChild(m); menuEl = m;
+}
+document.addEventListener("pointerdown", (ev) => { if (menuEl && !menuEl.contains(ev.target) && !ev.target.closest("[data-add],[data-ins]")) closeMenu(); }, true);
+$("adds").innerHTML = ADD.map(([k, t]) => `<button data-add="${k}">${t}</button>`).join("");
+$("adds").onclick = (ev) => {
+  const b = ev.target.closest("[data-add]"); if (!b) return;
+  const k = b.dataset.add, cx = 860, cy = 480;
+  if (k === "box") addEl({ t: "box", name: "Box", x: cx, y: cy, w: 300, h: 90, fill: "$dark" });
+  if (k === "text") addEl({ t: "text", name: "Text", x: cx, y: cy, w: 360, h: 80, tx: "Your text", fs: 54, col: "$text", al: "c" });
+  if (k === "data") menu(b, FIELDS[gid].map(([f, l]) => [f, l]), (f) => addEl({ t: "text", name: FIELDS[gid].find((x) => x[0] === f)[1], x: cx, y: cy, w: 260, h: 80, tx: "{" + f + "}", fs: 54, col: "$text", al: "c" }));
+  if (k === "logo") { const L = IMG_FIELDS[gid]; if (!L.length) return toast("This graphic has no logos"); menu(b, L, (f) => addEl({ t: "img", name: L.find((x) => x[0] === f)[1], x: cx, y: cy, w: 120, h: 120, bind: f, src: "", fitm: "contain", show: f })); }
+  if (k === "pic") pickPic((src) => addEl({ t: "img", name: "Picture", x: cx, y: cy, w: 300, h: 200, bind: "", src, fitm: "contain" }));
+  if (k === "pips") { const L = COUNT_FIELDS[gid]; if (!L.length) return toast("Nothing to count on this graphic"); menu(b, L, (f) => addEl({ t: "pips", name: L.find((x) => x[0] === f)[1], x: cx, y: cy, w: 150, h: 10, bind: f, max: 5, on: "$acc", off: "$lite", gap: 6 })); }
+  if (k === "slot") { if (gid !== "card") return toast("Card stats only go on the full-screen card"); if (els().some((e) => e.t === "slot")) return toast("This card already has a stats area"); addEl({ t: "slot", name: "Card stats area", x: 260, y: 110, w: 1400, h: 860 }); }
+};
+function pickPic(done) {
+  const i = document.createElement("input"); i.type = "file"; i.accept = "image/*";
+  i.onchange = () => { const f = i.files[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = async () => {
+    const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    const png = /png|svg|gif|webp/i.test(f.type), url = c.toDataURL(png ? "image/png" : "image/jpeg", 0.88);
+    if (url.length > 900000) return alert("That picture is too big. Try a smaller one (under about 600 KB).");
+    toast("Uploading…"); try { done(await saveImg(url)); } catch (e) { alert("Upload failed: " + e.message); }
+  }; im.src = fr.result; }; fr.readAsDataURL(f); };
+  i.click();
+}
+
+// ---------- layers ----------
+const ICON = { box: "▭", text: "T", img: "◎", pips: "•", slot: "▦" };
+// Friendly layer names: "{t1.score}" reads as "Team 1 score"
+function nice(e) {
+  const n = e.name || e.t, all = [].concat(FIELDS[gid] || [], IMG_FIELDS[gid] || [], COUNT_FIELDS[gid] || []);
+  const f = all.find((x) => x[0] === n || x[0] === String(n).replace(/[{}]/g, ""));
+  return f ? f[1] : n;
+}
+function layers() {
+  const a = els().slice().reverse();
+  $("layers").innerHTML = a.map((e) => `<div class="ly${sel.includes(e.id) ? " sel" : ""}${e.hide ? " hid" : ""}" data-ly="${e.id}"><span class="ic">${ICON[e.t] || "?"}</span><span class="t" title="${esc(nice(e))}">${esc(nice(e))}${e.show ? ' <span class="muted">⚑</span>' : ""}</span><button class="b" data-up="${e.id}" title="Bring forward">▲</button><button class="b" data-dn="${e.id}" title="Send back">▼</button><button class="b" data-eye="${e.id}" title="Hide or show">${e.hide ? "◌" : "●"}</button><button class="b" data-lk="${e.id}" title="Lock">${e.lock ? "🔒" : "🔓"}</button></div>`).join("") || `<div class="muted">Nothing here yet. Add something above, or start from a preset in the library.</div>`;
+}
+$("layers").onclick = (ev) => {
+  const t = ev.target.closest("[data-up],[data-dn],[data-eye],[data-lk]");
+  if (t) {
+    const id = t.dataset.up || t.dataset.dn || t.dataset.eye || t.dataset.lk, i = els().findIndex((e) => e.id === id);
+    change(() => {
+      const a = els();
+      if (t.dataset.up && i < a.length - 1) [a[i], a[i + 1]] = [a[i + 1], a[i]];
+      if (t.dataset.dn && i > 0) [a[i], a[i - 1]] = [a[i - 1], a[i]];
+      if (t.dataset.eye) a[i].hide = !a[i].hide;
+      if (t.dataset.lk) a[i].lock = !a[i].lock;
+    });
+    return;
+  }
+  const r = ev.target.closest("[data-ly]"); if (!r) return;
+  const id = r.dataset.ly;
+  sel = ev.shiftKey ? (sel.includes(id) ? sel.filter((x) => x !== id) : sel.concat(id)) : [id];
+  paint();
+};
+$("layers").ondblclick = (ev) => { const r = ev.target.closest("[data-ly]"); if (!r) return; const e = byId(r.dataset.ly), n = prompt("Layer name", e.name || ""); if (n !== null) change(() => (e.name = n.trim() || e.name)); };
+
+// ---------- properties ----------
+const PALK = [["$dark", "Panels"], ["$mid", "Panels 2"], ["$lite", "Panels 3"], ["$text", "Text"], ["$sub", "Soft text"], ["$acc", "Accent"]];
+function hexOf(c) {
+  const P = pal(D);
+  if (!c) return "#000000";
+  if (c[0] === "$") return (P[c.slice(1)] || "#000000").slice(0, 7);
+  if (c[0] === "@") return "#888888";
+  const m = c.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i); if (m) return "#" + [m[1], m[2], m[3]].map((x) => (+x).toString(16).padStart(2, "0")).join("");
+  return c.length === 4 ? "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c.slice(0, 7);
+}
+function alphaOf(c) { const m = String(c || "").match(/^rgba\([^)]*,\s*([\d.]+)\)/i); return m ? +m[1] : 1; }
+function withAlpha(hex, a) { if (a >= 1) return hex; const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${+a.toFixed(2)})`; }
+// A colour control: palette swatches, team colours, or any colour with see-through.
+function colorCtl(key, val, allowNone) {
+  const P = pal(D), team = COLOR_FIELDS[gid] || [];
+  const isCustom = val && val[0] !== "$" && val[0] !== "@";
+  return `<div class="cf" data-cf="${key}"><input type="color" data-cc="${key}" value="${hexOf(val)}" title="Any colour"><input type="range" data-ca="${key}" min="0" max="1" step="0.05" value="${isCustom ? alphaOf(val) : 1}" style="width:70px" title="See-through" ${isCustom ? "" : "disabled"}>${allowNone ? `<button class="sm ghost" data-cn="${key}" style="padding:3px 7px;font-size:12px">None</button>` : ""}</div>
+    <div class="sw">${PALK.map(([k, l]) => `<button data-cs="${key}" data-v="${k}" title="${l}" class="${val === k ? "on" : ""}" style="background:${P[k.slice(1)]}"></button>`).join("")}${team.map(([k, l]) => `<button data-cs="${key}" data-v="@${k}" title="${l}" class="${val === "@" + k ? "on" : ""}" style="background:linear-gradient(135deg,#ED1C24 50%,#1F4FA0 50%);font-size:9px">T</button>`).join("")}</div>
+    <div class="muted" style="margin-top:2px">${val && val[0] === "$" ? "Palette: " + (PALK.find((x) => x[0] === val) || ["", val])[1] : val && val[0] === "@" ? "Team colour: " + ((team.find((x) => "@" + x[0] === val) || ["", val.slice(1)])[1]) : val ? "Custom" : "None"}</div>`;
+}
+const sel1 = () => (sel.length === 1 ? byId(sel[0]) : null);
+function propsXY() { const e = sel1(); if (!e) return; for (const k of ["x", "y", "w", "h"]) { const i = $("p_" + k); if (i && document.activeElement !== i) i.value = e[k]; } }
+function props() {
+  const P = $("props");
+  if (!sel.length) return graphicProps();
+  if (sel.length > 1) {
+    P.innerHTML = `<div class="lbl">${sel.length} picked</div>
+      <div class="row"><button data-al="l">⟸ Left</button><button data-al="c">Center</button><button data-al="r">Right ⟹</button></div>
+      <div class="row"><button data-al="t">Top</button><button data-al="m">Middle</button><button data-al="b">Bottom</button></div>
+      <div class="row"><button data-al="dh">Space across</button><button data-al="dv">Space down</button></div>
+      <div class="row"><button id="pDup">Duplicate</button><button id="pDel" class="ghost">Delete</button></div>`;
+    P.onclick = (ev) => { const b = ev.target.closest("[data-al]"); if (b) align(b.dataset.al); };
+    $("pDup").onclick = dup; $("pDel").onclick = del;
+    return;
+  }
+  const e = sel1(), T = e.t;
+  const showOpts = [["", "Always"]].concat(SHOW_FIELDS[gid] || []);
+  const fontOpts = [["$font", "Main font (" + pal(D).font + ")"], ["$font2", "Second font (" + pal(D).font2 + ")"]].concat(FONTS.map((f) => [f, f]));
+  let h = `<div class="lbl">${esc({ box: "Box", text: "Text", img: e.bind ? "Logo" : "Picture", pips: "Dots", slot: "Card stats area" }[T])}</div>
+    <div class="row"><label class="f g">Name<input type="text" data-k="name" value="${esc(e.name || "")}"></label></div>
+    <div class="row"><label class="f">X<input type="number" id="p_x" data-k="x" value="${e.x}"></label><label class="f">Y<input type="number" id="p_y" data-k="y" value="${e.y}"></label><label class="f">W<input type="number" id="p_w" data-k="w" value="${e.w}"></label><label class="f">H<input type="number" id="p_h" data-k="h" value="${e.h}"></label></div>
+    <div class="row"><button data-ctr="h" class="ghost" style="font-size:12px">Center across</button><button data-ctr="v" class="ghost" style="font-size:12px">Center down</button></div>`;
+  if (T === "text") {
+    h += `<div class="lbl">Words</div><textarea data-k="tx">${esc(e.tx || "")}</textarea>
+      <div class="row" style="margin-top:6px"><button id="ins" data-ins="1" style="font-size:12px">+ Insert live data</button><span class="muted">shows as {name}</span></div>
+      <div class="row"><label class="f g">Font<select data-k="font">${fontOpts.map(([v, l]) => `<option value="${v}" ${(e.font || "$font") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>
+      <div class="row"><label class="f">Size<input type="number" data-k="fs" value="${e.fs || 40}"></label><label class="f">Weight<select data-k="fw">${[400, 500, 700, 800, 900].map((w) => `<option ${+(e.fw || 400) === w ? "selected" : ""}>${w}</option>`).join("")}</select></label><label class="f">Spacing<input type="number" step="0.01" data-k="ls" value="${e.ls || 0}"></label></div>
+      <div class="row"><div class="seg">${[["l", "Left"], ["c", "Center"], ["r", "Right"]].map(([v, l]) => `<button data-set="al" data-v="${v}" class="${(e.al || "c") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      <div class="row"><label><input type="checkbox" data-kb="up" ${e.up !== false ? "checked" : ""}> CAPITALS</label><label><input type="checkbox" data-kb="it" ${e.it ? "checked" : ""}> Slanted</label><label><input type="checkbox" data-kb="tsh" ${e.tsh ? "checked" : ""}> Shadow</label><label><input type="checkbox" data-kb="fit" ${e.fit !== false ? "checked" : ""}> Shrink to fit</label></div>
+      <div class="lbl">Text colour</div>${colorCtl("col", e.col || "$text")}
+      <div class="lbl">Behind the text</div>${colorCtl("bg", e.bg || "", true)}`;
+  }
+  if (T === "box" || T === "img") {
+    if (T === "img") h += `<div class="lbl">Picture</div><div class="row"><label class="f g">Shows<select data-k="bind"><option value="">An uploaded picture</option>${(IMG_FIELDS[gid] || []).map(([k, l]) => `<option value="${k}" ${e.bind === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>
+      ${e.bind ? "" : `<div class="row"><button id="pPic">Choose picture…</button></div>`}
+      <div class="row"><div class="seg">${[["contain", "Fit inside"], ["cover", "Fill + crop"]].map(([v, l]) => `<button data-set="fitm" data-v="${v}" class="${(e.fitm || "contain") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
+    h += `<div class="lbl">${T === "img" ? "Background" : "Fill"}</div>${colorCtl("fill", e.fill || "", T === "img")}
+      <div class="row" style="margin-top:6px"><label><input type="checkbox" id="pGrad" ${e.fill2 ? "checked" : ""}> Fade to a second colour</label></div>
+      ${e.fill2 ? `${colorCtl("fill2", e.fill2)}<div class="row" style="margin-top:6px"><label class="f g">Direction <input type="range" min="0" max="360" step="15" data-k="ang" value="${e.ang === undefined ? 90 : e.ang}"></label></div>` : ""}
+      <div class="lbl">Shape</div>
+      <div class="row"><label class="f">Corners<input type="number" data-k="rad" value="${e.rad || 0}"></label><label class="f">Slant°<input type="number" data-k="skew" value="${e.skew || 0}"></label><label class="f">Border<input type="number" data-k="bw" value="${e.bw || 0}"></label></div>
+      ${e.bw ? `<div class="lbl">Border colour</div>${colorCtl("bc", e.bc || "$acc")}` : ""}
+      <div class="row" style="margin-top:6px"><label class="f">Shadow<select data-k="sh"><option value="0">None</option><option value="1" ${e.sh === 1 ? "selected" : ""}>Soft</option><option value="2" ${e.sh === 2 ? "selected" : ""}>Big</option></select></label></div>`;
+  }
+  if (T === "pips") h += `<div class="lbl">Dots</div><div class="row"><label class="f g">Counts<select data-k="bind">${(COUNT_FIELDS[gid] || []).map(([k, l]) => `<option value="${k}" ${e.bind === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>
+      <div class="row"><label class="f">How many<input type="number" data-k="max" value="${e.max || 5}"></label><label class="f">Gap<input type="number" data-k="gap" value="${e.gap === undefined ? 6 : e.gap}"></label><label class="f">Corners<input type="number" data-k="rad" value="${e.rad || 2}"></label></div>
+      <div class="row"><div class="seg">${[["bar", "Bars"], ["dot", "Dots"]].map(([v, l]) => `<button data-set="shape" data-v="${v}" class="${(e.shape || "bar") === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      <div class="lbl">On colour</div>${colorCtl("on", e.on || "$acc")}<div class="lbl">Off colour</div>${colorCtl("off", e.off || "$lite")}`;
+  if (T === "slot") h += `<p class="hint">The full-screen card's stats (box score, leaders, team stats…) are drawn here in this design's colours and fonts. Make it about 1400 × 860, or keep that shape.</p>`;
+  h += `<div class="lbl">More</div>
+    <div class="row"><label class="f g">See-through <input type="range" min="0.05" max="1" step="0.05" data-k="op" value="${e.op === undefined ? 1 : e.op}"></label><label class="f">Turn°<input type="number" data-k="rot" value="${e.rot || 0}"></label></div>
+    <div class="row"><label class="f g">Only show when<select data-k="show">${showOpts.map(([k, l]) => `<option value="${k}" ${(e.show || "") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label></div>
+    <div class="row"><button id="pDup">Duplicate</button><button id="pDel" class="ghost">Delete</button></div>`;
+  P.innerHTML = h;
+  wireProps(e);
+}
+function wireProps(e) {
+  const P = $("props");
+  let snapped = false;
+  const live = (fn) => { if (!snapped) { snap(); snapped = true; } fn(); light(); layers(); };
+  P.oninput = (ev) => {
+    const t = ev.target, k = t.dataset.k;
+    if (k) { live(() => { let v = t.value; if (t.type === "number" || t.type === "range") v = +v; if (k === "sh") v = +v; if (k === "show" || k === "bind") v = t.value; e[k] = v; }); return; }
+    if (t.dataset.cc) { const key = t.dataset.cc, a = P.querySelector(`[data-ca="${key}"]`); a.disabled = false; live(() => (e[key] = withAlpha(t.value, +a.value))); return; }
+    if (t.dataset.ca) { const key = t.dataset.ca, c = P.querySelector(`[data-cc="${key}"]`); live(() => (e[key] = withAlpha(c.value, +t.value))); return; }
+  };
+  P.onchange = (ev) => { const t = ev.target; snapped = false; if (t.dataset.kb) change(() => (e[t.dataset.kb] = t.checked)); else if (t.dataset.k === "bind" || t.dataset.k === "show" || t.id === "pGrad" || t.dataset.k === "sh") { if (t.id === "pGrad") change(() => { if (t.checked) { e.fill2 = "$mid"; e.ang = 90; } else delete e.fill2; }); else paint(); } };
+  P.onclick = (ev) => {
+    const t = ev.target;
+    const cs = t.closest("[data-cs]"); if (cs) { change(() => (e[cs.dataset.cs] = cs.dataset.v)); return; }
+    const cn = t.closest("[data-cn]"); if (cn) { change(() => (e[cn.dataset.cn] = "")); return; }
+    const st = t.closest("[data-set]"); if (st) { change(() => (e[st.dataset.set] = st.dataset.v)); return; }
+    const ct = t.closest("[data-ctr]"); if (ct) { change(() => { if (ct.dataset.ctr === "h") e.x = Math.round(960 - e.w / 2); else e.y = Math.round(540 - e.h / 2); }); return; }
+    if (t.id === "ins") { menu(t, FIELDS[gid], (f) => { const ta = P.querySelector('[data-k="tx"]'), s = ta.selectionStart || ta.value.length; change(() => (e.tx = ta.value.slice(0, s) + "{" + f + "}" + ta.value.slice(ta.selectionEnd || s))); }); return; }
+    if (t.id === "pPic") { pickPic((src) => change(() => (e.src = src))); return; }
+    if (t.id === "pDup") return dup();
+    if (t.id === "pDel") return del();
+  };
+}
+function align(k) {
+  change(() => {
+    const a = sel.map(byId).filter((e) => e && !e.lock), b = selBox();
+    if (k === "l") a.forEach((e) => (e.x = b.x)); if (k === "r") a.forEach((e) => (e.x = b.x + b.w - e.w)); if (k === "c") a.forEach((e) => (e.x = Math.round(b.x + b.w / 2 - e.w / 2)));
+    if (k === "t") a.forEach((e) => (e.y = b.y)); if (k === "b") a.forEach((e) => (e.y = b.y + b.h - e.h)); if (k === "m") a.forEach((e) => (e.y = Math.round(b.y + b.h / 2 - e.h / 2)));
+    if (k === "dh" && a.length > 2) { a.sort((p, q) => p.x - q.x); const tot = a.reduce((s, e) => s + e.w, 0), gap = (b.w - tot) / (a.length - 1); let x = b.x; a.forEach((e) => { e.x = Math.round(x); x += e.w + gap; }); }
+    if (k === "dv" && a.length > 2) { a.sort((p, q) => p.y - q.y); const tot = a.reduce((s, e) => s + e.h, 0), gap = (b.h - tot) / (a.length - 1); let y = b.y; a.forEach((e) => { e.y = Math.round(y); y += e.h + gap; }); }
+  });
+}
+// Nothing picked: settings for this graphic and the whole design.
+function graphicProps() {
+  const P = $("props"), p = pal(D), g = G();
+  P.innerHTML = `<div class="lbl">${esc((GRAPHICS.find((x) => x.id === gid) || {}).label)}</div>
+    <div class="row"><label class="f g">Comes in by<select id="gAnim">${ANIMS.map(([k, l]) => `<option value="${k}" ${(g.anim || "up") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+    <div class="row"><button id="gPlay">▶ Play it</button><button id="gClear" class="ghost">Clear this graphic</button></div>
+    <div class="row"><label class="f g">Copy this graphic from<select id="gCopy"><option value="">Pick a preset…</option></select></label></div>
+    <div class="lbl">Palette (whole design)</div>
+    <p class="hint" style="margin:0 0 8px">Pieces set to a palette colour change together. The full-screen card stats, stingers and anything not designed here use these too.</p>
+    ${PALK.map(([k, l]) => `<div class="row"><input type="color" data-pal="${k.slice(1)}" value="${hexOf(p[k.slice(1)])}"><span style="flex:1">${l}</span></div>`).join("")}
+    <div class="lbl">Fonts (whole design)</div>
+    <div class="row"><label class="f g">Main<select data-palf="font">${FONTS.map((f) => `<option ${p.font === f ? "selected" : ""}>${f}</option>`).join("")}</select></label></div>
+    <div class="row"><label class="f g">Second<select data-palf="font2">${FONTS.map((f) => `<option ${p.font2 === f ? "selected" : ""}>${f}</option>`).join("")}</select></label></div>
+    <div class="lbl">About</div>
+    <textarea id="about" placeholder="What is this design for?">${esc(D.about || "")}</textarea>
+    <p class="hint">Made by ${esc(D.by || "—")}${D.from ? " · started from " + esc(D.from) : ""}</p>
+    ${director ? `<div class="row"><label><input type="checkbox" id="dLock" ${D.locked ? "checked" : ""}> Lock (students can't save over it)</label></div>` : ""}
+    <div class="row"><button id="saveCopy">Save as copy</button></div>`;
+  import("/pt/design/presets.js").then((PR) => { const s = $("gCopy"); if (!s) return; s.innerHTML += PR.allPresets().map((d) => `<option value="${d.id.slice(7)}">${esc(d.name)}</option>`).join(""); });
+  let snapped = false;
+  P.oninput = (ev) => {
+    const t = ev.target;
+    if (t.dataset.pal) { if (!snapped) { snap(); snapped = true; } D.pal = Object.assign({}, PAL0, D.pal || {}, { [t.dataset.pal]: t.value }); light(); }
+  };
+  P.onchange = (ev) => {
+    const t = ev.target; snapped = false;
+    if (t.dataset.palf) change(() => (D.pal = Object.assign({}, PAL0, D.pal || {}, { [t.dataset.palf]: t.value })));
+    if (t.id === "gAnim") change(() => (G().anim = t.value));
+    if (t.id === "about") change(() => (D.about = t.value));
+    if (t.id === "dLock") change(() => (D.locked = t.checked));
+    if (t.id === "gCopy" && t.value) { import("/pt/design/presets.js").then((PR) => { const src = PR.preset(t.value); if (!confirm(`Replace this ${(GRAPHICS.find((x) => x.id === gid) || {}).label.toLowerCase()} with the one from ${src.name}?`)) return; change(() => { D.g[gid] = JSON.parse(JSON.stringify(src.g[gid])); D.g[gid].els.forEach((e) => (e.id = uid(6))); sel = []; }); }); }
+  };
+  $("gPlay").onclick = play; $("gClear").onclick = () => { if (confirm("Remove everything from this graphic?")) change(() => { G().els = []; sel = []; }); };
+  $("saveCopy").onclick = saveCopy;
+}
+
+// ---------- play ----------
+function play() {
+  if (!M) return; const t0 = performance.now(); sel = []; placeSel();
+  const tick = (t) => { const e = t - t0; const v = e < 600 ? e / 600 : e < 2000 ? 1 : e < 2600 ? 1 - (e - 2000) / 600 : 0; M.vis(v); if (e < 2900) requestAnimationFrame(tick); else { M.vis(1); paint(); } };
+  requestAnimationFrame(tick);
+}
+$("play").onclick = play;
+
+// ---------- save ----------
+function askName() {
+  let n = me();
+  if (!n) { n = (prompt("Your name (shows on designs you make):", "") || "").trim(); if (n) try { localStorage.setItem("krazo-designer", n); } catch {} }
+  return n;
+}
+async function save() {
+  if (D.locked && !director) return toast("Locked: use Save as copy");
+  D.name = $("name").value.trim() || "Untitled design";
+  if (!D.by) D.by = askName();
+  $("save").disabled = true;
+  try { await saveDesign(D); savedJson = JSON.stringify(D); toast("Saved"); paint(true); }
+  catch (e) { alert("Couldn't save: " + e.message); }
+  $("save").disabled = false;
+}
+async function saveCopy() {
+  const n = prompt("Name for the copy:", (D.name || "Design") + " copy"); if (!n) return;
+  const c = JSON.parse(JSON.stringify(D)); c.id = uid(8); c.name = n.trim(); c.by = askName(); c.locked = false; c.from = D.name || "";
+  try { await saveDesign(c); location.replace(`editor.html?id=${c.id}&g=${gid}` + (QS.get("k") ? "&k=" + QS.get("k") : "")); }
+  catch (e) { alert("Couldn't save: " + e.message); }
+}
+$("save").onclick = save;
+$("undo").onclick = undo; $("redo").onclick = redo;
+$("name").oninput = () => { D.name = $("name").value; light(); };
+$("samp").onchange = () => paint(true);
+$("bgSel").onchange = () => { $("board").className = $("bgSel").value; };
+$("safe").onchange = () => { $("safeBox").style.display = $("safe").checked ? "block" : "none"; };
+addEventListener("beforeunload", (ev) => { if (D && JSON.stringify(D) !== savedJson) { ev.preventDefault(); ev.returnValue = ""; } });
+$("gtabs").innerHTML = GRAPHICS.map((g) => `<button data-g="${g.id}">${esc(g.label.replace("Basketball", "Hoops").replace("Wrestling", "Wrestling"))}</button>`).join("");
+$("gtabs").onclick = (ev) => { const b = ev.target.closest("[data-g]"); if (!b) return; gid = b.dataset.g; sel = []; history.replaceState(null, "", location.pathname + "?" + new URLSearchParams(Object.assign(Object.fromEntries(QS), { g: gid }))); paint(); };
+
+(async () => {
+  const g = await gate("design", "Graphics designer");
+  director = !!g.director;
+  const id = QS.get("id"), from = QS.get("from");
+  if (id) D = await loadDesign(id);
+  else if (from) { const src = await loadDesign(from.indexOf(":") > 0 ? from : "preset:" + from); D = JSON.parse(JSON.stringify(src)); D.id = uid(8); D.from = src.name; D.name = (src.name || "Design") + " copy"; delete D.preset; D.by = ""; D.locked = false; history.replaceState(null, "", `editor.html?id=${D.id}&g=${gid}` + (QS.get("k") ? "&k=" + QS.get("k") : "")); }
+  if (!D) { document.body.innerHTML = `<div style="padding:40px;text-align:center"><div class="H" style="font-size:30px">Design not found</div><p><a href="/pt/design/index.html" style="color:#fff">Back to all designs</a></p></div>`; return; }
+  if (D.preset) { D = JSON.parse(JSON.stringify(D)); D.id = uid(8); D.from = D.name; D.name += " copy"; delete D.preset; }
+  savedJson = QS.get("from") ? "" : JSON.stringify(D);
+  if (D.locked && !director) $("lockbar").style.display = "block";
+  fitBoard(); paint();
+  // fonts arrive late: re-measure text once they're in
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => paint(true));
+})();
+</script>
+</body>
+</html>

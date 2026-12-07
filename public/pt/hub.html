@@ -133,7 +133,7 @@ function setup() {
     const a = $("p1").value.trim(), b = $("p2").value.trim();
     if (a.length < 4) return ($("m").textContent = "Use at least 4 digits.");
     if (a !== b) return ($("m").textContent = "Those didn't match.");
-    A = await saveAccess({ pin: await sha(a), codes: { score: newCode(), clock: newCode(), gfx: newCode() } });
+    A = await saveAccess({ pin: await sha(a), codes: { score: newCode(), clock: newCode(), gfx: newCode(), design: newCode() } });
     await signIn(A, a); hub();
   };
 }
@@ -146,7 +146,10 @@ function login() {
   $("f").onsubmit = async (e) => { e.preventDefault(); if (await signIn(A, $("p").value.trim())) hub(); else $("m").textContent = "That PIN didn't match."; };
 }
 
+async function ensureDesignCode() { if (A && A.codes && !A.codes.design) { A.codes.design = newCode(); try { await saveAccess(A); } catch {} } }
+const designUrl = () => location.origin + "/pt/design/index.html?k=" + ((A.codes && A.codes.design) || "");
 function hub() {
+  ensureDesignCode().then(() => { if ($("dl")) renderLinks($("dl"), [{ title: "Graphics designer", who: "Students who build scorebug and graphics designs · laptop or iPad", url: designUrl(), crew: true }], toast); });
   $("out").style.display = "inline-block";
   $("out").onclick = () => { signOut(); location.reload(); };
   $("app").innerHTML = `
@@ -158,6 +161,10 @@ function hub() {
       <p class="lnote"><b>Production laptop:</b> open the sport's Graphics page, and paste its PT link into Production Truck's HTML Embed overlay. <b>Scorers, announcers and coaches:</b> open your page on your own iPad, laptop or phone. Crew links that skip the PIN are under <a href="#" data-goto="share" style="color:#fff">Crew links + QR</a>.</p>
       <div class="lsec">🧪 Test area · practice here without touching real games or season stats</div>
       <div class="lgrid" id="lgridTest"></div>
+      <div class="lsec">Design studio</div>
+      <div class="lgrid"><section class="lcol"><div class="band"><b>Graphics designs</b><span>Build and save the looks the Graphics pages use</span></div><div class="body">
+        ${tile("/pt/design/index.html", "Design studio", "Scorebugs, lower thirds and cards for every sport", "gfx", true)}
+        <div class="outs">Students: <a class="chip" href="#" data-goto="share">Designer link + QR</a></div></div></section></div>
       <div class="lsec">Press Row · <a href="#" data-goto="pr" style="color:var(--mute)">add or edit links</a></div>
       <div class="sport"><div id="prq"></div></div>
       <div class="lsec">Tools</div>
@@ -169,6 +176,9 @@ function hub() {
       <p class="sub">Crew links open their page with no PIN. Share them by text, AirDrop or QR code. Reset them any time and the old ones stop working.</p>
       <div id="wl"></div>
       <div class="row" style="margin-top:12px"><button id="reset">Reset wrestling crew links</button></div>
+      <h2>Designer link</h2>
+      <p class="sub">For students building graphics designs. It opens the Design studio with no PIN. Reset the wrestling crew links to change it too.</p>
+      <div id="dl"></div>
       <h2>Basketball crew links</h2>
       <p class="sub">Boys and girls each have coach, scorer, graphics and announcer links with QR codes on the basketball page.</p>
       <div class="card row"><a class="hbtn red" href="/pt/hoops/index.html">Open basketball links</a></div>
@@ -229,7 +239,8 @@ function hub() {
   ], toast);
   $("reset").onclick = async () => {
     if (!confirm("Make new crew links? Anyone using the old scorer, clock or graphics links will need the new ones.")) return;
-    A.codes = { score: newCode(), clock: newCode(), gfx: newCode() }; await saveAccess(A);
+    A.codes = { score: newCode(), clock: newCode(), gfx: newCode(), design: newCode() }; await saveAccess(A);
+    renderLinks($("dl"), [{ title: "Graphics designer", who: "Students who build scorebug and graphics designs · laptop or iPad", url: designUrl(), crew: true }], toast);
     renderLinks($("wl"), wrestlingLinks(A.codes), toast); toast("New crew links ready");
   };
   $("chpin").onclick = async () => {

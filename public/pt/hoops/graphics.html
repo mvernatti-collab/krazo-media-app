@@ -47,11 +47,14 @@ main{max-width:1400px}
 </head>
 <body>
 <div id="hd"></div>
+<main style="padding-bottom:0"><div class="card"><div class="row" style="margin-bottom:6px"><div class="lbl" style="margin:0;flex:1">Design</div><a class="btn" href="/pt/design/index.html" style="padding:6px 10px;font-size:13px">Design studio ↗</a></div><div id="dpick"><span class="muted">Loading designs…</span></div><p class="sub" id="dpickNote" style="margin:4px 0 0">The scorebug, lower third, pop-ups and full-screen card frame change to the design right away, for every game in this program.</p></div></main>
 <main id="app"><div class="muted">Loading…</div></main>
 <dialog id="dlg"></dialog>
 <script type="module">
 import { layoutOf, flipOf, evTime, PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
+import { loadProg as dLoadProg, saveProg as dSaveProg } from "/pt/hoops/hoops.js";
+import { designPicker } from "/pt/design/picker.js";
 import { $, QS, urlProg, toast, follow, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
 $("hd").innerHTML = HEAD("Graphics · " + PROGS[p].short, p, `<span id="stat" class="muted"><span class="dotx" id="ovDot"></span>Overlay</span>`, "gfx");
@@ -238,13 +241,20 @@ async function makePng(kind) {
   try { await exportPng(kind, G, P, { size: sz, look: GF.look }); } catch (e) { alert("Couldn't make the image: " + e.message); }
 }
 
+// ---------- design ----------
+let DPK = null;
+async function pickDesign(id) {
+  try { const fresh = await dLoadProg(p); fresh.brand = Object.assign({}, fresh.brand, { design: id }); P = await dSaveProg(fresh); toast(id ? "Design on the stream" : "Back to the built-in look"); }
+  catch (e) { alert("Couldn't change the design: " + e.message); }
+}
+
 // ---------- start ----------
 (async () => {
   const g = await gate(p, "gfx", "Graphics director");
   if (g.setup) return (location.href = "/pt/hub.html");
   shell(); paintRecent();
   follow(p, {
-    prog: (x) => { P = x; if (!SEASON) loadGames(P).then((gs) => { const s = seasonStats(P, gs); SEASON = new Map(s.players.map((x) => [x.pl.id, x])); paintPlayers(); }); },
+    prog: (x) => { P = x; if (!DPK) DPK = designPicker($("dpick"), { gid: "hbug", current: (P.brand && P.brand.design) || "", onPick: pickDesign }); else DPK.then((k) => k.set(P.brand && P.brand.design)); if (!SEASON) loadGames(P).then((gs) => { const s = seasonStats(P, gs); SEASON = new Map(s.players.map((x) => [x.pl.id, x])); paintPlayers(); }); },
     gameId: (id) => { if (!id) { G = null; $("app").innerHTML = `<div class="card"><div class="H" style="font-size:26px">No live game</div><p class="sub">Start a game from the schedule or the scorer and this page picks it up.</p><a class="btn red" href="team.html?p=${p}#schedule">Schedule</a></div>`; } else if (!$("cards")) shell(); seenEv = null; SUG.length = 0; },
     game: (x, sk) => { if (!x) return; skew = sk; G = x; D = derive(G); onEvents(); paint(); },
     gfx: (x) => { if (saving || (GF.v && x.v < GF.v)) return; GF = x; paint(); },

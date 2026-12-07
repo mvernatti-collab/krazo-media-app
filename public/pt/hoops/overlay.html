@@ -206,6 +206,7 @@ table.bx tr.tot td{background:var(--lite)}
 <script type="module">
 import { holdMs, fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, derive, view, theme, fillProg, fillGfx, layoutOf, flipOf, newGame, qLabel, fmtClock, findPlayer, shortName, playerName, leaders, pct, blankLine, triggers, logoOf, imgSrc, teamFouls, other, usSide } from "/pt/hoops/hoops.js";
 import { follow } from "/pt/hoops/ui.js";
+import { mount as dMount, watchDesign, pal as dPal, loadFonts as dFonts } from "/pt/design/design.js";
 const QS = new URLSearchParams(location.search);
 const p = PROGS[QS.get("p")] ? QS.get("p") : "boys";
 if (QS.has("bg")) document.body.classList.add("bg");
@@ -226,6 +227,7 @@ let seen = null, fireBase = { gfx: null }, TC = null;
 // ---------- look + layout ----------
 let lookKey = "";
 function applyLook() {
+  if (DZ) return;
   const t = theme(P.brand, GF.look || {});
   const k = JSON.stringify(t); if (k === lookKey) return; lookKey = k;
   for (const [a, b] of [["--dark", t.dark], ["--mid", t.mid], ["--lite", t.lite], ["--text", t.text], ["--sub", t.sub], ["--acc", t.acc]]) stage.style.setProperty(a, b);
@@ -247,6 +249,50 @@ function applyLayout() {
   const s = $("spBox").style; s.top = "40px"; s.left = spTopRight ? 1920 - 50 - 380 + "px" : "50px";
 }
 
+// ---------- designs (Design studio) ----------
+// The program picks a design (P.brand.design, or ?design= for previews). Its scorebug, lower
+// third, pop-up and card frame replace the built-in ones; when and how long they show stays
+// exactly as before. Its palette and fonts also colour everything left built-in.
+let DZ = null, DZid = null, dzStop = null;
+const DL = { bug: null, lt: null, pop: null, card: null };
+let DSLOT = null;
+function designWanted() { return QS.get("design") || (P && P.brand && P.brand.design) || ""; }
+function followDesign() {
+  const id = designWanted(); if (id === DZid) return; DZid = id;
+  if (dzStop) dzStop.then(function (f) { if (f) f(); }); dzStop = null;
+  if (!id) { DZ = null; buildDesign(); return; }
+  dzStop = watchDesign(id, function (d) { DZ = d && d.g ? d : null; buildDesign(); });
+}
+function buildDesign() {
+  ["bug", "lt", "pop", "card"].forEach(function (k) { if (DL[k]) DL[k].destroy(); DL[k] = null; });
+  let back = $("dzBack"), front = $("dzFront");
+  if (!back) { back = document.createElement("div"); back.id = "dzBack"; back.style.cssText = "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none"; stage.insertBefore(back, stage.firstChild); }
+  if (!front) { front = document.createElement("div"); front.id = "dzFront"; front.style.cssText = "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none"; stage.appendChild(front); }
+  const has = function (k) { return !!(DZ && DZ.g && DZ.g[k] && DZ.g[k].els && DZ.g[k].els.length); };
+  if (DZ) { dFonts(); const pl = dPal(DZ); for (const kv of [["--dark", pl.dark], ["--mid", pl.mid], ["--lite", pl.lite], ["--text", pl.text], ["--sub", pl.sub], ["--acc", pl.acc]]) stage.style.setProperty(kv[0], kv[1]); stage.style.setProperty("--font", "'" + pl.font + "'"); lookKey = "design"; }
+  else { lookKey = ""; applyLook(); }
+  if (has("card")) DL.card = dMount(back, DZ.g.card, DZ);
+  if (has("hbug")) DL.bug = dMount(front, DZ.g.hbug, DZ);
+  if (has("lt")) DL.lt = dMount(front, DZ.g.lt, DZ);
+  if (has("pop")) DL.pop = dMount(front, DZ.g.pop, DZ);
+  DSLOT = null;
+  if (DL.card) { const sl = DZ.g.card.els.filter(function (e) { return e.t === "slot"; })[0]; if (sl) DSLOT = sl; if (DL.card.slot) DL.card.slot.style.display = "none"; }
+  $("bugBox").style.display = DL.bug ? "none" : ""; $("ltBox").style.display = DL.lt ? "none" : ""; $("tagBox").style.display = DL.pop ? "none" : "";
+  if (DL.card) DL.card.update(cardData(""));
+  paintBug(); if (ltCur) paintLt();
+}
+function teamData(s) {
+  const t = teamOf(s), v = G ? view(G, D, SL, Date.now(), skew ? skew.off() : 0) : null;
+  if (!G) return { name: "", short: "", color: "#444" };
+  const fl = s === "h" ? v.fh : v.fa, tl = Math.max(0, s === "h" ? v.th : v.ta), bonus = (s === "h" ? v.fa : v.fh) >= 5;
+  return { name: t.name || "", short: t.short || "", mascot: t.mascot || "", score: s === "h" ? v.h : v.a, record: record(s), color: t.color || "#444", logo: L[s] || "", fouls: nz(fl, 0), timeouts: tl, bonus: bonus, bonusTx: bonus ? "BONUS" : "", poss: G.arrow === s };
+}
+function cardData(title) {
+  const ord = flipOf(P, GF) ? ["a", "h"] : ["h", "a"];
+  const d = { t1: teamData(ord[0]), t2: teamData(ord[1]), handle: (P.brand && P.brand.handle) || "A Krazo Media broadcast", card: { title: title || "", sub: "" } };
+  return d;
+}
+
 // ---------- painting the bug ----------
 const teamOf = (s) => (G ? G.t[s] : { name: "", short: "", color: "#444" });
 const order = () => ["h", "a"]; // home on the left of the bug... unless the director flips it
@@ -255,6 +301,13 @@ function paintBug() {
   if (!G) return;
   const v = view(G, D, SL, Date.now(), skew ? skew.off() : 0);
   const ord = flipOf(P, GF) ? ["a", "h"] : ["h", "a"];
+  if (DL.bug) {
+    const fin = G.status === "final", shotOn = !!v.sc && v.shot !== null && v.shot !== undefined && !fin;
+    const t1 = teamData(ord[0]), t2 = teamData(ord[1]);
+    t1.possTx = t1.poss ? "◀" : ""; t2.possTx = t2.poss ? "▶" : "";
+    DL.bug.update({ t1: t1, t2: t2, period: fin ? "Final" : qLabel(v.q), clock: fin ? "" : fmtClock(v.ms), shot: shotOn ? fmtShot(v.shot) : "", status: fin ? "FINAL" : "", final: fin, title: G.title || "", level: G.level || "" });
+    return;
+  }
   ord.forEach((s, i) => {
     const el = $("bT" + i), t = teamOf(s);
     el.children[0].style.background = t.color || "#444";
@@ -304,6 +357,11 @@ function playerLt(s, pid, headline = "", stat = "") {
 function paintLt() {
   const o = ltCur; if (!o) return;
   const t = o.side ? teamOf(o.side) : null;
+  if (DL.lt) {
+    const st = o.stats || [], sv = function (i, j) { return st[i] ? String(st[i][j]) : ""; };
+    DL.lt.update({ lt: { tag: o.hl || "", title: o.t1 || "", sub: o.t2 || "", num: o.num ? String(o.num) : "", color: t ? t.color : "", logo: o.side ? L[o.side] || "" : "", s1: sv(0, 1), s1k: sv(0, 0), s2: sv(1, 1), s2k: sv(1, 0), s3: sv(2, 1), s3k: sv(2, 0) } });
+    return;
+  }
   $("ltN").style.background = t ? t.color : "var(--acc)";
   $("ltN").innerHTML = o.num ? `<b>#${esc(o.num)}</b>` : t && L[o.side] ? `<img class="lg" src="${L[o.side]}" alt="">` : "";
   $("ltN").style.display = o.num || (t && L[o.side]) ? "flex" : "none";
@@ -508,9 +566,17 @@ function step() {
   if (!tagOn && vis.tag <= 0 && tagFree) {
     while (Q.length && now - Q[0].at > 15000) Q.shift();
     const t = Q.shift();
+    if (t && DL.pop) DL.pop.update({ pop: { text: t.tx || "", value: t.vl || "", color: t.side ? teamOf(t.side).color : "" } });
     if (t) { tagOn = t; tagUntil = now + 4000; $("tagSd").style.background = t.side ? teamOf(t.side).color : "var(--acc)"; $("tagTx").textContent = t.tx; $("tagVl").textContent = t.vl || ""; $("tagVl").style.display = t.vl ? "flex" : "none"; }
   }
   approach("tag", !!tagOn && tagFree, dt, 260); Y("tag", vis.tag, 60 * dir);
+  // designed graphics follow the same show / hide as the built-in ones
+  if (DL.bug) DL.bug.vis(vis.bug);
+  if (DL.lt) DL.lt.vis(vis.lt);
+  if (DL.pop) DL.pop.vis(vis.tag);
+  if (DL.card) DL.card.vis(vis.card);
+  if (DSLOT) { const k = Math.min(DSLOT.w / 1400, DSLOT.h / 860); cb.left = DSLOT.x + (DSLOT.w - 1400 * k) / 2 + "px"; cb.top = DSLOT.y + (DSLOT.h - 860 * k) / 2 + "px"; cb.transform = `scale(${k})`; cb.transformOrigin = "0 0"; }
+  else if (cb.left) { cb.left = ""; }
   // custom lower third held on by the director
   const ltUp = !!sh.lt && (!hm || now - seenAt("l", (GF.lt.title || "") + "|" + (sh.ltAt || 0), sh.ltAt) < hm);
   if (ltUp && GF.lt && (GF.lt.title || GF.lt.sub) && !ltCur) showLt({ hl: GF.lt.hl || "", t1: GF.lt.title, t2: GF.lt.sub, side: "", stats: [] }, 0);
@@ -567,10 +633,11 @@ addEventListener("message", function (e) {
   P = Object.assign({}, P, { brand: Object.assign({}, P.brand, m.brand || {}) });
   lookKey = ""; applyLook(); applyLayout(); paintBug();
 });
-if (DEMO) listen(DOCS.prog(p), function (d) { const x = unpack(d); if (!x) return; const keep = P.brand; P = fillProg(x, p); if (seen) P.brand = keep; applyLook(); applyLayout(); if (!seen) demoShow(); }, function () {}, 5000);
+if (DEMO) listen(DOCS.prog(p), function (d) { const x = unpack(d); if (!x) return; const keep = P.brand; P = fillProg(x, p); if (seen) P.brand = keep; applyLook(); applyLayout(); if (!seen) demoShow(); followDesign(); }, function () {}, 5000);
 if (DEMO) { P = fillProg(null, p); demoShow(); }
+followDesign();
 if (!DEMO) follow(p, {
-  prog: (x) => { P = x; applyLook(); applyLayout(); },
+  prog: (x) => { P = x; if (!DZ) applyLook(); applyLayout(); followDesign(); },
   gameId: (id) => { if (!id) { G = null; } fireBase = { gfx: null }; seen = null; },
   game: (x, sk) => onGame(x, sk),
   gfx: (g) => { if (g.v && GF.v && g.v < GF.v) return; const firstG = !GF.v; GF = g; applyLook(); applyLayout(); onFireDoc("gfx", g); if (firstG) cardKey = ""; },

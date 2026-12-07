@@ -209,6 +209,7 @@ img.lg{object-fit:contain;display:block}
 import { listen, write } from "/pt/pt-sync.js";
 import { DOC, RESULTS, periodById, remaining, fmtClock, unpack, bandHex, defaultState, makeSkew, CLOCK, makeSkews, localize, liveClock } from "/pt/wrestle/core.js";
 import { GFX, blankGfx, logoSrc, crestSrc } from "/pt/wrestle/records.js";
+import { mount as dMount, watchDesign, pal as dPal, loadFonts as dFonts } from "/pt/design/design.js";
 
 const QS = new URLSearchParams(location.search);
 if (QS.has("bg")) document.body.classList.add("bg");
@@ -392,6 +393,55 @@ function paintStatic() {
   $("lt1").textContent = G.lt.title || ""; $("lt2").textContent = G.lt.sub || "";
 }
 
+// ---------- designs (Design studio) ----------
+// G.design (or ?design= for previews) picks a design. Its wrestling scorebug, lower third,
+// pop-up and card frame replace the built-in ones; timing stays as before.
+let DZ = null, DZid = null, dzStop = null, DSLOT = null;
+const DL = { bug: null, lt: null, pop: null, card: null };
+function followDesign() {
+  const id = QS.get("design") || (G && G.design) || ""; if (id === DZid) return; DZid = id;
+  if (dzStop) dzStop.then(function (f) { if (f) f(); }); dzStop = null;
+  if (!id) { DZ = null; buildDesign(); return; }
+  dzStop = watchDesign(id, function (d) { DZ = d && d.g ? d : null; buildDesign(); });
+}
+function buildDesign() {
+  ["bug", "lt", "pop", "card"].forEach(function (k) { if (DL[k]) DL[k].destroy(); DL[k] = null; });
+  let back = $("dzBack"), front = $("dzFront");
+  if (!back) { back = document.createElement("div"); back.id = "dzBack"; back.style.cssText = "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none"; stage.insertBefore(back, stage.firstChild); }
+  if (!front) { front = document.createElement("div"); front.id = "dzFront"; front.style.cssText = "position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none"; stage.appendChild(front); }
+  const has = function (k) { return !!(DZ && DZ.g && DZ.g[k] && DZ.g[k].els && DZ.g[k].els.length); };
+  if (DZ) dFonts();
+  if (has("card")) DL.card = dMount(back, DZ.g.card, DZ);
+  if (has("wbug")) DL.bug = dMount(front, DZ.g.wbug, DZ);
+  if (has("lt")) DL.lt = dMount(front, DZ.g.lt, DZ);
+  if (has("pop")) DL.pop = dMount(front, DZ.g.pop, DZ);
+  DSLOT = null;
+  if (DL.card) { const sl = DZ.g.card.els.filter(function (e) { return e.t === "slot"; })[0]; if (sl) DSLOT = sl; if (DL.card.slot) DL.card.slot.style.display = "none"; }
+  $("bugBox").style.display = DL.bug ? "none" : ""; $("ltBox").style.display = DL.lt ? "none" : ""; $("popBox").style.display = DL.pop ? "none" : "";
+  if (!DSLOT) for (const id of ["cardBox", "bigBox"]) { const c = $(id).style; c.left = c.top = c.transform = c.transformOrigin = ""; }
+  paintDesign();
+}
+function wData() {
+  const lu = S.lineup[S.weights[S.idx]] || {}, tw = twOn();
+  const F = S.flip ? "a" : "h", Sd = F === "h" ? "a" : "h";
+  const tts = function (x) { return tw && MW["ts" + twIdx(x)] !== "" && MW["ts" + twIdx(x)] != null ? MW["ts" + twIdx(x)] : S.team[x]; };
+  const team = function (s) { const t = teamOf(s); return { name: t.name || "", short: t.short || "", color: t.color || "#444", logo: L[s] || "", score: tts(s) }; };
+  const wr = function (s) { const top = tw ? twTop(s) : S.m.pos === s; return { name: tw && twName(s) ? twName(s) : name(s, lu), score: tw ? twScore(s) : S.m[s], color: bandHex(S.bands[s]), top: !!top, topTx: top ? "TOP" : "" }; };
+  const lbl = tw && otherMat() ? (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) || "" : "";
+  let per, clk;
+  if (tw) { per = MW.period || ""; clk = fmtClock(MW.running ? Math.max(0, MW.clockMs - (Date.now() - MW.atL)) : MW.clockMs); }
+  else { per = periodById(S.m.period).label; const c = liveClock(S, CL); clk = fmtClock(remaining(c, c === S.m ? SK.now() : Date.now())); }
+  return { t1: team(F), t2: team(Sd), w1: wr(F), w2: wr(Sd), weight: ((tw && MW.wt ? MW.wt : S.weights[S.idx]) || "") + " LBS", period: per, clock: clk, label: lbl,
+    handle: "A Krazo Media broadcast", card: { title: "", sub: "" }, lt: { tag: "", title: G.lt.title || "", sub: G.lt.sub || "", num: "", color: "", logo: "" } };
+}
+function paintDesign() {
+  if (!DZ) return;
+  const d = wData();
+  if (DL.bug) DL.bug.update(d);
+  if (DL.lt) DL.lt.update(d);
+  if (DL.card) DL.card.update(d);
+}
+
 function onState(s) {
   if (!s) return;
   const first = base === null;
@@ -421,6 +471,7 @@ function showPop(p) {
     $("pop").children[1].textContent = p.text + " · " + t.short;
     $("pop").children[2].textContent = p.pts ? "+" + p.pts : "!";
     $("pop").children[2].style.background = p.pts ? "#ED1C24" : "#24242b";
+    if (DL.pop) DL.pop.update({ pop: { text: p.text + " · " + t.short, value: p.pts ? "+" + p.pts : "", color: bandHex(S.bands[p.side]) } });
     vis.pop = 0; T.pop = now + 3200; T.mv = 0;
   }
 }
@@ -480,6 +531,14 @@ function step() {
   Y("sp", vis.spon, -160);
   for (const k of ["next", "dual", "brk"]) { Y(k, vis[k], 880); $(k).style.visibility = vis[k] > 0 ? "visible" : "hidden"; }
   for (const k of ["open", "fin"]) { Y(k, vis[k], 920); $(k).style.visibility = vis[k] > 0 ? "visible" : "hidden"; }
+  if (DZ) {
+    if (frames % 3 === 0) paintDesign();
+    if (DL.bug) DL.bug.vis(vis.bug);
+    if (DL.lt) DL.lt.vis(vis.lt);
+    if (DL.pop) DL.pop.vis(vis.pop);
+    if (DL.card) DL.card.vis(Math.max(vis.next, vis.dual, vis.brk, vis.open, vis.fin));
+    if (DSLOT) for (const [id, w, h] of [["cardBox", 1200, 860], ["bigBox", 1600, 900]]) { const c = $(id).style, k = Math.min(DSLOT.w / w, DSLOT.h / h); c.left = DSLOT.x + (DSLOT.w - w * k) / 2 + "px"; c.top = DSLOT.y + (DSLOT.h - h * k) / 2 + "px"; c.transform = `scale(${k})`; c.transformOrigin = "0 0"; }
+  }
 
   // move stinger: dark bar grows, red wipe sweeps across, text slides in, points pop, then it drops out
   const tm = T.mv ? now - T.mv : 1e9;
@@ -537,7 +596,7 @@ applyLayout();
 (function raf() { step(); requestAnimationFrame(raf); })();
 setInterval(step, 33);
 
-function setG(g) { if (G.v && g.v && g.v < G.v) return; const b = blankGfx(); G = { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, open: { ...b.open, ...(g.open || {}) }, layout: { ...b.layout, ...(g.layout || {}) } }; applyLayout(); paintStatic(); }
+function setG(g) { if (G.v && g.v && g.v < G.v) return; const b = blankGfx(); G = { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, open: { ...b.open, ...(g.open || {}) }, layout: { ...b.layout, ...(g.layout || {}) } }; applyLayout(); paintStatic(); followDesign(); paintDesign(); }
 if (QS.has("demo")) {
   // ?demo=<card list> previews with sample data, e.g. ?demo=open or ?demo=td or ?demo=fall
   const d = defaultState();
