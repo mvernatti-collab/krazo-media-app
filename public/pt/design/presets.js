@@ -256,6 +256,47 @@ function headerbar() {
   return pack("headerbar", "Header Bar", "Wide team-colour bar with a title strip on top and fouls and timeouts underneath.", { font: "Barlow Condensed", font2: "Barlow Condensed" }, hbug, wbug, { anim: "up" }, ltBar(1), popTag(1), cardFrame(1));
 }
 
+
+// ---------- 10–11. Mat Line: one-line wrestling bug (wrestler panels in team colour, band
+// colour under each name, team score box, then period, clock, weight + match) ----------
+function matLine(X, Y, dark) {
+  const R = 76, PW = 430, TB = 84;
+  const side = (w, t, x) => [
+    box(x, Y, PW, R, "@" + t + ".color", { fill2: "rgba(0,0,0,.35)", ang: 180, name: "Wrestler panel" }),
+    box(x, Y + R, PW, 7, "@" + w + ".color", { name: "Band colour" }),
+    img(x + 8, Y + 8, 62, R - 16, t + ".logo", { show: t + ".logo" }), txt(x + 8, Y + 8, 62, R - 16, "{" + t + ".short}", 22, { show: "!" + t + ".logo", col: "#ffffff" }),
+    txt(x + 80, Y, PW - 180, R, "{" + w + ".name}", 44, { al: "l", font: "$font2", fw: 800, up: false, tsh: true }),
+    txt(x + PW - 150, Y + 4, 60, 20, "{" + w + ".topTx}", 15, { font: "$font2", fw: 800, col: "#f2b51c", show: w + ".top" }),
+    txt(x + PW - 90, Y, 84, R, "{" + w + ".score}", 54, { font: "$font2", fw: 800 }),
+    box(x + PW, Y, TB, R + 7, dark ? "$mid" : "#ffffff", { name: "Team score box" }),
+    txt(x + PW, Y + 4, TB, 32, "{" + t + ".short}", 22, { col: dark ? "$sub" : "#111114", font: "$font2", fw: 800 }),
+    txt(x + PW, Y + 34, TB, 44, "{" + t + ".score}", 36, { col: dark ? "$text" : "#111114", font: "$font2", fw: 800 }),
+  ];
+  const S = PW + TB, x3 = X + 2 * S;
+  return [].concat(side("w1", "t1", X), side("w2", "t2", X + S), [
+    box(x3, Y, 140, R + 7, dark ? "#2a2a31" : "#d9dbe0", { name: "Period box" }),
+    txt(x3, Y, 140, R + 7, "{period}", 40, { col: dark ? "#ffffff" : "#111114", font: "$font2", fw: 800, up: false }),
+    box(x3 + 140, Y, 190, R + 7, dark ? "$dark" : "#ffffff", { name: "Clock box" }),
+    txt(x3 + 140, Y, 190, R + 7, "{clock}", 50, { col: dark ? "#ffffff" : "#111114", font: "$font2", fw: 800 }),
+    box(x3 + 330, Y, 210, R + 7, dark ? "$mid" : "#f3f4f6", { name: "Weight box", bw: dark ? 0 : 0 }),
+    txt(x3 + 330, Y + 6, 210, 38, "{wtNum} lbs", 32, { col: dark ? "#ffffff" : "#111114", font: "$font2", fw: 800, up: false }),
+    txt(x3 + 330, Y + 42, 210, 34, "{match}", 24, { col: dark ? "$sub" : "#3a3a44", font: "$font2", fw: 700, up: false }),
+    txt(x3 + 330, Y - 32, 210, 30, "{label}", 20, { font: "$font2", fw: 800, show: "label", bg: "$acc", col: "#ffffff" }),
+  ]);
+}
+function matline() {
+  n = 0;
+  const wb = matLine(190, 966, false);
+  const hb = colorbars().g.hbug.els; n = 500;
+  return pack("matline", "Mat Line", "One-line wrestling scorebug: wrestler names in team colour with the band colour underneath, team scores, period, clock, weight and match number.", { font: "Barlow Condensed", font2: "Barlow Condensed" }, hb, wb, { anim: "up" }, ltBar(1), popTag(1), cardFrame(1));
+}
+function matlinedark() {
+  n = 0;
+  const wb = matLine(190, 966, true);
+  const hb = strip().g.hbug.els; n = 500;
+  return pack("matlinedark", "Mat Line Dark", "The one-line wrestling scorebug with dark boxes for the team scores, period, clock and weight.", { dark: "#000000", mid: "#1c1c22", lite: "#3a3a42", font: "Barlow Condensed", font2: "Barlow Condensed" }, hb, wb, { anim: "up" }, ltBar(1), popTag(1), cardFrame(0));
+}
+
 // ---------- shared pieces ----------
 // Wrestling: weight / period / clock header, two wrestler rows, dual score footer.
 function wrestleRows(X, Y, Wd, o) {
@@ -331,7 +372,7 @@ function pack(key, name, about, palO, hbug, wbug, bugO, lt, pop, card) {
   };
 }
 
-const MAKERS = { primetime: primetime, classic: classic, bar: bar, strip: strip, colorbars: colorbars, headerbar: headerbar, corner: corner, glass: glass, angle: angle };
+const MAKERS = { primetime: primetime, classic: classic, bar: bar, strip: strip, colorbars: colorbars, headerbar: headerbar, matline: matline, matlinedark: matlinedark, corner: corner, glass: glass, angle: angle };
 export const PRESETS = Object.keys(MAKERS);
 export function preset(key) { const m = MAKERS[key]; return m ? m() : null; }
 export function allPresets() { return PRESETS.map(function (k) { return MAKERS[k](); }); }
