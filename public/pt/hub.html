@@ -58,6 +58,39 @@ input{min-width:0}
 .hbtn{display:inline-block;color:#fff;text-decoration:none;font-weight:700;padding:12px 16px;border-radius:10px;background:#24242b}
 .hbtn.red{background:var(--red)}
 @media (max-width:640px){.prow .pn{width:100%}}
+/* Launcher: one column per sport */
+.lhero{position:relative;margin:6px 0 18px;padding:18px 4px 4px}
+.lhero:before{content:"";position:absolute;inset:-40px 0 auto;height:220px;background:radial-gradient(ellipse at 25% 0,#ed1c2433,transparent 70%);pointer-events:none;z-index:-1}
+.lhero .t{font:400 46px/1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.05em}
+.lhero .t em{font-style:normal;color:var(--red)}
+.lhero .d{color:var(--mute);margin-top:6px;font-size:15px}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:18px;align-items:start}
+.lcol{background:#141418;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.lcol .band{background:linear-gradient(100deg,#7a0a0f 0%,#2a0608 70%,#17090a 100%);border-bottom:3px solid var(--red);padding:16px 18px 12px}
+.lcol .band b{display:block;font:400 34px/1 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.06em}
+.lcol .band span{display:block;margin-top:6px;font-size:13px;color:#e8c9ca;min-height:16px}
+.lcol .band span.live:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ddc6a;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px #3ddc6a33}
+.lcol .body{padding:14px;display:grid;gap:10px}
+.lcol.test .band{background:linear-gradient(100deg,#5a4a05,#1d1a0a 75%);border-bottom-color:#f2c200}
+.tile{position:relative;display:flex;gap:14px;align-items:center;padding:13px 40px 13px 14px;border-radius:12px;background:#1e1e24;border:1px solid #2f2f37;color:#fff;text-decoration:none;transition:border-color .15s,background .15s}
+.tile:hover{border-color:#55555f;background:#23232a}
+.tile .ic{flex:none;width:46px;height:46px;border-radius:11px;display:grid;place-items:center;background:#3a1416;color:#ff5a60}
+.tile .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tile b{display:block;font:400 25px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.05em}
+.tile i{display:block;font-style:normal;font-size:13.5px;color:var(--mute);margin-top:3px;line-height:1.35}
+.tile.hero{background:linear-gradient(135deg,#3a0c0f,#1c0e10);border-color:#a3171c}
+.tile.hero:hover{border-color:var(--red)}
+.tile.hero .ic{background:var(--red);color:#fff}
+.tile .nw{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:7px;border:1px solid #3a3a44;background:#15151a;color:#bbb;font-size:13px;padding:0;line-height:24px;text-align:center}
+.tile .nw:hover{color:#fff;border-color:#777}
+.outs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute);padding:0 2px}
+.chip{display:inline-block;font:600 13px -apple-system,Arial;color:#fff;background:transparent;border:1px solid #3d3d46;border-radius:999px;padding:6px 12px;text-decoration:none;cursor:pointer}
+.chip:hover{border-color:#888}
+.more{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px solid var(--line);margin-top:2px}
+.lnote{color:var(--mute);font-size:13.5px;line-height:1.55;margin:18px 2px 0}
+.lnote b{color:#fff}
+.lsec{font:700 12px -apple-system,Arial;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:26px 0 10px}
+@media (max-width:640px){.lhero .t{font-size:34px}}
 </style>
 <script src="/pt/theme.js"></script>
 </head>
@@ -120,11 +153,15 @@ function hub() {
     <div class="htabs" id="htabs"><button data-ht="launch" class="on">Launch</button><button data-ht="share">Crew links + QR</button><button data-ht="pr">Press Row</button><button data-ht="setup">Setup</button></div>
 
     <section data-hs="launch">
-      <div class="sport"><div class="sh"><span class="H">Basketball</span><a href="/pt/hoops/public.html">Public page →</a><a href="/pt/hoops/index.html">People, crew links, QR codes →</a></div><div id="hpRows"></div></div>
-      <div class="sport"><div class="sh"><span class="H">Wrestling</span><a href="#" data-goto="share">Crew links, QR codes →</a></div>
-        <div class="prow"><div class="pn"><b>Dual</b><span class="now" id="now">Waiting for the scorer</span></div><div class="lbs" id="wlLaunch"></div></div></div>
-      <div class="sport"><div class="sh"><span class="H">Press Row</span><a href="#" data-goto="pr">Add or edit links →</a></div><div id="prq"></div></div>
-      <div class="sport"><div class="sh"><span class="H">Tools</span></div><div class="lbs" id="tools"></div></div>
+      <div class="lhero"><div class="t">Krazo Media <em>Graphics</em></div><div class="d">Scorers, stream graphics and announcer stats for every sport. Tap a card to open it here, or ↗ for its own window.</div></div>
+      <div class="lgrid" id="lgrid"></div>
+      <p class="lnote"><b>Production laptop:</b> open the sport's Graphics page, and paste its PT link into Production Truck's HTML Embed overlay. <b>Scorers, announcers and coaches:</b> open your page on your own iPad, laptop or phone. Crew links that skip the PIN are under <a href="#" data-goto="share" style="color:#fff">Crew links + QR</a>.</p>
+      <div class="lsec">🧪 Test area · practice here without touching real games or season stats</div>
+      <div class="lgrid" id="lgridTest"></div>
+      <div class="lsec">Press Row · <a href="#" data-goto="pr" style="color:var(--mute)">add or edit links</a></div>
+      <div class="sport"><div id="prq"></div></div>
+      <div class="lsec">Tools</div>
+      <div class="sport"><div class="lbs" id="tools"></div></div>
     </section>
 
     <section data-hs="share" style="display:none">
@@ -171,12 +208,17 @@ function hub() {
   $("htabs").onclick = (e) => { const b = e.target.closest("[data-ht]"); if (b) tab(b.dataset.ht); };
   $("app").addEventListener("click", async (e) => {
     const g = e.target.closest("[data-goto]"); if (g) { e.preventDefault(); tab(g.dataset.goto); scrollTo(0, 0); return; }
-    const w = e.target.closest("[data-win]"); if (w) { const u = w.dataset.win, phone = /remote|clock|announcer|live|public/.test(u); const win = window.open(u, "krazo-" + u.replace(/\W+/g, ""), `popup=yes,width=${phone ? 440 : 1240},height=${phone ? 900 : 860}`); if (!win) location.href = u; return; }
+    const w = e.target.closest("[data-win]"); if (w) { e.preventDefault(); const u = w.dataset.win, phone = /remote|clock|announcer|live|public/.test(u); const win = window.open(u, "krazo-" + u.replace(/\W+/g, ""), `popup=yes,width=${phone ? 440 : 1240},height=${phone ? 900 : 860}`); if (!win) location.href = u; return; }
     const c = e.target.closest("[data-copy]"); if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); toast("PT link copied"); } catch { prompt("Copy this link:", c.dataset.copy); } }
   });
   try { const t = sessionStorage.getItem("krazo-hub-tab"); if (t) tab(t); } catch {}
   const wl = wrestlingLinks(A.codes), W = (id) => wl.find((x) => x.id === id).url;
-  $("wlLaunch").innerHTML = lb(W("score"), "Scorer", "red") + lb(W("clock"), "Clock") + lb(W("gfx"), "Graphics") + lb(W("bcast"), "Announcer") + lb(W("fan"), "Fan view") + lb(W("stats"), "Stats") + cp(W("ovl"));
+  wrestleCol = col({ name: "Wrestling", nowId: "now", nowTxt: "Waiting for the scorer",
+    hero: [W("score"), "Scorer", "Runs the dual at the table · iPad or laptop", "score"],
+    outs: [[W("ovl"), "Copy PT link", true], ["/pt/wrestle/twbridge.html", "Trackwrestling bridge"]],
+    tiles: [[W("gfx"), "Graphics", "Push stream graphics and the scorebug", "gfx"], [W("bcast"), "Announcers", "Live bout, records and talking points", "mic"], [W("stats"), "Stats", "Season records and leaders", "stats"]],
+    more: [[W("clock"), "Clock"], [W("fan"), "Fan view"]] });
+  paintGrid();
   $("tools").innerHTML = lb("/pt/control.html", "Explainer clips") + lb("/pt/diag.html", "PT browser check") + `<a class="lb" href="/pt/scorelink/scorelink-relay.html" download>ScoreLink+ relay ⬇</a>`;
   hoopsLaunch();
   renderLinks($("wl"), wl, toast);
@@ -197,7 +239,7 @@ function hub() {
     A.pin = await sha(a.trim()); await saveAccess(A); await signIn(A, a.trim()); toast("PIN changed");
   };
   listen(DOC, (d) => { const s = unpack(d); if (!s) return; const w = s.weights[s.idx];
-    $("now").textContent = `${s.home.name} ${s.team.h} – ${s.team.a} ${s.away.name} · ${w} lbs on the mat`; }, () => {}, 5000);
+    nowText("now", `${s.home.name} ${s.team.h} – ${s.team.a} ${s.away.name} · ${w} lbs on the mat`, true); }, () => {}, 5000);
   prInit();
   const busy = (b, on) => { b.disabled = on; b.style.opacity = on ? ".5" : "1"; };
   // Every button reports exactly what happened, including errors, in the box below.
@@ -232,18 +274,45 @@ function hub() {
 // Tap opens here; ↗ opens its own window (handy for running scorer, graphics and preview side by side).
 const lb = (href, label, cls = "") => `<span class="lbw"><a class="lb ${cls}" href="${esc(href)}">${esc(label)}</a><button class="lb nw ${cls}" data-win="${esc(href)}" title="Open ${esc(label)} in a new window">↗</button></span>`;
 const cp = (url) => `<button class="lb ghost" data-copy="${esc(url)}">Copy PT link</button>`;
+// Line icons for the tiles (stroke = currentColor)
+const IC = {
+  score: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4M7.5 11h3M13.5 9.5v3"/></svg>',
+  gfx: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M3 13.5h18M7 20h10"/></svg>',
+  mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+  stats: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
+};
+const tile = (href, title, desc, ic, hero = false) => `<a class="tile${hero ? " hero" : ""}" href="${esc(href)}"><span class="ic">${IC[ic] || IC.gfx}</span><span><b>${esc(title)}</b><i>${esc(desc)}</i></span><button class="nw" data-win="${esc(href)}" title="Open ${esc(title)} in its own window">↗</button></a>`;
+const chip = ([href, label, copy]) => copy ? `<button class="chip" data-copy="${esc(href)}">${esc(label)}</button>` : `<a class="chip" href="${esc(href)}">${esc(label)}</a>`;
+function col(o) {
+  return `<section class="lcol${o.test ? " test" : ""}"><div class="band"><b>${esc(o.name)}</b><span id="${o.nowId}">${esc(o.nowTxt)}</span></div><div class="body">
+    ${tile(o.hero[0], o.hero[1], o.hero[2], o.hero[3], true)}
+    <div class="outs">For Production Truck: ${o.outs.map(chip).join("")}</div>
+    ${o.tiles.map((t) => tile(...t)).join("")}
+    <div class="more">${o.more.map(chip).join("")}</div></div></section>`;
+}
+function nowText(id, t, live) { const e = $(id); if (!e) return; e.textContent = t; e.className = live ? "live" : ""; }
+let wrestleCol = "", hoopsCols = { real: [], test: [] };
+function paintGrid() { $("lgrid").innerHTML = hoopsCols.real.join("") + wrestleCol; $("lgridTest").innerHTML = hoopsCols.test.join(""); }
 async function hoopsLaunch() {
   const H = await import("/pt/hoops/hoops.js");
-  $("hpRows").innerHTML = Object.entries(H.PROGS).map(([p, x]) => (p === H.TEST_PROGS[0] ? `<div class="lbl" style="margin:16px 0 4px">🧪 Test area · practice here without touching real games or season stats</div>` : "") + `<div class="prow"${x.test ? ' style="border-left:4px solid #f2c200;padding-left:10px"' : ""}><div class="pn"><b>${esc(x.short)}</b><span class="now" id="hpNow-${p}">No game live</span></div><div class="lbs">
-    ${lb(`/pt/hoops/score.html?p=${p}`, "Scorer", "red")}${lb(`/pt/hoops/graphics.html?p=${p}`, "Graphics")}${lb(`/pt/hoops/remote.html?p=${p}`, "Phone graphics")}${lb(`/pt/hoops/announcer.html?p=${p}`, "Announcer")}${lb(`/pt/hoops/clock.html?p=${p}`, "Clock")}${lb(`/pt/hoops/live.html?p=${p}`, "Fan view")}${lb(`/pt/hoops/stats.html?p=${p}`, "Stats")}${lb(`/pt/hoops/team.html?p=${p}`, "Roster + schedule")}${cp(location.origin + `/pt/hoops/overlay.html?p=${p}`)}</div></div>`).join("");
+  hoopsCols = { real: [], test: [] };
+  for (const [p, x] of Object.entries(H.PROGS)) {
+    const q = "?p=" + p;
+    (x.test ? hoopsCols.test : hoopsCols.real).push(col({ name: x.test ? x.short : x.short + " basketball", test: x.test, nowId: "hpNow-" + p, nowTxt: "No game live",
+      hero: [`/pt/hoops/score.html${q}`, "Scorer", "Score the game at the table · iPad works best", "score"],
+      outs: [[location.origin + `/pt/hoops/overlay.html${q}`, "Copy PT link", true]],
+      tiles: [[`/pt/hoops/graphics.html${q}`, "Graphics", "Scorebug, lower thirds and full screens", "gfx"], [`/pt/hoops/announcer.html${q}`, "Announcers", "Live stats for play-by-play and color", "mic"], [`/pt/hoops/stats.html${q}`, "Stats", "Box scores and season stats", "stats"]],
+      more: [[`/pt/hoops/remote.html${q}`, "Phone graphics"], [`/pt/hoops/clock.html${q}`, "Clock"], [`/pt/hoops/live.html${q}`, "Fan view"], [`/pt/hoops/team.html${q}`, "Roster + schedule"]] }));
+  }
+  paintGrid();
   for (const p of Object.keys(H.PROGS)) {
     let gid = "", stop = null;
     H.listen(H.DOCS.prog(p), async (d) => {
       const P = H.fillProg(H.unpack(d), p);
       if (P.live === gid) return; gid = P.live; if (stop) (await stop)(); stop = null;
-      if (!gid) { $("hpNow-" + p).textContent = "No game live"; return; }
+      if (!gid) { nowText("hpNow-" + p, "No game live"); return; }
       stop = H.listen(H.DOCS.game(gid), (gd) => { const G = H.unpack(gd); if (!G) return; const D = H.derive(G);
-        $("hpNow-" + p).textContent = `${G.t.h.short} ${D.h} – ${D.a} ${G.t.a.short} · ${G.status === "final" ? "Final" : H.qLabel(G.q) + " " + H.fmtClock(H.clockLeft(G.clock))}`; }, () => {}, 5000);
+        nowText("hpNow-" + p, `${G.t.h.short} ${D.h} – ${D.a} ${G.t.a.short} · ${G.status === "final" ? "Final" : H.qLabel(G.q) + " " + H.fmtClock(H.clockLeft(G.clock))}`, G.status !== "final"); }, () => {}, 5000);
     }, () => {}, 6000);
   }
 }
