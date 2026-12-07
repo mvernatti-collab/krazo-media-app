@@ -182,8 +182,9 @@ async function paintScores() {
 
 // ---------- follow ----------
 const SOC = [["instagram", "Instagram"], ["x", "X"], ["facebook", "Facebook"], ["tiktok", "TikTok"], ["youtube", "YouTube"]];
+const SOC_DEFAULT = { instagram: "https://www.instagram.com/ozarkmotigers/" };
 function paintFollow() {
-  const so = S.pub.socials || {};
+  const so = { ...SOC_DEFAULT, ...Object.fromEntries(Object.entries(S.pub.socials || {}).filter(([, v]) => String(v || "").trim())) };
   const links = SOC.filter(([k]) => safeUrl(so[k])).map(([k, l]) => `<a class="btn" href="${esc(safeUrl(so[k]))}" target="_blank" rel="noopener">${l}</a>`);
   $("follow").hidden = !links.length; $("soc").innerHTML = links.join("");
   const ann = String(S.pub.announcement || "").trim();
@@ -191,6 +192,12 @@ function paintFollow() {
 }
 
 function paintAll() { paintHero(); paintSchedule(); paintReplays(); paintFollow(); }
+
+// Already signed in on this device? Point the header at the crew area instead.
+try {
+  const me = JSON.parse(localStorage.getItem("krazo-crew") || "null");
+  if (me) document.querySelectorAll('a[href="/crew"]').forEach((a) => { a.textContent = a.classList.contains("signin") ? "Crew area →" : "Back to the crew area →"; });
+} catch {}
 
 // ---------- data ----------
 // ?demo shows sample games, for checking the layout without live data.

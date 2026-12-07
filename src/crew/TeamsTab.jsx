@@ -27,17 +27,22 @@ export default function TeamsTab({ role, programs = [] }) {
         <div key={p} className="rounded-md border p-4 space-y-2" style={{ borderColor: "#E2E5EA" }}>
           <div className="text-base font-semibold uppercase tracking-wide text-[#14171C]" style={oswald}>{HOOPS[p]}</div>
           <Row href={`/pt/hoops/team.html?p=${p}`} icon={Users} title="Roster + schedule" desc="Players, games, opponents, roster and stats imports" />
-          <Row href={`/pt/hoops/stats.html?p=${p}`} icon={BarChart3} title="Stats" desc="Box scores and season stats" />
-          <Row href={`/pt/hoops/public.html?p=${p}`} icon={Globe} title="Public scores page" desc="What fans see at krazomedia.com/live" />
+          {role !== "coach" && <Row href={`/pt/hoops/stats.html?p=${p}`} icon={BarChart3} title="Stats" desc="Box scores and season stats" />}
+          <Row href={`/pt/hoops/public.html?p=${p}`} icon={Globe} title="Public scores page" desc="Live scores, box scores and results fans see" />
         </div>
       ))}
       {show("wrestling") && (
         <div className="rounded-md border p-4 space-y-2" style={{ borderColor: "#E2E5EA" }}>
           <div className="text-base font-semibold uppercase tracking-wide text-[#14171C]" style={oswald}>Wrestling</div>
-          <Row href="/pt/wrestle/stats.html" icon={BarChart3} title="Stats + records" desc="Results, records and team scores" />
+          {role !== "coach" && <Row href="/pt/wrestle/stats.html" icon={BarChart3} title="Stats + records" desc="Results, records and team scores" />}
           <Row href="/pt/wrestle/spectator.html" icon={Globe} title="Public match page" desc="What fans see during a dual" />
         </div>
       )}
+      <div className="rounded-md border p-4 space-y-2" style={{ borderColor: "#E2E5EA" }}>
+        <div className="text-base font-semibold uppercase tracking-wide text-[#14171C]" style={oswald}>Public pages</div>
+        <Row href="/" icon={Globe} title="krazomedia.com" desc="Watch live, broadcast schedule, scores and replays" />
+        <Row href="/live" icon={Globe} title="Basketball scores" desc="krazomedia.com/live" />
+      </div>
       {role === "coach" && !programs.length && (
         <p className="text-sm text-[#6B7280]" style={mono}>No teams are assigned to you yet. Ask Mr. Vernatti.</p>
       )}

@@ -6,7 +6,7 @@ const input = "w-full bg-[#EEF1F4] border rounded px-3 py-2 text-sm text-[#14171
 
 export const PUBLIC_DEFAULTS = {
   watchUrl: "", replaysUrl: "", announcement: "",
-  socials: { instagram: "", x: "", facebook: "", tiktok: "", youtube: "" },
+  socials: { instagram: "https://www.instagram.com/ozarkmotigers/", x: "", facebook: "", tiktok: "", youtube: "" },
 };
 
 const FIELDS = [
