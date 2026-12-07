@@ -431,7 +431,7 @@ function wData() {
   let per, clk;
   if (tw) { per = MW.period || ""; clk = fmtClock(MW.running ? Math.max(0, MW.clockMs - (Date.now() - MW.atL)) : MW.clockMs); }
   else { per = periodById(S.m.period).label; const c = liveClock(S, CL); clk = fmtClock(remaining(c, c === S.m ? SK.now() : Date.now())); }
-  return { t1: team(F), t2: team(Sd), w1: wr(F), w2: wr(Sd), weight: ((tw && MW.wt ? MW.wt : S.weights[S.idx]) || "") + " LBS", period: per, clock: clk, label: lbl,
+  return { t1: team(F), t2: team(Sd), w1: wr(F), w2: wr(Sd), weight: ((tw && MW.wt ? MW.wt : S.weights[S.idx]) || "") + " LBS", wtNum: String((tw && MW.wt ? MW.wt : S.weights[S.idx]) || ""), match: S.weights.length ? "Match " + (S.idx + 1) + " of " + S.weights.length : "", period: per, clock: clk, label: lbl,
     handle: "A Krazo Media broadcast", card: { title: "", sub: "" }, lt: { tag: "", title: G.lt.title || "", sub: G.lt.sub || "", num: "", color: "", logo: "" } };
 }
 function paintDesign() {
