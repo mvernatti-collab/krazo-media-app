@@ -1,5 +1,5 @@
 import React from "react";
-import { Radio, ExternalLink, Palette, LayoutGrid } from "lucide-react";
+import { Radio, ExternalLink, Palette, LayoutGrid, Video } from "lucide-react";
 import { HOOPS } from "./sso";
 import { streamDate, sportName, isBroadcast } from "./dates";
 
@@ -113,6 +113,13 @@ export default function GameNight({ role, programs = [], streams = [] }) {
             <span>
               <span className="block text-sm font-semibold uppercase tracking-wide text-[#14171C]" style={oswald}>Design studio</span>
               <span className="block text-[11px] text-[#6B7280]">Build and save scorebug and graphics looks</span>
+            </span>
+          </a>
+          <a href="/cameras" className="rounded-md border p-4 flex items-center gap-3" style={{ borderColor: "#E2E5EA" }}>
+            <Video size={20} color="#E8362E" />
+            <span>
+              <span className="block text-sm font-semibold uppercase tracking-wide text-[#14171C]" style={oswald}>Camera guide</span>
+              <span className="block text-[11px] text-[#6B7280]">Where each camera goes and what it shoots, for 2, 3 or 4 cameras</span>
             </span>
           </a>
           {director && (
