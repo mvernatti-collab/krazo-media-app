@@ -3455,18 +3455,75 @@ function PasscodeGate({ passcodes, admins = [], dmRoster = [], onUnlock, onBack 
   );
 }
 
-function StudentSignInModal({ roster, onSignIn, onClose }) {
+// Student school emails look like firstnamelastname2028@ga.ozark.k12.mo.us.
+const STUDENT_EMAIL = /^[a-z0-9._%+-]+@(ga\.ozark\.k12\.mo\.us|ozarktigers\.org)$/i;
+
+function StudentSignInModal({ roster, onSignIn, onClose, onSaveEmail }) {
   const [name, setName] = useState("");
   const [pin, setPin] = useState("");
   const [error, setError] = useState(false);
+  const [needEmail, setNeedEmail] = useState(null); // roster entry with no email yet
+  const [email, setEmail] = useState("");
+  const [emailErr, setEmailErr] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const submit = () => {
     const match = roster.find(
       (r) => r.name.trim().toLowerCase() === name.trim().toLowerCase() && r.pin && r.pin === pin.trim()
     );
     if (!match) { setError(true); return; }
+    if (onSaveEmail && !String(match.email || "").trim()) { setNeedEmail(match); return; }
     onSignIn(match);
   };
+  const saveEmail = async () => {
+    const v = email.trim().toLowerCase();
+    if (!STUDENT_EMAIL.test(v)) { setEmailErr("Use your school email, like firstnamelastname2028@ga.ozark.k12.mo.us"); return; }
+    if (roster.some((r) => r.id !== needEmail.id && String(r.email || "").trim().toLowerCase() === v)) { setEmailErr("Someone else on the crew already has that email. Check with your producer."); return; }
+    setSaving(true);
+    try {
+      await onSaveEmail(needEmail.id, v);
+      onSignIn({ ...needEmail, email: v });
+    } catch {
+      setEmailErr("Couldn't save. Check your connection and try again.");
+      setSaving(false);
+    }
+  };
+
+  if (needEmail) {
+    return (
+      <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4">
+        <div className="w-full max-w-sm rounded-md border p-5 space-y-3" style={{ backgroundColor: "#FFFFFF", borderColor: "#E2E5EA" }}>
+          <h3 className="text-sm uppercase tracking-wide font-semibold text-[#14171C]" style={{ fontFamily: "'Oswald', sans-serif" }}>
+            One more step, {needEmail.name.split(" ")[0]}
+          </h3>
+          <p className="text-xs text-[#6B7280]">
+            Add your school email to finish signing in. You only do this once. It's how the crew site will know you without a PIN.
+          </p>
+          <input
+            value={email}
+            onChange={(e) => { setEmail(e.target.value); setEmailErr(""); }}
+            onKeyDown={(e) => e.key === "Enter" && saveEmail()}
+            placeholder="firstnamelastname2028@ga.ozark.k12.mo.us"
+            type="email"
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect="off"
+            className="w-full bg-[#EEF1F4] border rounded px-3 py-2.5 text-sm text-[#14171C] placeholder-[#6B7280] outline-none"
+            style={{ borderColor: emailErr ? "#E8362E" : "#E2E5EA" }}
+          />
+          {emailErr && <p className="text-xs text-[#C42B22]">{emailErr}</p>}
+          <button
+            onClick={saveEmail}
+            disabled={saving}
+            className="w-full text-xs uppercase tracking-wide font-medium py-2.5 rounded disabled:opacity-60"
+            style={{ backgroundColor: "#E8362E", color: "#FFFFFF", fontFamily: "'IBM Plex Mono', monospace" }}
+          >
+            {saving ? "Saving…" : "Save and sign in"}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4" onClick={onClose}>
@@ -3823,6 +3880,7 @@ function AppInner() {
     setStudentIdentity(identity || null);
     setCoachPrograms(programs);
     setTab(level === "coach" ? "teams" : "gamenight");
+    if (level === "student" && !identity) setShowSignIn(true); // shared student code: say who you are
     try { localStorage.setItem("krazo-crew", JSON.stringify({ name: (identity && identity.name) || "", level })); } catch {}
     if (level !== "dm") grantBroadcast(level === "admin" ? "director" : level === "coach" ? "coach" : "crew", programs).catch(() => {});
   };
@@ -4581,6 +4639,7 @@ function AppInner() {
         <StudentSignInModal
           roster={roster}
           onClose={() => setShowSignIn(false)}
+          onSaveEmail={(id, email) => updateDoc(doc(db, "roster", id), { email })}
           onSignIn={(match) => { setStudentIdentity({ id: match.id, name: match.name, email: match.email }); setShowSignIn(false); }}
         />
       )}
