@@ -467,6 +467,7 @@ function tiles(s) {
 }
 function paint() {
   paintPres();
+  if (G && G.status === "final" && !healed) healSchedule();
   if (G && LAYOUT === "list") return paintList();
   if (G && LAYOUT === "thumb") return paintThumb();
   if (!G || !$("top")) return;
@@ -1055,6 +1056,12 @@ async function menuTab(m) {
     const codes = (await loadCodes(p)) || {};
     renderLinks($("lk"), hoopsLinks(p, codes).filter((x) => x.id !== "coach"), toast);
   }
+}
+// Opening a final game: if the schedule still doesn't say final, fix it (quietly, once).
+let healed = false;
+async function healSchedule() {
+  if (healed || !G || G.status !== "final") return; healed = true;
+  try { const P = await loadProg(p), x = P.schedule.find((g) => g.id === G.id); if (x && x.status !== "final") await updateSchedule(true); } catch {}
 }
 async function updateSchedule(final) {
   const P = await loadProg(p), s = G.us, o = other(s), x = P.schedule.find((g) => g.id === G.id);

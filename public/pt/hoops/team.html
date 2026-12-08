@@ -458,6 +458,22 @@ $("adAdd").onclick = async (e) => {
 $("adList").addEventListener("change", async (e) => { const i = e.target.dataset.rot; if (i === undefined) return; ADS[i].rot = e.target.checked; await saveAds(); });
 $("adList").addEventListener("click", async (e) => { const b = e.target.closest("[data-adel]"); if (!b || !confirm("Remove this sponsor?")) return; ADS.splice(+b.dataset.adel, 1); await saveAds(); paintAds(); });
 
+// A game finalized in the scorer whose schedule entry didn't get the final (a save that
+// lost a race, or a reopen afterwards) still shows "Live now". Check those games and fix them.
+async function healFinals() {
+  const todo = P.schedule.filter((x) => x.status !== "final" && !x.box && (x.status === "ready" || P.live === x.id));
+  let fixed = 0;
+  for (const x of todo) {
+    const G = unpack(await read(DOCS.game(x.id)).catch(() => null));
+    if (!G || G.status !== "final") continue;
+    const D = derive(G), s = usSide(G), o = other(s);
+    const us = G.fin ? G.fin[s] : D[s], them = G.fin ? G.fin[o] : D[o];
+    await saveSection((F) => { const e = F.schedule.find((g) => g.id === x.id); if (e && e.status !== "final") Object.assign(e, { status: "final", us, them, res: us > them ? "W" : us < them ? "L" : "T" }); });
+    fixed++;
+  }
+  if (fixed) { paintSchedule(); toast(`Marked ${fixed} finished game${fixed > 1 ? "s" : ""} final`); }
+}
+
 // ---- start ----
 (async () => {
   const g = await gate(p, "coach", "Team manager");
@@ -465,6 +481,7 @@ $("adList").addEventListener("click", async (e) => { const b = e.target.closest(
   P = await loadProg(p);
   RO = P.roster.map((x) => ({ ...x }));
   paintRoster(); paintSchedule(); paintOpps(); paintBrand();
+  healFinals().catch(() => {});
   ADS = (unpack(await read(DOCS.ads).catch(() => null)) || {}).list || []; paintAds();
   // keep the schedule current (live / final from the scorer)
   listen(DOCS.prog(p), (d) => { const x = unpack(d); if (!x || !P || x.v <= P.v) return; P.schedule = x.schedule || []; P.live = x.live || ""; P.opps = x.opps || {}; paintSchedule(); }, () => {}, 5000);
