@@ -93,6 +93,7 @@ footer{color:var(--mute);text-align:center;font-size:14px;padding:30px 18px}
     <p>Where every camera goes, what it shoots, and what to do right now. For the Krazo Media crew.</p>
   </div>
   <div class="tabs" id="sports"></div>
+  <div class="row" id="matRow" hidden><span class="k">Mats</span><span id="mats"></span></div>
   <div class="row"><span class="k">Cameras</span><span id="counts"></span></div>
   <div class="row"><span class="k">Layout</span><span id="layouts"></span></div>
   <p class="why" id="why"></p>
@@ -107,6 +108,7 @@ footer{color:var(--mute);text-align:center;font-size:14px;padding:30px 18px}
         <span><i style="background:#2b7de9"></i>Hard cam, floor</span>
         <span><i style="background:#f5a524"></i>Handheld</span>
         <span><i style="background:rgba(255,255,255,.25)"></i>What it sees (tap a camera to hide)</span>
+        <span><i style="background:#ff8a00"></i>Ball (drag it, the cameras follow)</span>
         <span><i style="background:#ffd400;border-radius:2px;height:3px;width:16px"></i>180° line</span>
         <span id="cheerKey" hidden><i style="background:rgba(237,28,36,.45)"></i>Cheer</span>
       </div>
@@ -153,23 +155,33 @@ footer{color:var(--mute);text-align:center;font-size:14px;padding:30px 18px}
 <footer>Krazo Media · Ozark High School student media</footer>
 
 <script type="module">
-import { SPORTS } from "/cameras/sports.js";
+import { SPORTS, wrestlingMats } from "/cameras/sports.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const TYPE = { elevated: ["el", "Hard cam, elevated", "#ed1c24"], floor: ["fl", "Hard cam, floor", "#2b7de9"], handheld: ["hh", "Handheld", "#f5a524"] };
 
-// state lives in the URL hash: #basketball/3a/baseline/half
-const S = { sport: "basketball", layout: "", cheer: "none", sit: "", hidden: new Set() };
-function readHash() {
-  const [sp, lay, ch, sit] = location.hash.replace(/^#/, "").split("/");
-  if (SPORTS[sp]) S.sport = sp;
+// state lives in the URL hash: #basketball/3a/baseline/half  (wrestling adds /mats)
+const S = { sport: "basketball", layout: "", cheer: "none", sit: "", hidden: new Set(), mats: 1, ball: null };
+// The sport as shown right now: wrestling with 2-4 mats swaps in generated mats, cameras and layouts.
+function view() {
+  const sp = SPORTS[S.sport];
+  if (!sp.multiMat || S.mats === 1) return sp;
+  return { ...sp, ...wrestlingMats(S.mats) };
+}
+function pickDefaults(lay, sit) {
   const L = allLayouts(); S.layout = L.find((l) => l.id === lay) ? lay : (L.find((l) => l.id === "3a") || L[0]).id;
+  const v = view(); S.sit = v.situations.find((x) => x.id === sit) ? sit : v.situations[0].id;
+}
+function readHash() {
+  const [sp, lay, ch, sit, mats] = location.hash.replace(/^#/, "").split("/");
+  if (SPORTS[sp]) S.sport = sp;
+  S.mats = SPORTS[S.sport].multiMat && +mats >= 1 && +mats <= 4 ? +mats : 1;
+  pickDefaults(lay, sit);
   const sport = SPORTS[S.sport];
   S.cheer = sport.cheer && ch && (ch === "none" || sport.cheer.zones[ch]) ? ch : (sport.cheer && sport.cheer.default) || "none";
-  S.sit = sport.situations.find((x) => x.id === sit) ? sit : sport.situations[0].id;
 }
-const writeHash = () => history.replaceState(null, "", `#${S.sport}/${S.layout}/${S.cheer}/${S.sit}`);
-const allLayouts = () => Object.values(SPORTS[S.sport].layouts).flat();
+const writeHash = () => history.replaceState(null, "", `#${S.sport}/${S.layout}/${S.cheer}/${S.sit}${SPORTS[S.sport].multiMat ? "/" + S.mats : ""}`);
+const allLayouts = () => Object.values(view().layouts).flat();
 const layout = () => allLayouts().find((l) => l.id === S.layout);
 const countOf = (id) => +id[0];
 
@@ -199,12 +211,17 @@ function volleyball() {
     <circle cx="500" cy="120" r="7" fill="#fff"/><circle cx="500" cy="528" r="7" fill="#fff"/>
     <text x="512" y="112" fill="rgba(255,255,255,.6)" font-family="Barlow Condensed" font-weight="700" font-size="18">NET</text>`;
 }
-function wrestling(two) {
-  const mat = (cx) => `<rect x="${cx - 140}" y="190" width="280" height="280" fill="#13131a" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
-    <circle cx="${cx}" cy="330" r="120" fill="#b5121a" stroke="#fff" stroke-width="4"/>
-    <circle cx="${cx}" cy="330" r="100" fill="#ed1c24" opacity=".35"/>
-    <circle cx="${cx}" cy="330" r="16" fill="none" stroke="#fff" stroke-width="3"/>`;
-  return `<rect x="60" y="90" width="880" height="468" rx="4" fill="#3a2a1c" opacity=".55"/>${mat(420)}${two ? mat(780) + '<text x="780" y="500" text-anchor="middle" fill="rgba(255,255,255,.7)" font-family="Barlow Condensed" font-weight="700" font-size="20">MAT 2</text><text x="420" y="500" text-anchor="middle" fill="rgba(255,255,255,.7)" font-family="Barlow Condensed" font-weight="700" font-size="20">MAT 1</text>' : ""}`;
+function wrestling(mats) {
+  const list = mats || [{ x: 420, y: 330, r: 120, sq: 280 }];
+  let out = `<rect x="60" y="90" width="880" height="468" rx="4" fill="#3a2a1c" opacity=".55"/>`;
+  list.forEach((m, i) => {
+    out += `<rect x="${m.x - m.sq / 2}" y="${m.y - m.sq / 2}" width="${m.sq}" height="${m.sq}" fill="#13131a" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
+      <circle cx="${m.x}" cy="${m.y}" r="${m.r}" fill="#b5121a" stroke="#fff" stroke-width="4"/>
+      <circle cx="${m.x}" cy="${m.y}" r="${m.r * 0.83}" fill="#ed1c24" opacity=".35"/>
+      <circle cx="${m.x}" cy="${m.y}" r="${Math.max(10, m.r * 0.13)}" fill="none" stroke="#fff" stroke-width="3"/>`;
+    if (list.length > 1) out += `<text x="${m.x}" y="${m.y + m.sq / 2 + 26}" text-anchor="middle" fill="rgba(255,255,255,.7)" font-family="Barlow Condensed" font-weight="700" font-size="20">MAT ${i + 1}</text>`;
+  });
+  return out;
 }
 function football() {
   let s = `<rect x="60" y="120" width="880" height="408" fill="#1f5a2a" stroke="#fff" stroke-width="3"/>
@@ -214,7 +231,7 @@ function football() {
   return s;
 }
 function venue(sp) {
-  if (sp.mat) return wrestling(S.layout === "4b");
+  if (sp.mat) return wrestling(sp.mats);
   if (sp.field) return football();
   return S.sport === "volleyball" ? volleyball() : basketball();
 }
@@ -230,10 +247,12 @@ function cone(p, a, fov, color) {
 
 function paint() {
   writeHash();
-  const sp = SPORTS[S.sport], L = layout(), sit = sp.situations.find((x) => x.id === S.sit);
+  const sp = view(), L = layout(), sit = sp.situations.find((x) => x.id === S.sit);
   const nums = {}; L.cams.forEach((r, i) => (nums[r] = i + 1));
 
   $("sports").innerHTML = Object.entries(SPORTS).map(([k, v]) => `<button class="chip red ${k === S.sport ? "on" : ""}" data-sport="${k}">${v.icon} ${v.name}</button>`).join("");
+  $("matRow").hidden = !SPORTS[S.sport].multiMat;
+  if (SPORTS[S.sport].multiMat) $("mats").innerHTML = [1, 2, 3, 4].map((n) => `<button class="chip ${S.mats === n ? "on" : ""}" data-mats="${n}">${n} mat${n > 1 ? "s" : ""}</button>`).join(" ");
   $("counts").innerHTML = Object.keys(sp.layouts).map((n) => `<button class="chip ${countOf(S.layout) === +n ? "on" : ""}" data-count="${n}">${n} cameras</button>`).join(" ");
   const opts = sp.layouts[countOf(S.layout)];
   $("layouts").innerHTML = opts.map((l) => `<button class="chip ${l.id === S.layout ? "on" : ""}" data-layout="${l.id}">${esc(l.name)}</button>`).join(" ");
@@ -242,19 +261,41 @@ function paint() {
   if (sp.cheer) $("cheer").innerHTML = [["none", "Not a factor"], ...Object.entries(sp.cheer.zones).map(([k, z]) => [k, z.label])].map(([k, l]) => `<button class="chip ${k === S.cheer ? "on" : ""}" data-cheer="${k}">${esc(l)}</button>`).join(" ");
   $("sits").innerHTML = sp.situations.map((x) => `<button class="chip ${x.id === S.sit ? "on" : ""}" data-sit="${x.id}">${esc(x.label)}</button>`).join(" ");
 
-  // diagram
+  paintDiagram();
+
+  // right now (the rest of paint continues below)
+  paintRest(sp, L, sit, nums);
+}
+
+// Where a camera points: at the ball you dragged (cameras that own one half stay on
+// their half), otherwise the situation's preset aim.
+function aimOf(r, R, sit, sp) {
+  if (sp && sp.aimFor) return sp.aimFor(r, R, S.ball || sit.ball);
+  if (S.ball) {
+    const b = S.ball;
+    if (R.half === "L" && b[0] > 500) return R.aimDefault || [320, 324];
+    if (R.half === "R" && b[0] < 500) return R.aimDefault || [680, 324];
+    return b;
+  }
+  return (sit.aim && sit.aim[r]) || R.aimDefault || sit.ball || [500, 324];
+}
+
+function paintDiagram() {
+  const sp = view(), L = layout(), sit = sp.situations.find((x) => x.id === S.sit);
+  const nums = {}; L.cams.forEach((r, i) => (nums[r] = i + 1));
   let svg = `<rect width="1000" height="640" fill="#101014"/>
     <rect x="0" y="0" width="1000" height="70" fill="#1b1b22"/><rect x="0" y="574" width="1000" height="66" fill="#1b1b22"/>`;
   svg += venue(sp);
   for (const [t, x, y] of sp.labels) svg += `<text x="${x}" y="${y}" text-anchor="middle" fill="rgba(255,255,255,.45)" font-family="Barlow Condensed" font-weight="700" font-size="18" letter-spacing="2">${t}</text>`;
-  if (sp.axis) svg += `<line x1="0" y1="${sp.axis}" x2="1000" y2="${sp.axis}" stroke="#ffd400" stroke-width="2.5" stroke-dasharray="14 10" opacity=".8"/><text x="500" y="${sp.axis + 22}" text-anchor="middle" fill="#ffd400" font-family="Barlow Condensed" font-weight="700" font-size="16" letter-spacing="1">180° LINE · CAMERAS STAY ABOVE</text>`;
+  if (sp.axis) svg += `<line x1="0" y1="${sp.axis}" x2="1000" y2="${sp.axis}" stroke="#ffd400" stroke-width="2.5" stroke-dasharray="14 10" opacity=".8"/><text x="68" y="${sp.axis - 8}" text-anchor="start" fill="#ffd400" font-family="Barlow Condensed" font-weight="700" font-size="16" letter-spacing="1">180° LINE · CAMERAS STAY ABOVE</text>`;
   if (sp.cheer && S.cheer !== "none") for (const [x, y, w, h] of sp.cheer.zones[S.cheer].rects) svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="rgba(237,28,36,.45)" stroke="#ed1c24" stroke-dasharray="6 4"/><text x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle" fill="#fff" font-family="Barlow Condensed" font-weight="700" font-size="14">CHEER</text>`;
   for (const r of L.cams) {
     if (S.hidden.has(r)) continue;
-    const R = sp.roles[r], p = camPos(r, R), a = (sit.aim && sit.aim[r]) || R.aimDefault || sit.ball || [500, 324];
+    const R = sp.roles[r], p = camPos(r, R), a = aimOf(r, R, sit, sp);
     svg += cone(p, a, R.fov, TYPE[R.type][2]);
   }
-  if (sit.ball) svg += `<circle cx="${sit.ball[0]}" cy="${sit.ball[1]}" r="11" fill="#ff8a00" stroke="#fff" stroke-width="3"/>`;
+  const ball = S.ball || sit.ball || [500, 324];
+  svg += `<g data-ball style="cursor:grab;touch-action:none"><circle cx="${ball[0]}" cy="${ball[1]}" r="30" fill="transparent"/><circle cx="${ball[0]}" cy="${ball[1]}" r="12" fill="#ff8a00" stroke="#fff" stroke-width="3"/></g>`;
   for (const r of L.cams) {
     const R = sp.roles[r], p = camPos(r, R), off = S.hidden.has(r);
     svg += `<g data-cam="${r}" style="cursor:pointer" opacity="${off ? 0.45 : 1}"><circle cx="${p[0]}" cy="${p[1]}" r="20" fill="${TYPE[R.type][2]}" stroke="#fff" stroke-width="3"/>
@@ -262,11 +303,16 @@ function paint() {
   }
   $("svg").innerHTML = svg;
 
-  // right now
+  // right now: by where the ball is once it's been dragged (or always, for multiple mats)
+  const now = (sp.nowFor && (S.ball || sp.aimFor) && sp.nowFor(S.ball || sit.ball, S.sit, !!S.ball)) || sit.now || {};
   $("now").innerHTML = L.cams.map((r) => {
     const R = sp.roles[r];
-    return `<div class="nowi ${S.hidden.has(r) ? "off" : ""}" data-cam="${r}"><div class="num ${TYPE[R.type][0]}">${nums[r]}</div><div><b>${esc(R.label)}</b><span>${esc((sit.now && sit.now[r]) || "")}</span></div></div>`;
+    return `<div class="nowi ${S.hidden.has(r) ? "off" : ""}" data-cam="${r}"><div class="num ${TYPE[R.type][0]}">${nums[r]}</div><div><b>${esc(R.label)}</b><span>${esc(now[r] || "")}</span></div></div>`;
   }).join("");
+}
+
+function paintRest(sp, L, sit, nums) {
+
 
   // cheer
   $("cheerSec").hidden = !sp.cheer;
@@ -295,17 +341,27 @@ function paint() {
 }
 
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-sport],[data-count],[data-layout],[data-cheer],[data-sit],[data-cam]");
+  const t = e.target.closest("[data-sport],[data-mats],[data-count],[data-layout],[data-cheer],[data-sit],[data-cam]");
   if (!t) return;
   const d = t.dataset;
-  if (d.sport) { S.sport = d.sport; S.layout = ""; S.sit = ""; S.hidden.clear(); location.hash = d.sport; readHash(); }
-  if (d.count) { const l = SPORTS[S.sport].layouts[d.count][0]; S.layout = l.id; S.hidden.clear(); }
+  if (d.sport) { S.sport = d.sport; S.layout = ""; S.sit = ""; S.ball = null; S.hidden.clear(); location.hash = d.sport; readHash(); }
+  if (d.mats) { S.mats = +d.mats; S.ball = null; S.hidden.clear(); pickDefaults("", ""); }
+  if (d.count) { const l = view().layouts[d.count][0]; S.layout = l.id; S.hidden.clear(); }
   if (d.layout) { S.layout = d.layout; S.hidden.clear(); }
   if (d.cheer) S.cheer = d.cheer;
-  if (d.sit) S.sit = d.sit;
+  if (d.sit) { S.sit = d.sit; S.ball = null; }
   if (d.cam) S.hidden.has(d.cam) ? S.hidden.delete(d.cam) : S.hidden.add(d.cam);
   paint();
 });
+// Drag the ball: every camera's view follows it.
+const svgEl = $("svg");
+let dragging = false;
+const toSvg = (e) => { const pt = svgEl.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svgEl.getScreenCTM().inverse()); return [Math.max(20, Math.min(980, Math.round(q.x))), Math.max(80, Math.min(570, Math.round(q.y)))]; };
+svgEl.addEventListener("pointerdown", (e) => { if (!e.target.closest("[data-ball]")) return; dragging = true; svgEl.setPointerCapture(e.pointerId); e.preventDefault(); });
+svgEl.addEventListener("pointermove", (e) => { if (!dragging) return; S.ball = toSvg(e); paintDiagram(); });
+const endDrag = () => { dragging = false; };
+svgEl.addEventListener("pointerup", endDrag); svgEl.addEventListener("pointercancel", endDrag);
+
 readHash(); paint();
 </script>
 </body>

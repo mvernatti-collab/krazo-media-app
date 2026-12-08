@@ -178,6 +178,27 @@ export const SPORTS = {
         },
       },
     ],
+    // "Right now" when the ball is dragged: orders by where the ball is.
+    nowFor(b) {
+      const d = (h) => Math.hypot(b[0] - h[0], b[1] - h[1]);
+      if (d(HOOP_R) < 240) return {
+        game: "Attacking half, all 10 players. Basket on the edge of frame.", tight: "Waist up on the ball handler.",
+        hh1: "It's at your basket. Rim in frame, ready for the drive or the finish.", hh2: "Wide down court at the play, or the bench if it's slow.",
+        flex: "Medium on the ball. Ready for the shooter's reaction.", slash: "Medium wide on the play from the corner.",
+      };
+      if (d(HOOP_L) < 240) return {
+        game: "Other half, all 10 players. Basket on the edge of frame.", tight: "Waist up on the ball handler.",
+        hh1: "It's at the other end. Bench or student section, ready if it breaks back.", hh2: "It's at your basket. Rim in frame: blocks, steals, rebounds.",
+        flex: "Medium on the ball.", slash: "Wide on the far end. Reverse replay ready.",
+      };
+      const right = b[0] >= 500;
+      return {
+        game: "Transition: widen and pan smoothly ahead of the ball.", tight: "Stay with the ball handler.",
+        hh1: right ? "Coming your way. Stay wide, rim in frame." : "Going away. Hold wide, or grab the bench.",
+        hh2: right ? "Going away. Hold wide, or grab the bench." : "Coming your way. Stay wide, rim in frame.",
+        flex: "Follow the ball handler.", slash: right ? "Coming toward you. Wide enough for the finish." : "Wide, ready for a reverse replay.",
+      };
+    },
     shots: [
       ["Ball in play", "{game}", "All 10 players, attacking half", "{tight} on the ball handler. Floor cameras ready at their basket"],
       ["Shot goes up", "{game}", "Stay wide until it drops", "{tight} on the shooter for the reaction"],
@@ -274,14 +295,14 @@ export const SPORTS = {
         ],
       },
       sideL: {
-        label: "Left sideline camera", type: "floor", pos: [330, 100], fov: 36,
+        label: "Left sideline camera", type: "floor", half: "L", aimDefault: [320, 330], pos: [330, 100], fov: 36,
         where: "Bleacher-side sideline (same side as Cam 1) at the left 10-foot line. Tripod or handheld.",
         covers: "Your half of the court during play. Your half up to the 3-meter line on the other side during dead balls.",
         framing: "Medium. After two touches, tighten on the front row hitter about to swing.",
         tips: ["Own the dig. If a back row player makes a crazy play, stay tight on them.", "Never miss a ball going out on your half.", "Timeouts: the huddle on your side."],
       },
       sideR: {
-        label: "Right sideline camera", type: "floor", pos: [670, 100], fov: 36,
+        label: "Right sideline camera", type: "floor", half: "R", aimDefault: [680, 330], pos: [670, 100], fov: 36,
         where: "Bleacher-side sideline (same side as Cam 1) at the right 10-foot line. Tripod or handheld.",
         covers: "Your half of the court during play. Your half up to the 3-meter line on the other side during dead balls.",
         framing: "Medium. After two touches, tighten on the front row hitter about to swing.",
@@ -326,6 +347,17 @@ export const SPORTS = {
         aim: { game: [500, 324], sideL: [270, 590], sideR: [730, 590], slash: [500, 90], endline: [730, 590], flex: [730, 590] },
         now: { game: "Wide. Usually off air.", sideL: "Away huddle.", sideR: "Home huddle.", slash: "Student section.", endline: "Home huddle from the end.", flex: "Home huddle, then crowd." } },
     ],
+    nowFor(b) {
+      const L = b[0] < 500;
+      return {
+        game: "¾ court, both 3-meter lines. Minimal panning.",
+        sideL: L ? "Ball on your half. Tighten on the hitter after two touches." : "Your half. Ready for it to come back.",
+        sideR: L ? "Your half. Ready for it to come back." : "Ball on your half. Tighten on the hitter after two touches.",
+        slash: L ? "Ball's on the near court. Stay wide, ready for the return." : "Ball's on your far court: ¾ court, both antennas.",
+        endline: L ? "Ball's on your far court: ¾ court, both antennas." : "Ball's on the near court. Hold wide for the return.",
+        flex: L ? "Medium on the left half." : "Medium on the right half.",
+      };
+    },
     shots: [
       ["Before the serve", "{slash}, {endline} or {flex}", "The server", "{game} has the server in frame"],
       ["Serve to end of rally", "{game}", "¾ court, both 3-meter lines", "Floor cameras on their half or the far court"],
@@ -348,7 +380,8 @@ export const SPORTS = {
     name: "Wrestling",
     icon: "🤼",
     venue: "Ozark High School gym",
-    intro: "One mat is shown. For two mats (girls and boys at once), use the 4-camera Two mats layout. Rule of 180: cameras on the action stay on the bleacher side of the dashed line.",
+    intro: "Pick how many mats are running. Rule of 180: cameras on the action stay on the bleacher side of the dashed line.",
+    multiMat: true,
     axis: 330,
     labels: [["BLEACHERS · CAMERA SIDE", 180, 30], ["HOME", 300, 612], ["TABLE", 500, 612], ["AWAY", 700, 612]],
     mat: true,
@@ -362,7 +395,6 @@ export const SPORTS = {
       ],
       4: [
         { id: "4a", name: "Wide, two mat-side, benches", why: "Full show on one mat.", cams: ["wide", "matA", "matB", "bench"] },
-        { id: "4b", name: "Two mats", why: "Tri duals with girls and boys at the same time: a wide and a handheld per mat. The scorebug shows the other mat.", cams: ["wide", "matA", "wide2", "matB2"] },
       ],
     },
     roles: {
@@ -398,7 +430,7 @@ export const SPORTS = {
     situations: [
       { id: "neutral", label: "On their feet", ball: [420, 330],
         aim: { wide: [420, 330], matA: [420, 330], matB: [420, 330], bench: [300, 592], wide2: [780, 330], matB2: [780, 330] },
-        now: { wide: "Both wrestlers, room for a shot.", matA: "Medium, faces.", matB: "Medium from the other side.", bench: "Coach on the edge of the mat.", wide2: "Mat 2 match.", matB2: "Mat 2 faces." } },
+        now: { wide: "Both wrestlers, room for a shot.", matA: "Medium, faces.", matB: "Medium from the other corner.", bench: "Coach on the edge of the mat.", wide2: "Mat 2 match.", matB2: "Mat 2 faces." } },
       { id: "scramble", label: "Scramble / edge", ball: [500, 410],
         aim: { wide: [490, 400], matA: [500, 410], matB: [500, 410], bench: [500, 410], wide2: [780, 330], matB2: [780, 330] },
         now: { wide: "Widen. Show the edge of the circle.", matA: "It's near you. Stay wide, don't get kicked.", matB: "Wide down the mat at it.", bench: "Coach reaction.", wide2: "Hold mat 2.", matB2: "Hold mat 2." } },
@@ -492,3 +524,101 @@ export const SPORTS = {
     director: ["Live on Cam 1 during plays.", "Replay between plays if there's time before the snap.", "Scorebug up during play."],
   },
 };
+
+// Wrestling with 2, 3 or 4 mats running (tri duals, tournaments). One elevated camera
+// per mat, plus handhelds and a roaming camera that goes where the director calls.
+export function wrestlingMats(n) {
+  const G = { 2: { r: 120, sq: 280, xs: [300, 700] }, 3: { r: 95, sq: 220, xs: [210, 500, 790] }, 4: { r: 80, sq: 186, xs: [158, 386, 614, 842] } }[n];
+  const cy = 330, roles = {};
+  G.xs.forEach((x, i) => {
+    const m = i + 1, mat = [x, cy];
+    roles["w" + m] = {
+      label: `Mat ${m} camera`, type: "elevated", pos: [x, 46], fov: n > 2 ? 30 : 36, mat, matR: G.r,
+      where: `High in the bleachers, centered on mat ${m}.`, covers: `Every match on mat ${m}.`,
+      framing: "Both wrestlers and the edge of the circle closest to them.",
+      tips: ["The director cuts between mats. Always have a usable shot.", "Pin or near fall coming? Say it on headset so the director can switch to you."],
+    };
+    roles["h" + m] = {
+      label: `Mat ${m} handheld`, type: "handheld", pos: [x + G.sq / 2 - 14, cy - G.sq / 2 - 10], fov: 30, mat, matR: G.r,
+      where: `Bleacher-side corner of mat ${m}. Kneel outside the boundary.`, covers: `Faces, near falls and hand raises on mat ${m}.`,
+      framing: "Medium on both wrestlers. Tight on faces between periods.",
+      tips: ["Never step on the mat.", "Get the hand raise straight on."],
+    };
+  });
+  roles.roam = {
+    label: "Roaming handheld", type: "handheld", pos: [n === 3 ? 355 : 500, 100], fov: 30,
+    where: "Bleacher side, between the mats. Goes to whichever mat the director calls.",
+    covers: "Pins, ranked wrestlers, Ozark's biggest matches, hand raises, coaches.",
+    framing: "Medium on both wrestlers; tight on the hand raise.",
+    tips: ["Move with the director's call, but never cross the 180 line.", "Stay off every mat and out of the officials' way."],
+  };
+  const L = {
+    2: {
+      2: [{ id: "2a", name: "One wide per mat", why: "Both mats on camera. The director cuts to the better match; the scorebug shows the other.", cams: ["w1", "w2"] }],
+      3: [
+        { id: "3a", name: "Wide per mat + roaming", why: "Both mats on camera, plus one handheld that goes to the big moment on either mat.", cams: ["w1", "w2", "roam"] },
+        { id: "3b", name: "Featured mat gets a handheld", why: "When one mat matters more (Ozark varsity), it gets the handheld.", cams: ["w1", "h1", "w2"] },
+      ],
+      4: [
+        { id: "4a", name: "Wide + handheld per mat", why: "Full show on both mats. Our girls/boys tri dual setup.", cams: ["w1", "h1", "w2", "h2"] },
+        { id: "4b", name: "Wides, featured handheld, roaming", why: "Mat 1 gets its own handheld; the roaming camera covers mat 2's big moments.", cams: ["w1", "w2", "h1", "roam"] },
+      ],
+    },
+    3: {
+      2: [{ id: "2a", name: "Two featured mats", why: "Only two mats on camera. Put mat 3's score in the scorebug.", cams: ["w1", "w2"] }],
+      3: [
+        { id: "3a", name: "One wide per mat", why: "Every mat on camera. No close-ups, so the director lives on wides.", cams: ["w1", "w2", "w3"] },
+        { id: "3b", name: "Two wides + roaming", why: "Two featured mats, and a handheld for the biggest moment anywhere.", cams: ["w1", "w2", "roam"] },
+      ],
+      4: [{ id: "4a", name: "Wide per mat + roaming", why: "Every mat on camera plus a handheld for pins and hand raises.", cams: ["w1", "w2", "w3", "roam"] }],
+    },
+    4: {
+      2: [{ id: "2a", name: "Two featured mats", why: "Two mats on camera. Follow Ozark's wrestlers by moving the featured mats between rounds.", cams: ["w1", "w2"] }],
+      3: [
+        { id: "3a", name: "Three mats on camera", why: "Three wides. Mat 4 lives in the scorebug.", cams: ["w1", "w2", "w3"] },
+        { id: "3b", name: "Two wides + roaming", why: "Two featured mats and a roaming handheld.", cams: ["w1", "w2", "roam"] },
+      ],
+      4: [{ id: "4a", name: "One wide per mat", why: "Every mat on camera.", cams: ["w1", "w2", "w3", "w4"] }],
+    },
+  }[n];
+  const onMat = (b, R) => R.mat && Math.hypot(b[0] - R.mat[0], b[1] - R.mat[1]) <= R.matR + 30;
+  const matOf = (b) => G.xs.reduce((best, x, i) => (Math.abs(b[0] - x) < Math.abs(b[0] - G.xs[best]) ? i : best), 0) + 1;
+  return {
+    mats: G.xs.map((x) => ({ x, y: cy, r: G.r, sq: G.sq })),
+    roles, layouts: L,
+    situations: [
+      { id: "all", label: "Every mat wrestling", ball: [G.xs[0], cy] },
+      { id: "pin", label: "Pin coming on mat 2", ball: [G.xs[1] + 20, cy + 15] },
+      { id: "raise", label: "Hand raise on mat 1", ball: [G.xs[0], cy] },
+    ],
+    aimFor(r, R, b) { if (R.mat) return onMat(b, R) ? b : R.mat; return b; },
+    nowFor(b, sitId, dragged) {
+      const m = matOf(b), o = {};
+      if (sitId === "all" && !dragged) {
+        for (const k of Object.keys(roles)) o[k] = k === "roam" ? "Bleacher side between mats. Wait for the director's call." : k[0] === "w" ? "Hold your mat. Both wrestlers, edge of the circle." : "Faces on your mat.";
+        return o;
+      }
+      for (const [k, R] of Object.entries(roles)) {
+        const here = onMat(b, R);
+        if (k === "roam") o[k] = sitId === "raise" ? `Get to mat ${m} for the hand raise, straight on.` : `Go to mat ${m}. That's the moment.`;
+        else if (k[0] === "w") o[k] = here ? (sitId === "raise" ? "Hold the hand raise." : "That's your mat. Tighter: shoulders and the ref.") : "Hold your mat. Both wrestlers, edge of the circle.";
+        else o[k] = here ? (sitId === "raise" ? "Straight on to the winner." : "Down low on the shoulders and the ref's hand.") : "Faces on your mat.";
+      }
+      return o;
+    },
+    shots: [
+      ["Matches going", "The mat with the best match", "Both wrestlers, edge of the circle", "Every other camera holds its own mat"],
+      ["Pin or near fall", "That mat's camera", "Tighter, shoulders and the ref", "{roam} heads to that mat"],
+      ["Match ends", "{roam} or that mat's handheld", "The hand raise", "Wides hold their mats"],
+    ],
+    situ: [
+      ["Two big moments at once", "Stay on the one involving Ozark. Replay the other if anyone recorded it."],
+      ["Between rounds", "Wides reset on their mats. The roaming camera gets the next Ozark wrestler warming up."],
+    ],
+    director: [
+      "Live on the mat with the closest or most important match. Show the other mats in the scorebug or as quick cuts.",
+      "Call the roaming camera to a mat before the moment, not after.",
+      "Never cut away from a mat in the middle of a scramble.",
+    ],
+  };
+}
