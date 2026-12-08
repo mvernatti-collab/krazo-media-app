@@ -1,6 +1,23 @@
 // Clean PNGs for social from a game: halftime, final, box score, top performers.
 // Drawn on a canvas in the program's graphics package (or this game's look).
-import { derive, theme, logoOf, leaders, pct, playerName, blankLine, usSide, other, qLabel, FONT_CSS } from "/pt/hoops/hoops.js";
+import { derive, theme, logoOf, leaders, pct, playerName, blankLine, usSide, other, qLabel, FONT_CSS, loadProg, saveProg, esc } from "/pt/hoops/hoops.js";
+
+// Wording on the PNGs. Each program can change it (✎ Wording next to the PNG buttons);
+// it's saved in the program's brand as pngText. {team} is replaced with a team name.
+export const WORDS = {
+  final: ["Final", "Final title"],
+  live: ["Score update", "Title when the game isn't over yet"],
+  half: ["Halftime", "Halftime title"],
+  box: ["Box score", "Box score title"],
+  lead: ["Top performers", "Top performers title"],
+  win: ["{team} win", "Winner banner when we win"],
+  loss: ["{team} wins", "Winner banner when they win"],
+  scorers: ["Leading scorers", "Leading scorers heading (wide size)"],
+  leaders: ["{team} leaders", "Top performers heading"],
+  footer: ["", "Footer text (blank = program handle)"],
+};
+export const words = (P) => { const o = {}; const c = (P && P.brand && P.brand.pngText) || {}; for (const k in WORDS) o[k] = typeof c[k] === "string" && (c[k].trim() || k === "footer") ? c[k] : WORDS[k][0]; return o; };
+const fillTeam = (s, name) => String(s || "").replace(/\{team\}/g, name);
 
 const SIZES = { post: [1080, 1350], wide: [1920, 1080], sq: [1080, 1080] };
 function loadImg(src) { return new Promise((res) => { if (!src) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
@@ -34,7 +51,8 @@ export async function renderPng(kind, G, P, { size = "post", look = {} } = {}) {
   rect(0, 0, W, H, t.dark);
   rect(0, 0, W, 10, t.acc);
   const pad = wide ? 70 : 60;
-  const title = { half: "Halftime", final: G.status === "final" ? "Final" : "Score update", box: "Box score", lead: "Top performers" }[kind] || "Score";
+  const Wd = words(P);
+  const title = { half: Wd.half, final: G.status === "final" ? Wd.final : Wd.live, box: Wd.box, lead: Wd.lead }[kind] || "Score";
   // header
   const hh = wide ? 150 : 170;
   rect(0, 10, W, hh, t.acc);
@@ -46,7 +64,7 @@ export async function renderPng(kind, G, P, { size = "post", look = {} } = {}) {
   const fh = 96;
   rect(0, H - fh, W, fh, t.mid);
   if (kz) { const k = 56 / kz.height; x.drawImage(kz, pad, H - fh + 20, kz.width * k, 56); }
-  txt(P.brand.handle || "Krazo Media", W - pad, H - fh / 2 + 12, 34, t.sub, "right", W * 0.6);
+  txt(Wd.footer.trim() || P.brand.handle || "Krazo Media", W - pad, H - fh / 2 + 12, 34, t.sub, "right", W * 0.6);
   const bodyH = H - fh - y;
 
   const scoreBlock = (Y, h) => {
@@ -109,14 +127,14 @@ export async function renderPng(kind, G, P, { size = "post", look = {} } = {}) {
     scoreBlock(y + 20, sh); y += sh + 40;
     if (kind === "final" && G.status === "final") {
       const w = D[us] > D[them] ? us : D[them] > D[us] ? them : "";
-      if (w) { rect(pad, y - 20, W - pad * 2, 64, G.t[w].color || t.acc); txt(`${G.t[w].name} ${w === us ? "win" : "wins"}`, W / 2, y + 26, 40, "#fff", "center", W - pad * 3); y += 64; }
+      if (w) { rect(pad, y - 20, W - pad * 2, 64, G.t[w].color || t.acc); txt(fillTeam(w === us ? Wd.win : Wd.loss, G.t[w].name), W / 2, y + 26, 40, "#fff", "center", W - pad * 3); y += 64; }
     }
     const rest = H - fh - y - 20;
     const lst = [...leaders(G, D, "h", 1), ...leaders(G, D, "a", 1)].map((o, i) => ({ ...o, s: o.pl && (G.t.h.roster || []).includes(o.pl) ? "h" : "a" }));
     if (wide) {
       const cw = (W - pad * 3) / 2;
       statRows(pad, y, cw, Math.min(84, rest / 5), ["fgp", "tp", "ft", "reb", "to"]);
-      txt("Leading scorers", pad * 2 + cw, y + 40, 32, t.sub, "left");
+      txt(Wd.scorers, pad * 2 + cw, y + 40, 32, t.sub, "left");
       leadRows(pad * 2 + cw, y + 60, cw, Math.min(150, (rest - 60) / 2), lst);
     } else {
       const rows = size === "sq" ? ["fgp", "tp", "reb"] : ["fgp", "tp", "reb", "to"];
@@ -146,7 +164,7 @@ export async function renderPng(kind, G, P, { size = "post", look = {} } = {}) {
   } else if (kind === "lead") {
     scoreBlock(y + 20, wide ? 200 : 300); y += (wide ? 200 : 300) + 50;
     const top = leaders(G, D, us, 3).map((o) => ({ ...o, s: us }));
-    txt(`${G.t[us].name} leaders`, pad, y, 36, t.sub, "left"); y += 20;
+    txt(fillTeam(Wd.leaders, G.t[us].name), pad, y, 36, t.sub, "left"); y += 20;
     leadRows(pad, y, W - pad * 2, Math.min(wide ? 170 : 190, (H - fh - y - 20) / 3), top);
   }
   return c;
@@ -162,4 +180,39 @@ export async function exportPng(kind, G, P, opts = {}) {
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+// ✎ Wording: edit the text on the PNGs with a live preview. Saves to the program, so
+// every game and every device gets the same wording. Returns the saved program, or null.
+export function editWording(G, P, kind = "final") {
+  return new Promise((resolve) => {
+    const d = document.createElement("dialog");
+    d.style.cssText = "max-width:min(860px,96vw);width:100%;border:1px solid #2a2a31;border-radius:16px;background:#151518;color:#fff;padding:18px;font:15px/1.4 Inter,system-ui,sans-serif";
+    const cur = words(P), draft = { ...cur };
+    const inp = "width:100%;box-sizing:border-box;background:#0b0b0d;color:#fff;border:1px solid #2a2a31;border-radius:8px;padding:8px 10px;font:inherit";
+    d.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><b style="font:400 26px Anton,Impact;text-transform:uppercase;flex:1">PNG wording</b>
+        <button data-x style="background:none;border:1px solid #2a2a31;color:#fff;border-radius:8px;padding:7px 12px;cursor:pointer">Cancel</button>
+        <button data-save style="background:#ed1c24;border:0;color:#fff;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer">Save</button></div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px">
+        <div>${Object.entries(WORDS).map(([k, [def, label]]) => `<label style="display:block;margin-bottom:9px"><span style="font-size:12px;color:#9b9ba5">${esc(label)}${def ? ` · default “${esc(def)}”` : ""}</span><input data-w="${k}" value="${esc(draft[k])}" style="${inp}"></label>`).join("")}
+          <p style="font-size:12px;color:#9b9ba5;margin:4px 0 0">{team} becomes the team name. Saved for the whole program.</p></div>
+        <div><select data-k style="${inp};margin-bottom:8px">${[["final", "Final"], ["half", "Halftime"], ["box", "Box score"], ["lead", "Top performers"]].map(([k, l]) => `<option value="${k}" ${k === kind ? "selected" : ""}>Preview: ${l}</option>`).join("")}</select>
+          <div data-pv style="background:#000;border-radius:10px;overflow:hidden;min-height:200px"></div></div></div>`;
+    document.body.appendChild(d); d.showModal();
+    let tmr = 0, k = kind;
+    const preview = async () => {
+      try { const c = await renderPng(k, G, { ...P, brand: { ...P.brand, pngText: draft } }, { size: "post" }); c.style.cssText = "width:100%;height:auto;display:block"; const pv = d.querySelector("[data-pv]"); pv.innerHTML = ""; pv.appendChild(c); } catch {}
+    };
+    const done = (v) => { d.close(); d.remove(); resolve(v); };
+    d.addEventListener("input", (e) => { const w = e.target.dataset.w; if (w) { draft[w] = e.target.value; clearTimeout(tmr); tmr = setTimeout(preview, 250); } });
+    d.querySelector("[data-k]").onchange = (e) => { k = e.target.value; preview(); };
+    d.querySelector("[data-x]").onclick = () => done(null);
+    d.addEventListener("cancel", (e) => { e.preventDefault(); done(null); });
+    d.querySelector("[data-save]").onclick = async (e) => {
+      e.target.disabled = true; e.target.textContent = "Saving…";
+      try { const fresh = await loadProg(P.prog); fresh.brand = { ...fresh.brand, pngText: { ...draft } }; done(await saveProg(fresh)); }
+      catch (err) { alert("Couldn't save: " + err.message); e.target.disabled = false; e.target.textContent = "Save"; }
+    };
+    preview();
+  });
 }

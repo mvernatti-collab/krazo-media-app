@@ -113,10 +113,11 @@ function shell() {
   $("holdSeg").innerHTML = HOLDS.map(([s, l]) => `<button data-hold="${s}">${l}</button>`).join("");
   $("pos").innerHTML = ["tl", "tc", "tr", "bl", "bc", "br"].map((k) => `<button data-pos="${k}">${{ tl: "↖", tc: "↑", tr: "↗", bl: "↙", bc: "↓", br: "↘" }[k]}</button>`).join("");
   $("auto").innerHTML = Object.entries(AUTO).map(([k, a]) => `<div><b>${a.l}</b><div class="muted" style="font-size:12px">${a.d}</div></div><select data-au="${k}"><option value="auto">Auto</option><option value="ask">Ask</option><option value="off">Off</option></select>`).join("");
-  $("pngs").innerHTML = [["half", "Halftime"], ["final", "Final"], ["box", "Box score"], ["lead", "Top performers"]].map(([k, l]) => `<button data-png="${k}">${l}</button>`).join("");
+  $("pngs").innerHTML = [["half", "Halftime"], ["final", "Final"], ["box", "Box score"], ["lead", "Top performers"]].map(([k, l]) => `<button data-png="${k}">${l}</button>`).join("") + `<button class="ghost" data-pngw>✎ Wording</button>`;
   // events
   $("app").onclick = (e) => {
     const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.pngw !== undefined) { import("/pt/hoops/png.js").then(async ({ editWording }) => { const np = await editWording(G, P, "final"); if (np) { P.brand = np.brand; toast("Wording saved"); } }); return; }
     if (t.dataset.sh) set(() => (GF.show[t.dataset.sh] = !GF.show[t.dataset.sh]));
     else if ("clear" in t.dataset) set(() => { GF.show.card = ""; GF.show.lt = false; GF.fire = { k: "clear", n: (GF.fire.n || 0) + 1, at: Date.now() }; });
     else if (t.dataset.card) set(() => toggleCard(GF, t.dataset.card));
