@@ -814,10 +814,11 @@ function paintEvs() {
     const on = e.i === evSel, idx = G.ev.findIndex((x) => x.i === e.i);
     const chip = `<button class="ev ${on ? "on" : ""}" data-ev="${e.i}" style="border-left-color:${esc(G.t[e.s].color)}"><i>${qLabel(e.q)} ${evTime(e)}</i> ${esc(evText(G, e))}${e.pts ? ` <b>${e.h}–${e.a}</b>` : ""}</button>`;
     return on ? `<span class="evg"><button class="evb" data-mv="later" ${idx >= G.ev.length - 1 ? "disabled" : ""} title="Move later (left)">◀</button>${chip}<button class="evb" data-mv="earlier" ${idx <= 0 ? "disabled" : ""} title="Move earlier (right)">▶</button><button class="evb" data-ed title="Edit">✎</button><button class="evb del" data-dl title="Delete">✕</button></span>` : chip;
-  }).join("") || `<span class="muted" style="font-size:12px;padding:8px">Plays show here, newest first. Tap one to move it with arrows; ✎ to edit.</span>`;
+  }).join("") + (G.ev.length ? `<button class="ev" data-all style="font-weight:700">All ${G.ev.length} plays · fix quarters ›</button>` : "") || `<span class="muted" style="font-size:12px;padding:8px">Plays show here, newest first. Tap one to move it with arrows; ✎ to edit.</span>`;
   el.scrollLeft = keep;
   el.onclick = (ev) => {
     const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.all !== undefined) return allPlays();
     if (b.dataset.ev) { evSel = evSel === b.dataset.ev ? "" : b.dataset.ev; return paintEvs(); }
     const i = evSel; if (!i) return;
     if (b.dataset.mv) return change(() => { const j = G.ev.findIndex((x) => x.i === i); const k = b.dataset.mv === "earlier" ? j - 1 : j + 1; if (j >= 0 && k >= 0 && k < G.ev.length) [G.ev[j], G.ev[k]] = [G.ev[k], G.ev[j]]; }, { keepSel: true });
@@ -825,6 +826,45 @@ function paintEvs() {
     if (b.dataset.dl !== undefined) { const e = G.ev.find((x) => x.i === i); evSel = ""; change(() => (G.ev = G.ev.filter((x) => x.i !== i))); toast("Deleted: " + evText(G, e), 1500); }
   };
 }
+// Every play in the game, oldest first, with its quarter. Tick a run of plays and move
+// them to the right quarter in one go (shift-free: tap the first, then the last).
+function allPlays() {
+  const d = $("dlg"); const pick = new Set(); let anchor = "";
+  const draw = () => {
+    let lastQ = 0;
+    const rows = G.ev.map((e, n) => {
+      const head = e.q !== lastQ ? `<div class="lbl" style="margin:12px 0 4px">${qLong(e.q)}</div>` : ""; lastQ = e.q;
+      return head + `<label style="display:flex;gap:8px;align-items:center;padding:5px 2px;border-bottom:1px solid var(--line,#2a2a31);font-size:14px">
+        <input type="checkbox" data-pk="${e.i}" ${pick.has(e.i) ? "checked" : ""}>
+        <span class="muted" style="width:76px;font-size:12px">${n + 1}. ${qLabel(e.q)} ${evTime(e)}</span>
+        <span style="flex:1">${esc(evText(G, e))}${e.pts ? ` <b>${D.list.find((x) => x.i === e.i) ? D.list.find((x) => x.i === e.i).h + "–" + D.list.find((x) => x.i === e.i).a : ""}</b>` : ""}</span>
+        <select data-q1="${e.i}" style="width:auto">${Array.from({ length: Math.max(4, G.q) }, (_, k) => `<option value="${k + 1}" ${e.q === k + 1 ? "selected" : ""}>${qLabel(k + 1)}</option>`).join("")}</select></label>`;
+    }).join("");
+    d.innerHTML = `<div class="row"><div class="H" style="font-size:22px;flex:1">All plays</div><button class="ghost" id="apX">Done</button></div>
+      <p class="sub" style="margin:4px 0 8px">Change one play's quarter with its dropdown, or tick plays (tap the first, then the last to tick everything between) and move them together. Totals don't change.</p>
+      <div class="row" style="gap:6px;position:sticky;top:0;background:inherit;padding:6px 0;z-index:1"><span id="apN" class="muted" style="font-size:13px">${pick.size} ticked</span><div class="sp" style="flex:1"></div>
+        ${Array.from({ length: Math.max(4, G.q) }, (_, k) => `<button class="sm" data-mvq="${k + 1}" ${pick.size ? "" : "disabled"}>→ ${qLabel(k + 1)}</button>`).join("")}<button class="sm ghost" id="apClr">Clear</button></div>
+      <div id="apL" style="max-height:60vh;overflow:auto">${rows}</div>`;
+    $("apX").onclick = () => d.close();
+    $("apClr").onclick = () => { pick.clear(); anchor = ""; draw(); };
+    d.querySelectorAll("[data-mvq]").forEach((b) => (b.onclick = () => { const q = +b.dataset.mvq, n = pick.size; change(() => { for (const x of G.ev) if (pick.has(x.i)) x.q = q; }, { keepSel: true }); pick.clear(); anchor = ""; const sc = $("apL").scrollTop; draw(); $("apL").scrollTop = sc; toast(`${n} play${n === 1 ? "" : "s"} moved to ${qLabel(q)}`, 1400); }));
+    $("apL").onchange = (ev) => {
+      const t = ev.target, sc = $("apL").scrollTop;
+      if (t.dataset.q1) { const q = +t.value; change(() => { const x = G.ev.find((y) => y.i === t.dataset.q1); if (x) x.q = q; }, { keepSel: true }); toast("Moved to " + qLabel(q), 900); draw(); $("apL").scrollTop = sc; return; }
+      if (t.dataset.pk) {
+        const id = t.dataset.pk;
+        if (t.checked && anchor && anchor !== id && pick.has(anchor)) {
+          const a = G.ev.findIndex((x) => x.i === anchor), b = G.ev.findIndex((x) => x.i === id);
+          for (let k = Math.min(a, b); k <= Math.max(a, b); k++) pick.add(G.ev[k].i);
+          anchor = "";
+        } else if (t.checked) { pick.add(id); anchor = id; } else { pick.delete(id); if (anchor === id) anchor = ""; }
+        draw(); $("apL").scrollTop = sc;
+      }
+    };
+  };
+  draw(); if (!d.open) d.showModal();
+}
+
 // Fix a play: who, what, delete, or move it earlier / later in the list.
 const KIND_GROUPS = [["Shots", ["2", "2x", "3", "3x", "1", "1x"]], ["Other", ["or", "dr", "as", "st", "bk", "to", "pf", "tf"]]];
 function editEv(i) {
