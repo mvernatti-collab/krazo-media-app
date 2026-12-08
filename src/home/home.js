@@ -18,7 +18,9 @@ const sameDay = (a, b) => a.toDateString() === b.toDateString();
 const fmtDay = (d) => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 const title = (s) => (s.sportKey === "Special Event" ? s.title : sportName(s.sportKey)) || s.title || "";
 const vsLine = (s) => String(s.opponent || "").trim();
-const watchOf = (s) => safeUrl(s && s.watchUrl) || safeUrl(S.pub.watchUrl);
+// Per-game link, else the main link from Admin, else our own Watch page (Hudl TV player).
+const watchOf = (s) => safeUrl(s && s.watchUrl) || safeUrl(S.pub.watchUrl) || "/watch";
+const ext = (u) => (/^https?:/i.test(u) ? ' target="_blank" rel="noopener"' : "");
 function ytId(u) {
   const m = String(u || "").match(/(?:youtu\.be\/|v=|\/live\/|\/shorts\/|\/embed\/)([\w-]{11})/);
   return m ? m[1] : "";
@@ -100,13 +102,13 @@ function paintHero() {
     const row = (k) => `<div class="tm"><span class="ph" style="background:${esc(L.G.t[k].color || "#333")}">${esc(L.G.t[k].short || "")}</span><span class="n">${esc(L.G.t[k].name)}</span><span class="s">${L.D[k]}</span></div>`;
     board = row("h") + row("a") + `<div class="st">${L.G.status === "pre" ? "Starting soon" : H.qLabel(L.G.q) + " · " + H.fmtClock(H.clockLeft(L.G.clock))}</div>`;
     const w = watchOf(match);
-    btns.push(w ? `<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch live</a>` : noLink);
+    btns.push(w ? `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch live</a>` : noLink);
     play = embedOf(w);
     btns.push(`<a class="btn" href="/pt/hoops/live.html?p=${L.p}&g=${encodeURIComponent(L.G.id)}">Box score + play by play</a>`);
   } else if (live) {
     isLive = true; kick = "Live now"; head = title(live); sub = esc(vsLine(live));
     const w = watchOf(live);
-    btns.push(w ? `<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch live</a>` : noLink);
+    btns.push(w ? `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch live</a>` : noLink);
     play = embedOf(w);
   } else if (next) {
     const today = sameDay(next.d, now);
@@ -114,7 +116,7 @@ function paintHero() {
     head = title(next.s); sub = `${esc(vsLine(next.s))} · ${today ? "Today" : fmtDay(next.d)}${next.s.time && next.s.time !== "TBA" ? " · " + esc(next.s.time) : ""}`;
     if (next.d.timed && next.d > now) target = next.d;
     const w = watchOf(next.s);
-    btns.push(w ? `<a class="btn red" href="${esc(w)}" target="_blank" rel="noopener">▶ Watch ${today ? "live" : "here"}</a>` : noLink);
+    btns.push(w ? `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch ${today ? "live" : "here"}</a>` : noLink);
     btns.push(`<button class="btn" data-cal="${esc(next.s.id)}">+ Add to calendar</button>`);
   } else if (S.streams) {
     kick = "Off air"; head = "No broadcasts scheduled"; sub = "Check back soon, or catch a replay below.";
@@ -156,7 +158,7 @@ function paintSchedule() {
     return `<div class="ev">
       <div class="d"><i>${d.toLocaleDateString("en-US", { weekday: "short" })}</i><b>${d.getDate()}</b><s>${d.toLocaleDateString("en-US", { month: "short" })}</s></div>
       <div class="o"><b>${esc(title(s))}</b><span>${esc(vsLine(s))} · ${esc(s.time || "TBA")}</span>${today ? '<span class="tag today">Today</span>' : ""}<span class="tag">${s.site === "Away" ? "Away" : "Home"}</span></div>
-      <div class="a">${today && w ? `<a class="red" href="${esc(w)}" target="_blank" rel="noopener">Watch</a>` : ""}<button data-cal="${esc(s.id)}" title="Add to calendar">+ Calendar</button></div>
+      <div class="a">${today && w ? `<a class="red" href="${esc(w)}"${ext(w)}>Watch</a>` : ""}<button data-cal="${esc(s.id)}" title="Add to calendar">+ Calendar</button></div>
     </div>`;
   }).join("") || `<div class="empty" style="border:0">No upcoming broadcasts on the schedule yet.</div>`;
 }

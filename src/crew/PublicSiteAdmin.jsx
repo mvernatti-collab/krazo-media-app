@@ -10,7 +10,7 @@ export const PUBLIC_DEFAULTS = {
 };
 
 const FIELDS = [
-  ["watchUrl", "Main stream link", "Where Watch Live goes (Hudl, YouTube live…). Each game can override it."],
+  ["watchUrl", "Main stream link", "Leave blank to use krazomedia.com/watch (our Hudl TV player). Each game can still have its own link."],
   ["replaysUrl", "All replays link", "Your YouTube channel or playlist"],
   ["announcement", "Banner message", "Optional line across the top, e.g. a schedule change"],
 ];

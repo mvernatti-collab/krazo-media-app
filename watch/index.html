@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<title>Watch live · Krazo Media · Ozark Tigers</title>
+<meta name="description" content="Watch Ozark Tigers games live and on replay. Produced by Krazo Media, Ozark High School student media.">
+<link rel="icon" href="/pt/krazo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/home/home.css">
+<!-- Hudl TV (BlueFrame) player for the Ozark sports portal -->
+<link href="https://web-app.blueframetech.com/css/app.css" rel="stylesheet">
+<script defer src="https://web-app.blueframetech.com/js/app.js"></script>
+<style>
+  .watchWrap { margin-top: 24px; background: #fff; color: #111; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); min-height: 60vh; }
+  .watchHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 26px; }
+  .watchHead h1 { font-size: clamp(36px, 6vw, 56px); }
+  .watchHead p { color: var(--mute); margin: 0; }
+  .fallback { color: var(--mute); padding: 18px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/pt/krazo.png" alt=""><span><b>Krazo Media</b><i>Ozark Tigers live</i></span></a>
+  <nav><a href="/">Home</a><a href="/#scores">Scores</a><a href="/#schedule">Schedule</a><a href="/#replays">Replays</a></nav>
+  <a class="signin" href="/crew">Crew sign in</a>
+</header>
+<main>
+  <div class="watchHead">
+    <h1>Watch live</h1>
+    <p>Every Ozark Tigers broadcast, live and on replay.</p>
+  </div>
+  <div class="watchWrap">
+    <blueframe-app portalconfig="https://apps.blueframetech.com/api/v1/bft/Ozarksports/config.json"></blueframe-app>
+  </div>
+  <p class="fallback" id="fb" hidden>The player didn't load. <a href="https://fan.hudl.com" target="_blank" rel="noopener">Watch on Hudl Fan →</a></p>
+</main>
+<footer>
+  <img src="/pt/krazo.png" alt="">
+  <div><b>Krazo Media</b> · Ozark High School student media. Every broadcast is produced by students.</div>
+  <a href="/">← krazomedia.com</a>
+</footer>
+<script>
+  // If the player script never registers its element (blocked network, etc.), show a way out.
+  setTimeout(function () { if (!window.customElements || !customElements.get("blueframe-app")) document.getElementById("fb").hidden = false; }, 8000);
+</script>
+</body>
+</html>
