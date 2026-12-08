@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Krazo Cameras">
+<title>Camera Guide · Krazo Media</title>
+<link rel="icon" href="/pt/krazo.png">
+<link rel="apple-touch-icon" href="/pt/krazo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0b0d;--card:#151518;--card2:#1c1c21;--line:#2a2a31;--fg:#fff;--mute:#9b9ba5;--red:#ed1c24;--disp:Anton,Impact,sans-serif;--cond:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.5 Inter,-apple-system,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+h1,h2,h3{font-family:var(--disp);font-weight:400;text-transform:uppercase;margin:0;letter-spacing:.01em}
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:14px;padding:10px 18px;background:rgba(11,11,13,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top img{height:34px}
+.top b{font:400 20px/1 var(--disp);text-transform:uppercase}
+.top .sp{flex:1}
+.top a.l{font:700 14px var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--mute);text-decoration:none;border:1px solid var(--line);padding:6px 11px;border-radius:999px}
+.top a.l:hover{color:var(--fg);border-color:var(--fg)}
+main{max-width:1100px;margin:0 auto;padding:22px 18px 60px}
+.hero h1{font-size:clamp(36px,6vw,58px);line-height:1}
+.hero p{color:var(--mute);margin:6px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.row .k{font:700 13px var(--cond);text-transform:uppercase;letter-spacing:.12em;color:var(--mute);min-width:92px}
+.chip{font:700 16px var(--cond);text-transform:uppercase;letter-spacing:.05em;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+.chip:hover{color:var(--fg)}
+.chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chip.red.on{background:var(--red);border-color:var(--red);color:#fff}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.tabs .chip{font-size:19px;padding:9px 16px}
+.why{color:var(--mute);font-size:14px;margin:8px 0 0}
+.stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px}
+.diagram svg{width:100%;height:auto;display:block;touch-action:manipulation}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);padding:8px 6px 2px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.now{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.now h3{font-size:22px;margin-bottom:8px}
+.nowi{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.nowi:first-of-type{border-top:0}
+.nowi.off{opacity:.4}
+.num{flex:0 0 30px;height:30px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;font:400 17px var(--disp)}
+.num.el{background:var(--red)}.num.fl{background:#2b7de9}.num.hh{background:#f5a524;color:#111}
+.nowi b{display:block;font:700 17px var(--cond);text-transform:uppercase;letter-spacing:.04em}
+.nowi span{color:#d6d6dc;font-size:15px}
+section{margin-top:40px}
+section>h2{font-size:32px;margin-bottom:12px}
+.notes{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.notes p{margin:0 0 10px}.notes p:last-child{margin:0}
+.cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.cam{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.cam .hd{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.cam .hd b{display:block;font:400 22px/1.1 var(--disp);text-transform:uppercase}
+.cam .hd i{font:700 13px var(--cond);text-transform:uppercase;letter-spacing:.1em;color:var(--mute);font-style:normal}
+.cam p{margin:6px 0;font-size:15px}
+.cam p em{font-style:normal;color:var(--mute);font:700 13px var(--cond);text-transform:uppercase;letter-spacing:.1em;display:block}
+.cam ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+.cam li{margin:3px 0}
+.cheerTip{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(237,28,36,.12);border:1px solid rgba(237,28,36,.35);font-size:14px}
+.cheerTip b{font:700 13px var(--cond);text-transform:uppercase;letter-spacing:.1em;color:#ff8a8f;display:block}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:700 14px var(--cond);text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
+tr:last-child td{border-bottom:0}
+.list{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 20px}
+.list div{padding:12px 0;border-bottom:1px solid var(--line)}.list div:last-child{border:0}
+.list b{font:700 17px var(--cond);text-transform:uppercase;letter-spacing:.04em;display:block}
+ul.tips{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 20px 16px 38px;margin:0}
+ul.tips li{margin:6px 0}
+footer{color:var(--mute);text-align:center;font-size:14px;padding:30px 18px}
+@media (max-width:860px){.stage{grid-template-columns:1fr}.row .k{min-width:100%}table{font-size:14px}th,td{padding:9px 10px}}
+@media print{.top,.tabs,.row,footer{display:none}body{background:#fff;color:#000}.diagram,.now,.cam,.notes,table,.list,ul.tips{background:#fff;border-color:#ccc}.nowi span{color:#000}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a href="/crew"><img src="/pt/krazo.png" alt="Krazo Media"></a>
+  <b>Camera Guide</b>
+  <div class="sp"></div>
+  <a class="l" href="/crew">Crew area</a>
+  <a class="l" href="/">krazomedia.com</a>
+</header>
+<main>
+  <div class="hero">
+    <h1>Camera Guide</h1>
+    <p>Where every camera goes, what it shoots, and what to do right now. For the Krazo Media crew.</p>
+  </div>
+  <div class="tabs" id="sports"></div>
+  <div class="row"><span class="k">Cameras</span><span id="counts"></span></div>
+  <div class="row"><span class="k">Layout</span><span id="layouts"></span></div>
+  <p class="why" id="why"></p>
+  <div class="row" id="cheerRow" hidden><span class="k">Cheer</span><span id="cheer"></span></div>
+  <div class="row"><span class="k">Situation</span><span id="sits"></span></div>
+
+  <div class="stage">
+    <div class="diagram">
+      <svg id="svg" viewBox="0 0 1000 640" role="img" aria-label="Camera positions"></svg>
+      <div class="legend">
+        <span><i style="background:var(--red)"></i>Hard cam, elevated</span>
+        <span><i style="background:#2b7de9"></i>Hard cam, floor</span>
+        <span><i style="background:#f5a524"></i>Handheld</span>
+        <span><i style="background:rgba(255,255,255,.25)"></i>What it sees (tap a camera to hide)</span>
+        <span id="cheerKey" hidden><i style="background:rgba(237,28,36,.45)"></i>Cheer</span>
+      </div>
+    </div>
+    <div class="now"><h3>Right now</h3><div id="now"></div></div>
+  </div>
+
+  <section>
+    <h2>The basics</h2>
+    <div class="notes">
+      <p><b>How the broadcast works:</b> every camera feeds the switcher. The director calls shots on headset and the TD switches. Your feed is always in front of the director, even when you're not live, so always have a usable shot.</p>
+      <p><b>Hard cam</b> means on a tripod. <b>Handheld</b> means on your shoulder, a monopod or a gimbal.</p>
+      <p><b>Before warmups:</b> headset on, check in with the director, white balance, focus, and a test shot of your position. Tell the director what you can't see.</p>
+      <p><b>When you're live,</b> don't zoom in and out or reframe. If you need a big move, ask the director to get off you first.</p>
+    </div>
+  </section>
+
+  <section id="cheerSec" hidden>
+    <h2 id="cheerTitle"></h2>
+    <ul class="tips" id="cheerGeneral"></ul>
+  </section>
+
+  <section>
+    <h2>Cameras</h2>
+    <div class="cams" id="cams"></div>
+  </section>
+
+  <section>
+    <h2>Shot list for a typical play</h2>
+    <table><thead><tr><th>Moment</th><th>On air</th><th>Shot</th><th>Everyone else</th></tr></thead><tbody id="shots"></tbody></table>
+  </section>
+
+  <section>
+    <h2>Situations</h2>
+    <div class="list" id="situ"></div>
+  </section>
+
+  <section>
+    <h2>Director tips</h2>
+    <ul class="tips" id="dir"></ul>
+  </section>
+</main>
+<footer>Krazo Media · Ozark High School student media</footer>
+
+<script type="module">
+import { SPORTS } from "/cameras/sports.js";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const TYPE = { elevated: ["el", "Hard cam, elevated", "#ed1c24"], floor: ["fl", "Hard cam, floor", "#2b7de9"], handheld: ["hh", "Handheld", "#f5a524"] };
+
+// state lives in the URL hash: #basketball/3a/baseline/half
+const S = { sport: "basketball", layout: "", cheer: "none", sit: "", hidden: new Set() };
+function readHash() {
+  const [sp, lay, ch, sit] = location.hash.replace(/^#/, "").split("/");
+  if (SPORTS[sp]) S.sport = sp;
+  const L = allLayouts(); S.layout = L.find((l) => l.id === lay) ? lay : (L.find((l) => l.id === "3a") || L[0]).id;
+  const sport = SPORTS[S.sport];
+  S.cheer = sport.cheer && ch && (ch === "none" || sport.cheer.zones[ch]) ? ch : "none";
+  S.sit = sport.situations.find((x) => x.id === sit) ? sit : sport.situations[0].id;
+}
+const writeHash = () => history.replaceState(null, "", `#${S.sport}/${S.layout}/${S.cheer}/${S.sit}`);
+const allLayouts = () => Object.values(SPORTS[S.sport].layouts).flat();
+const layout = () => allLayouts().find((l) => l.id === S.layout);
+const countOf = (id) => +id[0];
+
+// ---------- venues ----------
+const line = 'stroke="rgba(255,255,255,.55)" stroke-width="3" fill="none"';
+function basketball() {
+  const ft = 880 / 94, y0 = 90, h = 50 * ft, cy = y0 + h / 2;
+  const end = (x, dir) => {
+    const key = 16 * ft, len = 19 * ft, hx = x + dir * 5.25 * ft, r3 = 19.75 * ft;
+    const kx = dir > 0 ? x : x - len;
+    return `<rect x="${kx}" y="${cy - key / 2}" width="${len}" height="${key}" ${line} fill="rgba(237,28,36,.16)"/>
+      <circle cx="${x + dir * len}" cy="${cy}" r="${6 * ft}" ${line}/>
+      <path d="M${x} ${cy - 21.5 * ft} L${x + dir * 9 * ft} ${cy - 21.5 * ft} A${r3} ${r3} 0 0 ${dir > 0 ? 1 : 0} ${x + dir * 9 * ft} ${cy + 21.5 * ft} L${x} ${cy + 21.5 * ft}" ${line}/>
+      <line x1="${x + dir * 4 * ft}" y1="${cy - 3 * ft}" x2="${x + dir * 4 * ft}" y2="${cy + 3 * ft}" stroke="#fff" stroke-width="4"/>
+      <circle cx="${hx}" cy="${cy}" r="${0.9 * ft}" stroke="#ed1c24" stroke-width="3" fill="none"/>`;
+  };
+  return `<rect x="60" y="${y0}" width="880" height="${h}" rx="4" fill="#3a2a1c" stroke="rgba(255,255,255,.7)" stroke-width="3"/>
+    <line x1="500" y1="${y0}" x2="500" y2="${y0 + h}" ${line}/><circle cx="500" cy="${cy}" r="${6 * ft}" ${line}/>
+    ${end(60, 1)}${end(940, -1)}`;
+}
+function volleyball() {
+  return `<rect x="60" y="90" width="880" height="468" rx="4" fill="#3a2a1c" opacity=".55"/>
+    <rect x="140" y="144" width="720" height="360" fill="#7a2a22" stroke="rgba(255,255,255,.8)" stroke-width="3"/>
+    <rect x="380" y="144" width="240" height="360" fill="rgba(237,28,36,.22)"/>
+    <line x1="380" y1="144" x2="380" y2="504" ${line}/><line x1="620" y1="144" x2="620" y2="504" ${line}/>
+    <line x1="500" y1="120" x2="500" y2="528" stroke="#fff" stroke-width="6"/>
+    <circle cx="500" cy="120" r="7" fill="#fff"/><circle cx="500" cy="528" r="7" fill="#fff"/>
+    <text x="512" y="112" fill="rgba(255,255,255,.6)" font-family="Barlow Condensed" font-weight="700" font-size="18">NET</text>`;
+}
+function wrestling(two) {
+  const mat = (cx) => `<rect x="${cx - 140}" y="190" width="280" height="280" fill="#13131a" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
+    <circle cx="${cx}" cy="330" r="120" fill="#b5121a" stroke="#fff" stroke-width="4"/>
+    <circle cx="${cx}" cy="330" r="100" fill="#ed1c24" opacity=".35"/>
+    <circle cx="${cx}" cy="330" r="16" fill="none" stroke="#fff" stroke-width="3"/>`;
+  return `<rect x="60" y="90" width="880" height="468" rx="4" fill="#3a2a1c" opacity=".55"/>${mat(420)}${two ? mat(780) + '<text x="780" y="500" text-anchor="middle" fill="rgba(255,255,255,.7)" font-family="Barlow Condensed" font-weight="700" font-size="20">MAT 2</text><text x="420" y="500" text-anchor="middle" fill="rgba(255,255,255,.7)" font-family="Barlow Condensed" font-weight="700" font-size="20">MAT 1</text>' : ""}`;
+}
+function football() {
+  let s = `<rect x="60" y="120" width="880" height="408" fill="#1f5a2a" stroke="#fff" stroke-width="3"/>
+    <rect x="60" y="120" width="73" height="408" fill="#7a1015"/><rect x="867" y="120" width="73" height="408" fill="#7a1015"/>`;
+  for (let i = 1; i <= 11; i++) { const x = 60 + i * 73.33; s += `<line x1="${x}" y1="120" x2="${x}" y2="528" stroke="rgba(255,255,255,.5)" stroke-width="2"/>`; }
+  ["10", "20", "30", "40", "50", "40", "30", "20", "10"].forEach((n, i) => { s += `<text x="${133 + (i + 1) * 73.33}" y="505" text-anchor="middle" fill="rgba(255,255,255,.55)" font-family="Anton" font-size="22">${n}</text>`; });
+  return s;
+}
+function venue(sp) {
+  if (sp.mat) return wrestling(S.layout === "4b");
+  if (sp.field) return football();
+  return S.sport === "volleyball" ? volleyball() : basketball();
+}
+
+// ---------- cameras ----------
+function camPos(role, R) {
+  return S.sport === "basketball" && S.cheer === "baseline" && R.corner ? R.corner : R.pos;
+}
+function cone(p, a, fov, color) {
+  const dx = a[0] - p[0], dy = a[1] - p[1], d = Math.hypot(dx, dy) * 1.08 || 1, ang = Math.atan2(dy, dx), h = (fov / 2) * Math.PI / 180;
+  const pt = (t) => [p[0] + Math.cos(t) * d, p[1] + Math.sin(t) * d];
+  const [x1, y1] = pt(ang - h), [x2, y2] = pt(ang + h);
+  return `<path d="M${p[0]} ${p[1]} L${x1.toFixed(1)} ${y1.toFixed(1)} A${d.toFixed(1)} ${d.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${color}" fill-opacity=".16" stroke="${color}" stroke-opacity=".5" stroke-width="1.5"/>`;
+}
+
+function paint() {
+  writeHash();
+  const sp = SPORTS[S.sport], L = layout(), sit = sp.situations.find((x) => x.id === S.sit);
+  const nums = {}; L.cams.forEach((r, i) => (nums[r] = i + 1));
+
+  $("sports").innerHTML = Object.entries(SPORTS).map(([k, v]) => `<button class="chip red ${k === S.sport ? "on" : ""}" data-sport="${k}">${v.icon} ${v.name}</button>`).join("");
+  $("counts").innerHTML = Object.keys(sp.layouts).map((n) => `<button class="chip ${countOf(S.layout) === +n ? "on" : ""}" data-count="${n}">${n} cameras</button>`).join(" ");
+  const opts = sp.layouts[countOf(S.layout)];
+  $("layouts").innerHTML = opts.map((l) => `<button class="chip ${l.id === S.layout ? "on" : ""}" data-layout="${l.id}">${esc(l.name)}</button>`).join(" ");
+  $("why").textContent = `${L.why} ${sp.intro}`;
+  $("cheerRow").hidden = !sp.cheer; $("cheerKey").hidden = !sp.cheer || S.cheer === "none";
+  if (sp.cheer) $("cheer").innerHTML = [["none", "Not a factor"], ...Object.entries(sp.cheer.zones).map(([k, z]) => [k, z.label])].map(([k, l]) => `<button class="chip ${k === S.cheer ? "on" : ""}" data-cheer="${k}">${esc(l)}</button>`).join(" ");
+  $("sits").innerHTML = sp.situations.map((x) => `<button class="chip ${x.id === S.sit ? "on" : ""}" data-sit="${x.id}">${esc(x.label)}</button>`).join(" ");
+
+  // diagram
+  let svg = `<rect width="1000" height="640" fill="#101014"/>
+    <rect x="0" y="0" width="1000" height="70" fill="#1b1b22"/><rect x="0" y="574" width="1000" height="66" fill="#1b1b22"/>`;
+  svg += venue(sp);
+  for (const [t, x, y] of sp.labels) svg += `<text x="${x}" y="${y}" text-anchor="middle" fill="rgba(255,255,255,.45)" font-family="Barlow Condensed" font-weight="700" font-size="18" letter-spacing="2">${t}</text>`;
+  if (sp.cheer && S.cheer !== "none") for (const [x, y, w, h] of sp.cheer.zones[S.cheer].rects) svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="rgba(237,28,36,.45)" stroke="#ed1c24" stroke-dasharray="6 4"/><text x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle" fill="#fff" font-family="Barlow Condensed" font-weight="700" font-size="14">CHEER</text>`;
+  for (const r of L.cams) {
+    if (S.hidden.has(r)) continue;
+    const R = sp.roles[r], p = camPos(r, R), a = (sit.aim && sit.aim[r]) || R.aimDefault || sit.ball || [500, 324];
+    svg += cone(p, a, R.fov, TYPE[R.type][2]);
+  }
+  if (sit.ball) svg += `<circle cx="${sit.ball[0]}" cy="${sit.ball[1]}" r="11" fill="#ff8a00" stroke="#fff" stroke-width="3"/>`;
+  for (const r of L.cams) {
+    const R = sp.roles[r], p = camPos(r, R), off = S.hidden.has(r);
+    svg += `<g data-cam="${r}" style="cursor:pointer" opacity="${off ? 0.45 : 1}"><circle cx="${p[0]}" cy="${p[1]}" r="20" fill="${TYPE[R.type][2]}" stroke="#fff" stroke-width="3"/>
+      <text x="${p[0]}" y="${p[1] + 8}" text-anchor="middle" fill="${R.type === "handheld" ? "#111" : "#fff"}" font-family="Anton" font-size="22">${nums[r]}</text><title>Camera ${nums[r]}: ${esc(R.label)}</title></g>`;
+  }
+  $("svg").innerHTML = svg;
+
+  // right now
+  $("now").innerHTML = L.cams.map((r) => {
+    const R = sp.roles[r];
+    return `<div class="nowi ${S.hidden.has(r) ? "off" : ""}" data-cam="${r}"><div class="num ${TYPE[R.type][0]}">${nums[r]}</div><div><b>${esc(R.label)}</b><span>${esc((sit.now && sit.now[r]) || "")}</span></div></div>`;
+  }).join("");
+
+  // cheer
+  $("cheerSec").hidden = !sp.cheer;
+  if (sp.cheer) { $("cheerTitle").textContent = sp.cheer.title; $("cheerGeneral").innerHTML = sp.cheer.general.map((t) => `<li>${esc(t)}</li>`).join(""); }
+
+  // camera cards
+  $("cams").innerHTML = L.cams.map((r) => {
+    const R = sp.roles[r], t = TYPE[R.type];
+    const ct = sp.cheer && S.cheer !== "none" && sp.cheer.byZone[S.cheer][r];
+    const where = S.sport === "basketball" && S.cheer === "baseline" && R.corner ? R.where + " With cheer on the baselines, work from the corner." : R.where;
+    return `<div class="cam"><div class="hd"><div class="num ${t[0]}">${nums[r]}</div><div><b>${esc(R.label)}</b><i>${t[1]}</i></div></div>
+      <p><em>Where</em>${esc(where)}</p><p><em>Covers</em>${esc(R.covers)}</p><p><em>Framing</em>${esc(R.framing)}</p>
+      <ul>${R.tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      ${ct ? `<div class="cheerTip"><b>Cheer</b>${esc(ct)}</div>` : ""}</div>`;
+  }).join("");
+
+  // shot list: {role} -> "Cam N", dropping roles not in this layout
+  const fill = (txt) => {
+    let out = txt.replace(/\{(\w+)\}/g, (_, r) => (nums[r] ? `Cam ${nums[r]}` : "\u0000"));
+    out = out.replace(/(,\s*)?\u0000(\s*(,|or))?/g, "").replace(/^\s*(or|,)\s*|\s*(or|,)\s*$/g, "").replace(/\s{2,}/g, " ").trim();
+    return out || "Cam 1";
+  };
+  $("shots").innerHTML = sp.shots.map(([m, on, shot, other]) => `<tr><td><b>${esc(m)}</b></td><td>${esc(fill(on))}</td><td>${esc(shot)}</td><td>${esc(fill(other))}</td></tr>`).join("");
+  $("situ").innerHTML = sp.situ.map(([k, v]) => `<div><b>${esc(k)}</b>${esc(v)}</div>`).join("");
+  $("dir").innerHTML = sp.director.map((t) => `<li>${esc(t)}</li>`).join("");
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-sport],[data-count],[data-layout],[data-cheer],[data-sit],[data-cam]");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.sport) { S.sport = d.sport; S.layout = ""; S.sit = ""; S.hidden.clear(); location.hash = d.sport; readHash(); }
+  if (d.count) { const l = SPORTS[S.sport].layouts[d.count][0]; S.layout = l.id; S.hidden.clear(); }
+  if (d.layout) { S.layout = d.layout; S.hidden.clear(); }
+  if (d.cheer) S.cheer = d.cheer;
+  if (d.sit) S.sit = d.sit;
+  if (d.cam) S.hidden.has(d.cam) ? S.hidden.delete(d.cam) : S.hidden.add(d.cam);
+  paint();
+});
+readHash(); paint();
+</script>
+</body>
+</html>
