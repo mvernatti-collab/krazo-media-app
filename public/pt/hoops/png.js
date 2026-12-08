@@ -27,7 +27,21 @@ async function fonts(font) {
 }
 const dateTx = (G) => (G.date ? new Date(G.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
 
+// The game as it stood at halftime: only plays from Q1 and Q2, so the score, shooting,
+// rebounds and leaders on the Halftime PNG are first-half numbers even after the game ends.
+export function atHalf(G) {
+  const H = JSON.parse(JSON.stringify(G));
+  H.ev = (G.ev || []).filter((e) => (e.q || 1) <= 2);
+  H.q = Math.min(G.q || 2, 2);
+  if (H.status === "final") H.status = "half";
+  delete H.fin; // a final score from the scoreboard isn't the halftime score
+  if (G.slq && G.slq[2]) H.fin = { h: G.slq[2].h, a: G.slq[2].a }; // the board's score at the end of Q2, when we have it
+  delete H.box; delete H.fq; // typed-in full-game stats can't be split by half
+  return H;
+}
+
 export async function renderPng(kind, G, P, { size = "post", look = {} } = {}) {
+  if (kind === "half") G = atHalf(G);
   const [W, H] = SIZES[size] || SIZES.post, wide = W > H;
   const t = theme(P.brand, look), F = `"${t.font}", Anton, Impact, sans-serif`;
   await fonts(t.font);
@@ -114,11 +128,14 @@ export async function renderPng(kind, G, P, { size = "post", look = {} } = {}) {
   const qLine = (X, Y, w, rowH) => {
     const n = Math.max(4, D.byQ.h.length, D.byQ.a.length), cw = Math.min(110, (w - 160) / (n + 1));
     const cols = Array.from({ length: n }, (_, i) => qLabel(i + 1)).concat("T");
+    // A finished game shows every quarter, even if the scorer's quarter got set back afterwards.
+    const lastQ = (G.ev || []).reduce((m, e) => Math.max(m, e.q || 1), 0);
+    const shownQ = G.status === "final" ? n : Math.max(G.q || 1, lastQ);
     cols.forEach((q, i) => txt(q, X + 160 + cw * i + cw / 2, Y + rowH * 0.7, rowH * 0.4, t.sub, "center"));
     ["h", "a"].forEach((s, r) => {
       const Yr = Y + (r + 1) * rowH; rect(X, Yr, w, rowH - 4, t.mid);
       txt(G.t[s].short, X + 20, Yr + rowH * 0.68, rowH * 0.5, t.text, "left", 130);
-      cols.forEach((q, i) => txt(i < n ? (i < G.q ? D.byQ[s][i] || 0 : "–") : D[s], X + 160 + cw * i + cw / 2, Yr + rowH * 0.68, rowH * 0.5, i === n ? t.acc : t.text, "center"));
+      cols.forEach((q, i) => txt(i < n ? (i < shownQ ? D.byQ[s][i] || 0 : "–") : D[s], X + 160 + cw * i + cw / 2, Yr + rowH * 0.68, rowH * 0.5, i === n ? t.acc : t.text, "center"));
     });
   };
 
