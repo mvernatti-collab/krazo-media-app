@@ -5,6 +5,10 @@
       "destination": "/crew/index.html"
     },
     {
+      "source": "/watch",
+      "destination": "/watch/index.html"
+    },
+    {
       "source": "/cameras",
       "destination": "/cameras/index.html"
     },

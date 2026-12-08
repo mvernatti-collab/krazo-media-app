@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         home: resolve(__dirname, "index.html"),
         crew: resolve(__dirname, "crew/index.html"),
+        watch: resolve(__dirname, "watch/index.html"),
       },
     },
   },
