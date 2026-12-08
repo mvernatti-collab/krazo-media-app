@@ -274,14 +274,14 @@ export const SPORTS = {
         ],
       },
       sideL: {
-        label: "Left sideline camera", type: "floor", pos: [330, 100], fov: 36,
+        label: "Left sideline camera", type: "floor", half: "L", aimDefault: [320, 330], pos: [330, 100], fov: 36,
         where: "Bleacher-side sideline (same side as Cam 1) at the left 10-foot line. Tripod or handheld.",
         covers: "Your half of the court during play. Your half up to the 3-meter line on the other side during dead balls.",
         framing: "Medium. After two touches, tighten on the front row hitter about to swing.",
         tips: ["Own the dig. If a back row player makes a crazy play, stay tight on them.", "Never miss a ball going out on your half.", "Timeouts: the huddle on your side."],
       },
       sideR: {
-        label: "Right sideline camera", type: "floor", pos: [670, 100], fov: 36,
+        label: "Right sideline camera", type: "floor", half: "R", aimDefault: [680, 330], pos: [670, 100], fov: 36,
         where: "Bleacher-side sideline (same side as Cam 1) at the right 10-foot line. Tripod or handheld.",
         covers: "Your half of the court during play. Your half up to the 3-meter line on the other side during dead balls.",
         framing: "Medium. After two touches, tighten on the front row hitter about to swing.",

@@ -107,6 +107,7 @@ footer{color:var(--mute);text-align:center;font-size:14px;padding:30px 18px}
         <span><i style="background:#2b7de9"></i>Hard cam, floor</span>
         <span><i style="background:#f5a524"></i>Handheld</span>
         <span><i style="background:rgba(255,255,255,.25)"></i>What it sees (tap a camera to hide)</span>
+        <span><i style="background:#ff8a00"></i>Ball (drag it, the cameras follow)</span>
         <span><i style="background:#ffd400;border-radius:2px;height:3px;width:16px"></i>180° line</span>
         <span id="cheerKey" hidden><i style="background:rgba(237,28,36,.45)"></i>Cheer</span>
       </div>
@@ -242,7 +243,27 @@ function paint() {
   if (sp.cheer) $("cheer").innerHTML = [["none", "Not a factor"], ...Object.entries(sp.cheer.zones).map(([k, z]) => [k, z.label])].map(([k, l]) => `<button class="chip ${k === S.cheer ? "on" : ""}" data-cheer="${k}">${esc(l)}</button>`).join(" ");
   $("sits").innerHTML = sp.situations.map((x) => `<button class="chip ${x.id === S.sit ? "on" : ""}" data-sit="${x.id}">${esc(x.label)}</button>`).join(" ");
 
-  // diagram
+  paintDiagram();
+
+  // right now (the rest of paint continues below)
+  paintRest(sp, L, sit, nums);
+}
+
+// Where a camera points: at the ball you dragged (cameras that own one half stay on
+// their half), otherwise the situation's preset aim.
+function aimOf(r, R, sit) {
+  if (S.ball) {
+    const b = S.ball;
+    if (R.half === "L" && b[0] > 500) return R.aimDefault || [320, 324];
+    if (R.half === "R" && b[0] < 500) return R.aimDefault || [680, 324];
+    return b;
+  }
+  return (sit.aim && sit.aim[r]) || R.aimDefault || sit.ball || [500, 324];
+}
+
+function paintDiagram() {
+  const sp = SPORTS[S.sport], L = layout(), sit = sp.situations.find((x) => x.id === S.sit);
+  const nums = {}; L.cams.forEach((r, i) => (nums[r] = i + 1));
   let svg = `<rect width="1000" height="640" fill="#101014"/>
     <rect x="0" y="0" width="1000" height="70" fill="#1b1b22"/><rect x="0" y="574" width="1000" height="66" fill="#1b1b22"/>`;
   svg += venue(sp);
@@ -251,16 +272,20 @@ function paint() {
   if (sp.cheer && S.cheer !== "none") for (const [x, y, w, h] of sp.cheer.zones[S.cheer].rects) svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="rgba(237,28,36,.45)" stroke="#ed1c24" stroke-dasharray="6 4"/><text x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle" fill="#fff" font-family="Barlow Condensed" font-weight="700" font-size="14">CHEER</text>`;
   for (const r of L.cams) {
     if (S.hidden.has(r)) continue;
-    const R = sp.roles[r], p = camPos(r, R), a = (sit.aim && sit.aim[r]) || R.aimDefault || sit.ball || [500, 324];
+    const R = sp.roles[r], p = camPos(r, R), a = aimOf(r, R, sit);
     svg += cone(p, a, R.fov, TYPE[R.type][2]);
   }
-  if (sit.ball) svg += `<circle cx="${sit.ball[0]}" cy="${sit.ball[1]}" r="11" fill="#ff8a00" stroke="#fff" stroke-width="3"/>`;
+  const ball = S.ball || sit.ball || [500, 324];
+  svg += `<g data-ball style="cursor:grab;touch-action:none"><circle cx="${ball[0]}" cy="${ball[1]}" r="30" fill="transparent"/><circle cx="${ball[0]}" cy="${ball[1]}" r="12" fill="#ff8a00" stroke="#fff" stroke-width="3"/></g>`;
   for (const r of L.cams) {
     const R = sp.roles[r], p = camPos(r, R), off = S.hidden.has(r);
     svg += `<g data-cam="${r}" style="cursor:pointer" opacity="${off ? 0.45 : 1}"><circle cx="${p[0]}" cy="${p[1]}" r="20" fill="${TYPE[R.type][2]}" stroke="#fff" stroke-width="3"/>
       <text x="${p[0]}" y="${p[1] + 8}" text-anchor="middle" fill="${R.type === "handheld" ? "#111" : "#fff"}" font-family="Anton" font-size="22">${nums[r]}</text><title>Camera ${nums[r]}: ${esc(R.label)}</title></g>`;
   }
   $("svg").innerHTML = svg;
+}
+
+function paintRest(sp, L, sit, nums) {
 
   // right now
   $("now").innerHTML = L.cams.map((r) => {
@@ -298,14 +323,23 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-sport],[data-count],[data-layout],[data-cheer],[data-sit],[data-cam]");
   if (!t) return;
   const d = t.dataset;
-  if (d.sport) { S.sport = d.sport; S.layout = ""; S.sit = ""; S.hidden.clear(); location.hash = d.sport; readHash(); }
+  if (d.sport) { S.sport = d.sport; S.layout = ""; S.sit = ""; S.ball = null; S.hidden.clear(); location.hash = d.sport; readHash(); }
   if (d.count) { const l = SPORTS[S.sport].layouts[d.count][0]; S.layout = l.id; S.hidden.clear(); }
   if (d.layout) { S.layout = d.layout; S.hidden.clear(); }
   if (d.cheer) S.cheer = d.cheer;
-  if (d.sit) S.sit = d.sit;
+  if (d.sit) { S.sit = d.sit; S.ball = null; }
   if (d.cam) S.hidden.has(d.cam) ? S.hidden.delete(d.cam) : S.hidden.add(d.cam);
   paint();
 });
+// Drag the ball: every camera's view follows it.
+const svgEl = $("svg");
+let dragging = false;
+const toSvg = (e) => { const pt = svgEl.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svgEl.getScreenCTM().inverse()); return [Math.max(20, Math.min(980, Math.round(q.x))), Math.max(80, Math.min(570, Math.round(q.y)))]; };
+svgEl.addEventListener("pointerdown", (e) => { if (!e.target.closest("[data-ball]")) return; dragging = true; svgEl.setPointerCapture(e.pointerId); e.preventDefault(); });
+svgEl.addEventListener("pointermove", (e) => { if (!dragging) return; S.ball = toSvg(e); paintDiagram(); });
+const endDrag = () => { dragging = false; };
+svgEl.addEventListener("pointerup", endDrag); svgEl.addEventListener("pointercancel", endDrag);
+
 readHash(); paint();
 </script>
 </body>
