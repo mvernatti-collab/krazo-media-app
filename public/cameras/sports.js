@@ -380,17 +380,17 @@ export const SPORTS = {
     name: "Wrestling",
     icon: "🤼",
     venue: "Ozark High School gym",
-    intro: "Pick how many mats are running. Rule of 180: cameras on the action stay on the bleacher side of the dashed line.",
+    intro: "Pick how many mats are running. Elevated cameras shoot from the south mezzanine, above the chair-back seats and the table. The north bleachers stay closed for wrestling; fans watch from the mezzanine. Rule of 180: cameras on the action stay on the south side of the dashed line.",
     multiMat: true,
     axis: 330,
-    labels: [["BLEACHERS · CAMERA SIDE", 180, 30], ["HOME", 300, 612], ["TABLE", 500, 612], ["AWAY", 700, 612]],
+    labels: [["SOUTH MEZZANINE · CAMERAS", 830, 30], ["HOME", 300, 612], ["TABLE", 500, 612], ["AWAY", 700, 612]],
     mat: true,
     layouts: {
       2: [
         { id: "2a", name: "Wide + mat-side handheld", why: "Wide shot to live on, handheld for faces and the hand raise.", cams: ["wide", "matA"] },
       ],
       3: [
-        { id: "3a", name: "Wide + two mat-side", why: "Handhelds at the two bleacher-side corners, so one always has the wrestlers' faces.", cams: ["wide", "matA", "matB"] },
+        { id: "3a", name: "Wide + two mat-side", why: "Handhelds at the two table-side (south) corners, so one always has the wrestlers' faces.", cams: ["wide", "matA", "matB"] },
         { id: "3b", name: "Wide, mat-side, benches", why: "Swap a mat camera for coach and bench reactions.", cams: ["wide", "matA", "bench"] },
       ],
       4: [
@@ -399,17 +399,17 @@ export const SPORTS = {
     },
     roles: {
       wide: { label: "Mat camera", type: "elevated", pos: [420, 46], fov: 40,
-        where: "High in the bleachers, centered on the mat.",
+        where: "South mezzanine, centered on the mat.",
         covers: "The whole match. This is the shot the broadcast lives on.",
         framing: "Both wrestlers and the circle's edge closest to them. Tighter when they're in the middle, wider near the edge.",
         tips: ["Wrestlers go out of bounds. Stay wide enough to show the edge.", "Don't zoom on every scramble. Slow and steady.", "Hold for the ref's points signal."] },
       matA: { label: "Mat-side handheld", type: "handheld", pos: [580, 196], fov: 30,
-        where: "Bleacher-side corner of the mat. Kneel outside the boundary.",
+        where: "Table-side (south) corner of the mat. Kneel outside the boundary.",
         covers: "Faces, hand fighting, the turn, the pin. The hand raise.",
         framing: "Medium on both wrestlers. Tight on faces between periods.",
         tips: ["Move around the corner to keep faces, not backs.", "Never step on the mat. The ref will stop the match.", "Hand raise: get it straight on."] },
       matB: { label: "Second mat-side handheld", type: "handheld", pos: [260, 196], fov: 30,
-        where: "The other bleacher-side corner. Both mat cameras stay on Cam 1's side (rule of 180).",
+        where: "The other table-side (south) corner. Both mat cameras stay on Cam 1's side (rule of 180).",
         covers: "Whatever Cam 2 can't see: the other wrestler's face, the ref's call.",
         framing: "Medium on both wrestlers.",
         tips: ["Talk to Cam 2 so you're never both at the same corner.", "Get the ref's signal on near falls."] },
@@ -419,11 +419,11 @@ export const SPORTS = {
         framing: "Medium on the coach or bench. Wide enough for the team score after each match.",
         tips: ["Coaches yelling is great TV.", "Between matches: the next wrestler and the walkout."] },
       wide2: { label: "Mat 2 camera", type: "elevated", pos: [780, 46], fov: 36,
-        where: "High in the bleachers, centered on mat 2.",
+        where: "South mezzanine, centered on mat 2.",
         covers: "Every match on mat 2.",
         framing: "Same as Cam 1, on mat 2.", tips: ["The director cuts between mats. Always have a usable shot."] },
       matB2: { label: "Mat 2 handheld", type: "handheld", pos: [940, 196], fov: 30,
-        where: "Bleacher-side corner of mat 2.",
+        where: "Table-side (south) corner of mat 2.",
         covers: "Faces and hand raises on mat 2.", framing: "Medium on both wrestlers.",
         tips: ["Tell the director when a pin is close. They'll switch mats."] },
     },
@@ -528,26 +528,27 @@ export const SPORTS = {
 // Wrestling with 2, 3 or 4 mats running (tri duals, tournaments). One elevated camera
 // per mat, plus handhelds and a roaming camera that goes where the director calls.
 export function wrestlingMats(n) {
-  const G = { 2: { r: 120, sq: 280, xs: [300, 700] }, 3: { r: 95, sq: 220, xs: [210, 500, 790] }, 4: { r: 80, sq: 186, xs: [158, 386, 614, 842] } }[n];
+  const G = { 2: { r: 120, sq: 280, xs: [360, 640] }, 3: { r: 95, sq: 220, xs: [210, 500, 790] }, 4: { r: 80, sq: 186, xs: [158, 386, 614, 842] } }[n];
   const cy = 330, roles = {};
   G.xs.forEach((x, i) => {
     const m = i + 1, mat = [x, cy];
     roles["w" + m] = {
       label: `Mat ${m} camera`, type: "elevated", pos: [x, 46], fov: n > 2 ? 30 : 36, mat, matR: G.r,
-      where: `High in the bleachers, centered on mat ${m}.`, covers: `Every match on mat ${m}.`,
+      where: `South mezzanine, centered on mat ${m}.`, covers: `Every match on mat ${m}.`,
       framing: "Both wrestlers and the edge of the circle closest to them.",
       tips: ["The director cuts between mats. Always have a usable shot.", "Pin or near fall coming? Say it on headset so the director can switch to you."],
     };
     roles["h" + m] = {
-      label: `Mat ${m} handheld`, type: "handheld", pos: [x + G.sq / 2 - 14, cy - G.sq / 2 - 10], fov: 30, mat, matR: G.r,
-      where: `Bleacher-side corner of mat ${m}. Kneel outside the boundary.`, covers: `Faces, near falls and hand raises on mat ${m}.`,
+      label: `Mat ${m} handheld`, type: "handheld", fov: 30, mat, matR: G.r,
+      pos: n === 2 ? [x + (m === 1 ? -70 : 70), cy - G.sq / 2 - 12] : [x + G.sq / 2 - 14, cy - G.sq / 2 - 10],
+      where: n === 2 ? `South (table-side) edge of mat ${m}, on its outer half. The mats touch, so stay off the seam between them, and the opponents' bench is at the end, so don't work around that corner.` : `Table-side (south) corner of mat ${m}. Kneel outside the boundary.`, covers: `Faces, near falls and hand raises on mat ${m}.`,
       framing: "Medium on both wrestlers. Tight on faces between periods.",
       tips: ["Never step on the mat.", "Get the hand raise straight on."],
     };
   });
   roles.roam = {
     label: "Roaming handheld", type: "handheld", pos: [n === 3 ? 355 : 500, 100], fov: 30,
-    where: "Bleacher side, between the mats. Goes to whichever mat the director calls.",
+    where: "Floor on the south (table) side, between the mats. Goes to whichever mat the director calls.",
     covers: "Pins, ranked wrestlers, Ozark's biggest matches, hand raises, coaches.",
     framing: "Medium on both wrestlers; tight on the hand raise.",
     tips: ["Move with the director's call, but never cross the 180 line.", "Stay off every mat and out of the officials' way."],
@@ -583,7 +584,14 @@ export function wrestlingMats(n) {
   }[n];
   const onMat = (b, R) => R.mat && Math.hypot(b[0] - R.mat[0], b[1] - R.mat[1]) <= R.matR + 30;
   const matOf = (b) => G.xs.reduce((best, x, i) => (Math.abs(b[0] - x) < Math.abs(b[0] - G.xs[best]) ? i : best), 0) + 1;
+  // Two mats touching: table and camera mezzanine on the south side, Ozark's bench along the north side,
+  // and the opponents sit at the two ends.
+  const two = n === 2 ? {
+    labels: [["SOUTH MEZZANINE · CAMERAS", 830, 30], ["NORTH · BLEACHERS CLOSED · FANS IN THE MEZZANINE", 500, 630]],
+    benches: [[420, 94, 160, 24, "TABLE"], [220, 576, 560, 24, "OZARK BENCH"], [150, 210, 30, 240, "OPPONENT"], [820, 210, 30, 240, "OPPONENT"]],
+  } : { labels: [] };
   return {
+    ...two,
     mats: G.xs.map((x) => ({ x, y: cy, r: G.r, sq: G.sq })),
     roles, layouts: L,
     situations: [
@@ -595,7 +603,7 @@ export function wrestlingMats(n) {
     nowFor(b, sitId, dragged) {
       const m = matOf(b), o = {};
       if (sitId === "all" && !dragged) {
-        for (const k of Object.keys(roles)) o[k] = k === "roam" ? "Bleacher side between mats. Wait for the director's call." : k[0] === "w" ? "Hold your mat. Both wrestlers, edge of the circle." : "Faces on your mat.";
+        for (const k of Object.keys(roles)) o[k] = k === "roam" ? "South side between the mats. Wait for the director's call." : k[0] === "w" ? "Hold your mat. Both wrestlers, edge of the circle." : "Faces on your mat.";
         return o;
       }
       for (const [k, R] of Object.entries(roles)) {
@@ -612,6 +620,7 @@ export function wrestlingMats(n) {
       ["Match ends", "{roam} or that mat's handheld", "The hand raise", "Wides hold their mats"],
     ],
     situ: [
+      ...(n === 2 ? [["Benches", "The table is on the south side under the camera mezzanine. Ozark's bench runs along the north side, across from the cameras, so the wides get our reactions in the background. The mats touch, and opponents sit at the two ends: handhelds work the south (table-side) edge, off the seam and away from the ends."]] : []),
       ["Two big moments at once", "Stay on the one involving Ozark. Replay the other if anyone recorded it."],
       ["Between rounds", "Wides reset on their mats. The roaming camera gets the next Ozark wrestler warming up."],
     ],
