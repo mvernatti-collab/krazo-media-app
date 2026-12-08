@@ -60,6 +60,9 @@ main{position:relative;overflow:hidden;background:#111114;display:flex;flex-dire
 #sel{position:absolute;border:2px solid var(--sel);pointer-events:none;display:none}
 #sel .hd{position:absolute;width:22px;height:22px;background:#fff;border:3px solid var(--sel);border-radius:5px;pointer-events:auto;touch-action:none}
 #guides i{position:absolute;background:#ff3cac}
+#snapBtn.on{background:#ff3cac;border-color:#ff3cac;color:#fff}
+#snapHint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;font:600 12px Inter,system-ui,sans-serif;padding:6px 12px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .15s}
+#snapHint.show{opacity:1}
 .safe{position:absolute;border:2px dashed #ffffff22;pointer-events:none;display:none}
 .props .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:7px}
 .props label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
@@ -90,6 +93,7 @@ main{position:relative;overflow:hidden;background:#111114;display:flex;flex-dire
   <div class="tabs" id="gtabs"></div>
   <div class="sp"></div>
   <span class="dirty" id="dirty"></span>
+  <button id="snapBtn" title="Snap to edges, centres and the safe area. Hold Cmd/Ctrl (or Alt) while dragging to move freely.">🧲 Snap</button>
   <button id="undo" title="Undo (Ctrl/Cmd+Z)">↶</button><button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷</button>
   <button id="play" title="Play the graphic coming in and out">▶ Play</button>
   <button id="save" class="red">Save</button>
@@ -198,18 +202,50 @@ function light() { render(); hits(); placeSel(); const dj = JSON.stringify(D); $
 // ---------- dragging ----------
 const pt = (ev) => { const r = $("vp").getBoundingClientRect(); return { x: (ev.clientX - r.left - OX) / K, y: (ev.clientY - r.top - OY) / K }; };
 let drag = null;
-const SNAP = 8;
-function snapMove(dx, dy) {
-  // snap the selection's edges and centre to the stage centre, the safe area and other elements
-  const b = drag.box, nx = b.x + dx, ny = b.y + dy;
+// Snapping: edges and centres of other elements, the stage centre and the safe area.
+// On by default (🧲 Snap in the header). Hold Cmd/Ctrl (or Alt) while dragging to move freely.
+const SNAP = 8; // screen pixels
+let SNAP_ON = (() => { try { return localStorage.getItem("krazo-design-snap") !== "off"; } catch { return true; } })();
+const snapFree = (ev) => !SNAP_ON || ev.metaKey || ev.ctrlKey || ev.altKey;
+function snapTargets() {
   const xs = [0, 960, 1920, 96, 1824], ys = [0, 540, 1080, 54, 1026];
   els().forEach((e) => { if (sel.includes(e.id) || e.hide) return; xs.push(e.x, e.x + e.w, e.x + e.w / 2); ys.push(e.y, e.y + e.h, e.y + e.h / 2); });
-  let bx = null, by = null, gx = null, gy = null;
-  for (const [off, k] of [[0, "l"], [b.w / 2, "c"], [b.w, "r"]]) for (const x of xs) { const d = x - (nx + off); if (Math.abs(d) < SNAP / K * 0.5 + 2 && (bx === null || Math.abs(d) < Math.abs(bx))) { bx = d; gx = x; } }
-  for (const [off] of [[0], [b.h / 2], [b.h]]) for (const y of ys) { const d = y - (ny + off); if (Math.abs(d) < SNAP / K * 0.5 + 2 && (by === null || Math.abs(d) < Math.abs(by))) { by = d; gy = y; } }
-  $("guides").innerHTML = (gx !== null ? `<i style="left:${gx - 1}px;top:0;width:${Math.max(2, 2 / K)}px;height:1080px"></i>` : "") + (gy !== null ? `<i style="top:${gy - 1}px;left:0;height:${Math.max(2, 2 / K)}px;width:1920px"></i>` : "");
-  return { dx: dx + (bx || 0), dy: dy + (by || 0) };
+  return { xs, ys };
 }
+// nearest target within reach of any of the given positions: returns [shift, line] or [0, null]
+function nearest(vals, targets) {
+  const reach = SNAP / K; let best = null, line = null;
+  for (const v of vals) for (const t of targets) { const d = t - v; if (Math.abs(d) <= reach && (best === null || Math.abs(d) < Math.abs(best))) { best = d; line = t; } }
+  return [best || 0, line];
+}
+function guides(gx, gy) {
+  const t = Math.max(2, 2 / K);
+  $("guides").innerHTML = (gx !== null ? `<i style="left:${gx - t / 2}px;top:0;width:${t}px;height:1080px"></i>` : "") + (gy !== null ? `<i style="top:${gy - t / 2}px;left:0;height:${t}px;width:1920px"></i>` : "");
+}
+function snapMove(dx, dy) {
+  const b = drag.box, nx = b.x + dx, ny = b.y + dy, T = drag.T || (drag.T = snapTargets());
+  const [sx, gx] = nearest([nx, nx + b.w / 2, nx + b.w], T.xs);
+  const [sy, gy] = nearest([ny, ny + b.h / 2, ny + b.h], T.ys);
+  guides(gx, gy);
+  return { dx: dx + sx, dy: dy + sy };
+}
+// resizing: snap only the edges being dragged
+function snapResize(r, d) {
+  const T = drag.T || (drag.T = snapTargets());
+  let gx = null, gy = null;
+  if (d.includes("e")) { const [s, g] = nearest([r.x + r.w], T.xs); r.w += s; gx = g; }
+  if (d.includes("w")) { const [s, g] = nearest([r.x], T.xs); r.x += s; r.w -= s; gx = g; }
+  if (d.includes("s")) { const [s, g] = nearest([r.y + r.h], T.ys); r.h += s; gy = g; }
+  if (d.includes("n")) { const [s, g] = nearest([r.y], T.ys); r.y += s; r.h -= s; gy = g; }
+  guides(gx, gy);
+  return r;
+}
+function snapHint(free) {
+  const h = $("snapHint"); if (!h) return;
+  h.textContent = SNAP_ON ? (free ? "Snap off while you hold the key" : "Hold ⌘ / Ctrl to move freely") : "Snap is off";
+  h.classList.toggle("show", !!drag);
+}
+function paintSnapBtn() { const b = $("snapBtn"); if (b) { b.classList.toggle("on", SNAP_ON); b.textContent = SNAP_ON ? "🧲 Snap" : "🧲 Snap off"; } }
 $("vp").addEventListener("pointerdown", (ev) => {
   closeMenu();
   const rz = ev.target.closest("[data-rz]");
@@ -235,7 +271,10 @@ $("vp").addEventListener("pointermove", (ev) => {
   if (!drag) return;
   const p = pt(ev), dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
   if (drag.mode === "mv") {
-    const s = ev.altKey ? { dx, dy } : snapMove(dx, dy);
+    const free = snapFree(ev);
+    const s = free ? { dx, dy } : snapMove(dx, dy);
+    if (free) $("guides").innerHTML = "";
+    snapHint(free);
     drag.o.forEach((o) => { const e = byId(o.id); e.x = Math.round(o.x + s.dx); e.y = Math.round(o.y + s.dy); });
   } else {
     const e = byId(sel[0]), o = drag.o, d = drag.d;
@@ -244,12 +283,16 @@ $("vp").addEventListener("pointermove", (ev) => {
     if (d.includes("s")) h = Math.max(4, o.h + dy);
     if (d.includes("w")) { w = Math.max(4, o.w - dx); x = o.x + o.w - w; }
     if (d.includes("n")) { h = Math.max(4, o.h - dy); y = o.y + o.h - h; }
+    const free = snapFree(ev);
+    if (!free && !(ev.shiftKey && e.t === "img")) ({ x, y, w, h } = snapResize({ x, y, w, h }, d)); else $("guides").innerHTML = "";
+    snapHint(free);
     if (ev.shiftKey && e.t === "img") { const r = o.w / o.h; if (w / h > r) w = h * r; else h = w / r; }
+    w = Math.max(4, w); h = Math.max(4, h);
     Object.assign(e, { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
   }
   light(); propsXY();
 });
-const endDrag = () => { if (!drag) return; drag = null; $("guides").innerHTML = ""; if (HIST.length && HIST[HIST.length - 1] === JSON.stringify(D)) HIST.pop(); paint(); };
+const endDrag = () => { if (!drag) return; drag = null; snapHint(false); $("guides").innerHTML = ""; if (HIST.length && HIST[HIST.length - 1] === JSON.stringify(D)) HIST.pop(); paint(); };
 $("vp").addEventListener("pointerup", endDrag); $("vp").addEventListener("pointercancel", endDrag);
 
 // ---------- keys ----------
@@ -519,6 +562,9 @@ async function saveCopy() {
 }
 $("save").onclick = save;
 $("undo").onclick = undo; $("redo").onclick = redo;
+$("snapBtn").onclick = () => { SNAP_ON = !SNAP_ON; try { localStorage.setItem("krazo-design-snap", SNAP_ON ? "on" : "off"); } catch {} paintSnapBtn(); };
+document.body.insertAdjacentHTML("beforeend", '<div id="snapHint"></div>');
+paintSnapBtn();
 $("name").oninput = () => { D.name = $("name").value; light(); };
 $("samp").onchange = () => paint(true);
 $("bgSel").onchange = () => { $("board").className = $("bgSel").value; };
