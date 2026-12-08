@@ -107,6 +107,7 @@ footer{color:var(--mute);text-align:center;font-size:14px;padding:30px 18px}
         <span><i style="background:#2b7de9"></i>Hard cam, floor</span>
         <span><i style="background:#f5a524"></i>Handheld</span>
         <span><i style="background:rgba(255,255,255,.25)"></i>What it sees (tap a camera to hide)</span>
+        <span><i style="background:#ffd400;border-radius:2px;height:3px;width:16px"></i>180° line</span>
         <span id="cheerKey" hidden><i style="background:rgba(237,28,36,.45)"></i>Cheer</span>
       </div>
     </div>
@@ -117,6 +118,7 @@ footer{color:var(--mute);text-align:center;font-size:14px;padding:30px 18px}
     <h2>The basics</h2>
     <div class="notes">
       <p><b>How the broadcast works:</b> every camera feeds the switcher. The director calls shots on headset and the TD switches. Your feed is always in front of the director, even when you're not live, so always have a usable shot.</p>
+      <p><b>Rule of 180:</b> picture a line down the middle of the court (or field), end to end, shown as the yellow dashed line. Every camera shooting the action stays on the bleacher side of it, so left stays left and the ball never flips direction when the director cuts. Baseline cameras sit at the ends of the line: stand just on the bleacher side of the basket. Bench and crowd reaction shots are the only exception.</p>
       <p><b>Hard cam</b> means on a tripod. <b>Handheld</b> means on your shoulder, a monopod or a gimbal.</p>
       <p><b>Before warmups:</b> headset on, check in with the director, white balance, focus, and a test shot of your position. Tell the director what you can't see.</p>
       <p><b>When you're live,</b> don't zoom in and out or reframe. If you need a big move, ask the director to get off you first.</p>
@@ -163,7 +165,7 @@ function readHash() {
   if (SPORTS[sp]) S.sport = sp;
   const L = allLayouts(); S.layout = L.find((l) => l.id === lay) ? lay : (L.find((l) => l.id === "3a") || L[0]).id;
   const sport = SPORTS[S.sport];
-  S.cheer = sport.cheer && ch && (ch === "none" || sport.cheer.zones[ch]) ? ch : "none";
+  S.cheer = sport.cheer && ch && (ch === "none" || sport.cheer.zones[ch]) ? ch : (sport.cheer && sport.cheer.default) || "none";
   S.sit = sport.situations.find((x) => x.id === sit) ? sit : sport.situations[0].id;
 }
 const writeHash = () => history.replaceState(null, "", `#${S.sport}/${S.layout}/${S.cheer}/${S.sit}`);
@@ -218,9 +220,7 @@ function venue(sp) {
 }
 
 // ---------- cameras ----------
-function camPos(role, R) {
-  return S.sport === "basketball" && S.cheer === "baseline" && R.corner ? R.corner : R.pos;
-}
+function camPos(role, R) { return R.pos; }
 function cone(p, a, fov, color) {
   const dx = a[0] - p[0], dy = a[1] - p[1], d = Math.hypot(dx, dy) * 1.08 || 1, ang = Math.atan2(dy, dx), h = (fov / 2) * Math.PI / 180;
   const pt = (t) => [p[0] + Math.cos(t) * d, p[1] + Math.sin(t) * d];
@@ -247,6 +247,7 @@ function paint() {
     <rect x="0" y="0" width="1000" height="70" fill="#1b1b22"/><rect x="0" y="574" width="1000" height="66" fill="#1b1b22"/>`;
   svg += venue(sp);
   for (const [t, x, y] of sp.labels) svg += `<text x="${x}" y="${y}" text-anchor="middle" fill="rgba(255,255,255,.45)" font-family="Barlow Condensed" font-weight="700" font-size="18" letter-spacing="2">${t}</text>`;
+  if (sp.axis) svg += `<line x1="0" y1="${sp.axis}" x2="1000" y2="${sp.axis}" stroke="#ffd400" stroke-width="2.5" stroke-dasharray="14 10" opacity=".8"/><text x="500" y="${sp.axis + 22}" text-anchor="middle" fill="#ffd400" font-family="Barlow Condensed" font-weight="700" font-size="16" letter-spacing="1">180° LINE · CAMERAS STAY ABOVE</text>`;
   if (sp.cheer && S.cheer !== "none") for (const [x, y, w, h] of sp.cheer.zones[S.cheer].rects) svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="rgba(237,28,36,.45)" stroke="#ed1c24" stroke-dasharray="6 4"/><text x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle" fill="#fff" font-family="Barlow Condensed" font-weight="700" font-size="14">CHEER</text>`;
   for (const r of L.cams) {
     if (S.hidden.has(r)) continue;
@@ -275,7 +276,7 @@ function paint() {
   $("cams").innerHTML = L.cams.map((r) => {
     const R = sp.roles[r], t = TYPE[R.type];
     const ct = sp.cheer && S.cheer !== "none" && sp.cheer.byZone[S.cheer][r];
-    const where = S.sport === "basketball" && S.cheer === "baseline" && R.corner ? R.where + " With cheer on the baselines, work from the corner." : R.where;
+    const where = R.where;
     return `<div class="cam"><div class="hd"><div class="num ${t[0]}">${nums[r]}</div><div><b>${esc(R.label)}</b><i>${t[1]}</i></div></div>
       <p><em>Where</em>${esc(where)}</p><p><em>Covers</em>${esc(R.covers)}</p><p><em>Framing</em>${esc(R.framing)}</p>
       <ul>${R.tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
