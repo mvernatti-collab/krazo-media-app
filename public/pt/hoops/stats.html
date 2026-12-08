@@ -89,10 +89,11 @@ function boxView(id) {
   d.style.maxWidth = "min(1100px,96vw)";
   d.innerHTML = `<div class="row"><div class="H" style="font-size:26px;flex:1">${esc(G.t.h.name)} ${D.h} – ${D.a} ${esc(G.t.a.name)}</div><button class="ghost" id="x">Close</button></div>
     <p class="sub">${esc(G.date || "")} · ${esc(G.level)} · ${Array.from({ length: Math.max(4, G.q) }, (_, i) => `${qLabel(i + 1)} ${D.byQ.h[i] || 0}-${D.byQ.a[i] || 0}`).join(" · ")}</p>
-    <div class="row"><button id="csvG">Box score CSV</button><select id="pz"><option value="post">1080×1350 post</option><option value="wide">1920×1080</option><option value="sq">1080×1080</option></select>${[["final", "Final PNG"], ["half", "Stat line PNG"], ["box", "Box score PNG"], ["lead", "Top performers PNG"]].map(([k, l]) => `<button data-png="${k}">${l}</button>`).join("")}</div>
+    <div class="row"><button id="csvG">Box score CSV</button><select id="pz"><option value="post">1080×1350 post</option><option value="wide">1920×1080</option><option value="sq">1080×1080</option></select>${[["final", "Final PNG"], ["half", "Stat line PNG"], ["box", "Box score PNG"], ["lead", "Top performers PNG"]].map(([k, l]) => `<button data-png="${k}">${l}</button>`).join("")}<button class="ghost" id="pngW">✎ Wording</button></div>
     ${tbl("h")}${tbl("a")}`;
   d.showModal(); $("x").onclick = () => d.close();
   $("csvG").onclick = () => download(`${G.date || "game"}-${G.t.h.short}-vs-${G.t.a.short}.csv`, gameCsv(G));
+  $("pngW").onclick = async () => { const { editWording } = await import("/pt/hoops/png.js"); const np = await editWording(G, P, "final"); if (np) { P.brand = np.brand; toast("Wording saved"); } };
   d.querySelectorAll("[data-png]").forEach((b) => (b.onclick = async () => { const { exportPng } = await import("/pt/hoops/png.js"); try { await exportPng(b.dataset.png, G, P, { size: $("pz").value }); } catch (e) { alert("Couldn't make the image: " + e.message); } }));
 }
 $("tabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); for (const t of ["players", "games", "team"]) $("t-" + t).style.display = t === b.dataset.t ? "block" : "none"; };
