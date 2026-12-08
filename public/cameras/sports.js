@@ -538,9 +538,10 @@ export function wrestlingMats(n) {
       framing: "Both wrestlers and the edge of the circle closest to them.",
       tips: ["The director cuts between mats. Always have a usable shot.", "Pin or near fall coming? Say it on headset so the director can switch to you."],
     };
+    const inside = n === 2 ? (m === 1 ? 1 : -1) : 1;
     roles["h" + m] = {
-      label: `Mat ${m} handheld`, type: "handheld", pos: [x + G.sq / 2 - 14, cy - G.sq / 2 - 10], fov: 30, mat, matR: G.r,
-      where: `Bleacher-side corner of mat ${m}. Kneel outside the boundary.`, covers: `Faces, near falls and hand raises on mat ${m}.`,
+      label: `Mat ${m} handheld`, type: "handheld", pos: [x + inside * (G.sq / 2 - 14), cy - G.sq / 2 - 10], fov: 30, mat, matR: G.r,
+      where: n === 2 ? `Bleacher-side inside corner of mat ${m}, between the mats. The opponents' bench is at the far end, so don't work that corner.` : `Bleacher-side corner of mat ${m}. Kneel outside the boundary.`, covers: `Faces, near falls and hand raises on mat ${m}.`,
       framing: "Medium on both wrestlers. Tight on faces between periods.",
       tips: ["Never step on the mat.", "Get the hand raise straight on."],
     };
@@ -583,7 +584,14 @@ export function wrestlingMats(n) {
   }[n];
   const onMat = (b, R) => R.mat && Math.hypot(b[0] - R.mat[0], b[1] - R.mat[1]) <= R.matR + 30;
   const matOf = (b) => G.xs.reduce((best, x, i) => (Math.abs(b[0] - x) < Math.abs(b[0] - G.xs[best]) ? i : best), 0) + 1;
+  // Two mats side by side: Ozark's bench runs along the long side (across from the bleachers),
+  // and the opponents sit at the two ends.
+  const two = n === 2 ? {
+    labels: [["BLEACHERS · CAMERA SIDE", 180, 30]],
+    benches: [[150, 580, 700, 26, "OZARK BENCH"], [64, 210, 30, 240, "OPPONENT"], [906, 210, 30, 240, "OPPONENT"]],
+  } : {};
   return {
+    ...two,
     mats: G.xs.map((x) => ({ x, y: cy, r: G.r, sq: G.sq })),
     roles, layouts: L,
     situations: [
@@ -612,6 +620,7 @@ export function wrestlingMats(n) {
       ["Match ends", "{roam} or that mat's handheld", "The hand raise", "Wides hold their mats"],
     ],
     situ: [
+      ...(n === 2 ? [["Benches", "Ozark's bench runs along the long side across from the cameras, so the wides get our reactions in the background. Opponents sit at the ends of the mats: handhelds stay on the inside corners and out of their way."]] : []),
       ["Two big moments at once", "Stay on the one involving Ozark. Replay the other if anyone recorded it."],
       ["Between rounds", "Wides reset on their mats. The roaming camera gets the next Ozark wrestler warming up."],
     ],

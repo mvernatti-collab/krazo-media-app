@@ -286,6 +286,10 @@ function paintDiagram() {
   let svg = `<rect width="1000" height="640" fill="#101014"/>
     <rect x="0" y="0" width="1000" height="70" fill="#1b1b22"/><rect x="0" y="574" width="1000" height="66" fill="#1b1b22"/>`;
   svg += venue(sp);
+  for (const [x, y, w, h, t] of sp.benches || []) {
+    const v = h > w;
+    svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.4)" stroke-dasharray="5 4"/><text x="${x + w / 2}" y="${y + h / 2 + 6}" text-anchor="middle" ${v ? `transform="rotate(-90 ${x + w / 2} ${y + h / 2})"` : ""} fill="rgba(255,255,255,.75)" font-family="Barlow Condensed" font-weight="700" font-size="17" letter-spacing="2">${t}</text>`;
+  }
   for (const [t, x, y] of sp.labels) svg += `<text x="${x}" y="${y}" text-anchor="middle" fill="rgba(255,255,255,.45)" font-family="Barlow Condensed" font-weight="700" font-size="18" letter-spacing="2">${t}</text>`;
   if (sp.axis) svg += `<line x1="0" y1="${sp.axis}" x2="1000" y2="${sp.axis}" stroke="#ffd400" stroke-width="2.5" stroke-dasharray="14 10" opacity=".8"/><text x="68" y="${sp.axis - 8}" text-anchor="start" fill="#ffd400" font-family="Barlow Condensed" font-weight="700" font-size="16" letter-spacing="1">180° LINE · CAMERAS STAY ABOVE</text>`;
   if (sp.cheer && S.cheer !== "none") for (const [x, y, w, h] of sp.cheer.zones[S.cheer].rects) svg += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="rgba(237,28,36,.45)" stroke="#ed1c24" stroke-dasharray="6 4"/><text x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle" fill="#fff" font-family="Barlow Condensed" font-weight="700" font-size="14">CHEER</text>`;
