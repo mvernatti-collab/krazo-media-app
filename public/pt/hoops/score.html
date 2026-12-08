@@ -838,6 +838,7 @@ function editEv(i) {
       <div class="mv"><button id="eUp" ${idx === 0 ? "disabled" : ""}>▲ Earlier</button><div class="mvl">${near.map((x) => `<div class="${x.i === i ? "me" : ""}">${esc(evText(G, x))}</div>`).join("")}</div><button id="eDn" ${idx === G.ev.length - 1 ? "disabled" : ""}>▼ Later</button></div>
       ${team ? `<label class="f" style="margin-top:12px">Credit to<select id="eWho">${["h", "a"].map((s) => `<optgroup label="${esc(G.t[s].name)}">${orderRoster(s).map((x) => `<option value="${s}:${x.id}" ${e.s === s && e.p === x.id ? "selected" : ""}>#${esc(x.n)} ${esc(playerName(x))}</option>`).join("")}<option value="${s}:" ${e.s === s && !e.p ? "selected" : ""}>${esc(G.t[s].name)} (team)</option></optgroup>`).join("")}</select></label>
         <label class="f" style="margin-top:8px">Play<select id="eKind">${KIND_GROUPS.map(([g, ks]) => `<optgroup label="${g}">${ks.map((k) => `<option value="${k}" ${e.k === k ? "selected" : ""}>${EVK[k].l}</option>`).join("")}</optgroup>`).join("")}</select></label>` : ""}
+      <label class="f" style="margin-top:8px">Quarter<select id="eQ">${Array.from({ length: Math.max(4, G.q, e.q) }, (_, k) => `<option value="${k + 1}" ${e.q === k + 1 ? "selected" : ""}>${qLong(k + 1)}</option>`).join("")}</select></label>
       <div class="row" style="margin-top:12px"><button class="red" id="eDel">Delete this play</button></div>`;
     $("eX").onclick = () => d.close();
     $("eUp").onclick = () => change(() => { const j = G.ev.findIndex((x) => x.i === i); if (j > 0) [G.ev[j - 1], G.ev[j]] = [G.ev[j], G.ev[j - 1]]; }, { keepSel: true }) || draw();
@@ -846,6 +847,8 @@ function editEv(i) {
       $("eWho").onchange = () => { const [s, pid] = $("eWho").value.split(":"); change(() => { const x = G.ev.find((y) => y.i === i); if (x) { x.s = s; x.p = pid || ""; } }, { keepSel: true }); draw(); toast("Updated", 900); };
       $("eKind").onchange = () => { const k = $("eKind").value; change(() => { const x = G.ev.find((y) => y.i === i); if (x) x.k = k; }, { keepSel: true }); draw(); toast("Updated", 900); };
     }
+    // Fix plays logged in the wrong quarter (only the quarter-by-quarter line and per-quarter stats use it).
+    $("eQ").onchange = () => { const q = +$("eQ").value; change(() => { const x = G.ev.find((y) => y.i === i); if (x) x.q = q; }, { keepSel: true }); draw(); toast("Moved to " + qLabel(q), 900); };
     $("eDel").onclick = () => { d.close(); change(() => (G.ev = G.ev.filter((x) => x.i !== i))); toast("Deleted"); };
   };
   draw(); if (!d.open) d.showModal();
