@@ -71,7 +71,7 @@
   </section>
   <section id="t-opps" style="display:none">
     <p class="sub">Opponents you've played or will play: logo, color and roster. A game copies them when it starts.</p>
-    <div class="row" style="margin-bottom:10px"><button id="opNew" class="red">Add opponent</button><button id="msImp2">⬇ Logos from MSHSAA</button></div>
+    <div class="row" style="margin-bottom:10px"><button id="opNew" class="red">Add opponent</button><button id="msImp2">⬇ Opponents + logos</button></div>
     <div class="grid2" id="opList"></div>
   </section>
   <section id="t-brand" style="display:none">
@@ -381,22 +381,52 @@ function logoColor(src) {
     }; im.onerror = () => done(""); im.src = src;
   });
 }
+// MSHSAA blocks our server, so logos are looked up from the browser through the /prx/mshsaa
+// pass-through (same site, so the page can read it). Anything that fails just leaves the logo blank.
+const msNorm = (s) => String(s || "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z]/g, "");
+const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+async function msSchoolIds() {
+  const html = await withTimeout(fetch(`/prx/mshsaa/MySchool/Schedule.aspx?s=154&alg=${MS_ALG()}`).then((r) => (r.ok ? r.text() : Promise.reject(r.status))), 9000);
+  const ids = new Map();
+  for (const m of html.matchAll(/Schedule\.aspx\?s=(\d+)&(?:amp;)?alg=\d+[^"]*"[^>]*>\s*([^<]+?)\s*</g)) if (m[1] !== "154") ids.set(msNorm(m[2]), +m[1]);
+  return ids.size ? ids : null;
+}
+const idFor = (ids, name) => { if (!ids) return null; const n = msNorm(name); if (ids.has(n)) return ids.get(n); for (const [k, v] of ids) if (k && (n.startsWith(k) || k.startsWith(n))) return v; return null; };
+const blobToData = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+async function msLogo(school) {
+  try { const r = await withTimeout(fetch(`/api/mshsaa?alg=${MS_ALG()}&school=${school}`), 9000); if (r.ok) { const j = await r.json(); if (j.logo) return j.logo; } } catch {}
+  try {
+    const html = await withTimeout(fetch(`/prx/mshsaa/MySchool/Rosters.aspx?s=${school}&alg=${MS_ALG()}`).then((r) => (r.ok ? r.text() : Promise.reject(r.status))), 9000);
+    const lp = (html.match(/Resources\/UploadedFiles\/Logos\/[^"' )]+/i) || [])[0]; if (!lp) return "";
+    for (const u of [lp.replace(/-\d+x\d+(\.\w+)$/, "$1"), lp]) {
+      try { const r = await withTimeout(fetch("/prx/mshsaa/" + u), 9000); const b = r.ok && (await r.blob()); if (b && b.size > 300 && /^image\//.test(b.type)) return await blobToData(b); } catch {}
+    }
+  } catch {}
+  return "";
+}
 async function msImport(onlyOpps) {
   const d = $("dlg");
-  d.innerHTML = `<div class="H" style="font-size:26px">Import from MSHSAA</div><p class="sub" id="msSt">Loading ${esc(PROGS[p].label.toLowerCase())} from MSHSAA…</p>`; d.showModal();
-  let games, logosOk = true, source = "MSHSAA";
-  try { const r = await fetch("/api/mshsaa?alg=" + MS_ALG()); if (!r.ok) throw new Error(r.status); const j = await r.json(); games = j.games || []; logosOk = j.logos !== false; source = j.source || source; }
-  catch (err) { $("msSt").textContent = "Couldn't reach MSHSAA right now. Try again in a minute."; d.insertAdjacentHTML("beforeend", '<div class="row"><div class="sp"></div><button class="ghost" id="msX">Close</button></div>'); $("msX").onclick = () => d.close(); return; }
+  d.innerHTML = `<div class="H" style="font-size:26px">Import schedule</div><p class="sub" id="msSt">Loading ${esc(PROGS[p].label.toLowerCase())}…</p>`; d.showModal();
+  let games, source = "MSHSAA";
+  const idsP = msSchoolIds().catch(() => null);
+  try { const r = await fetch("/api/mshsaa?alg=" + MS_ALG()); if (!r.ok) throw new Error(r.status); const j = await r.json(); games = j.games || []; source = j.source || source; }
+  catch (err) { $("msSt").textContent = "Couldn't load the schedule right now. Try again in a minute."; d.insertAdjacentHTML("beforeend", '<div class="row"><div class="sp"></div><button class="ghost" id="msX">Close</button></div>'); $("msX").onclick = () => d.close(); return; }
+  const ids = await idsP;
+  for (const g of games) if (!g.school && !g.tournament) g.school = idFor(ids, g.opp);
+  const logosOk = games.some((g) => g.school);
   const today = new Date().toISOString().slice(0, 10);
   const have = (g) => P.schedule.some((x) => x.date === g.date && (x.oppKey === msKeyOf(P, g) || slug(x.opp) === slug(g.opp)));
   const rows = games.filter((g) => !g.played && g.date >= today);
-  const opps = [...new Map(games.filter((g) => g.school).map((g) => [g.school, g])).values()];
+  // Every real opponent: from the games, plus games already on our schedule that never got one.
+  const fromSched = P.schedule.filter((x) => !x.oppKey && x.opp && !/tournament|classic|invitational|hoopfest|jamboree|showcase|blue & gold/i.test(x.opp + " " + (x.title || ""))).map((x) => ({ opp: x.opp, school: idFor(ids, x.opp) }));
+  const opps = [...new Map([...games.filter((g) => !g.tournament), ...fromSched].map((g) => [msNorm(g.opp), g])).values()];
   const site = { H: "Home", A: "Away", N: "Neutral" };
-  d.innerHTML = `<div class="H" style="font-size:26px">Import from MSHSAA</div><p class="muted" style="margin:2px 0 0">Schedule from ${esc(source)}</p>
+  d.innerHTML = `<div class="H" style="font-size:26px">Import schedule</div><p class="muted" style="margin:2px 0 0">Games from ${esc(source)}${logosOk ? " · logos from MSHSAA" : ""}</p>
     ${onlyOpps ? "" : `<div class="lbl" style="margin-top:8px">Games (varsity, not played yet)</div>
-    <div style="max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:10px">${rows.map((g, i) => { const h = have(g); return `<label class="row" style="padding:7px 10px;border-bottom:1px solid var(--line);gap:10px;align-items:center"><input type="checkbox" data-gi="${i}" ${h || g.tournament ? "" : "checked"} ${h ? "disabled" : ""}><span style="width:92px">${esc(new Date(g.date + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}</span><span style="width:70px">${g.time ? fmtT(g.time) : "TBA"}</span><span style="width:60px">${site[g.site]}</span><span style="flex:1">${esc(g.opp)}${g.tournament ? ' <span class="muted">(tournament: add its games by hand)</span>' : ""}</span>${h ? '<span class="muted">on the schedule</span>' : ""}</label>`; }).join("") || '<div class="muted" style="padding:10px">No upcoming games on MSHSAA.</div>'}</div>`}
+    <div style="max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:10px">${rows.map((g, i) => { const h = have(g); return `<label class="row" style="padding:7px 10px;border-bottom:1px solid var(--line);gap:10px;align-items:center"><input type="checkbox" data-gi="${i}" ${h || g.tournament ? "" : "checked"} ${h ? "disabled" : ""}><span style="width:92px">${esc(new Date(g.date + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}</span><span style="width:70px">${g.time ? fmtT(g.time) : "TBA"}</span><span style="width:60px">${site[g.site]}</span><span style="flex:1">${esc(g.opp)}${g.title ? ` <span class="muted">· ${esc(g.title)}</span>` : ""}${g.tournament ? ' <span class="muted">(tournament: add its games by hand)</span>' : ""}</span>${h ? '<span class="muted">on the schedule</span>' : ""}</label>`; }).join("") || '<div class="muted" style="padding:10px">No upcoming games found.</div>'}</div>`}
     <div class="lbl" style="margin-top:12px">Opponents (${opps.length})</div>
-    <label style="display:flex;gap:8px;align-items:center;margin:5px 0"><input type="checkbox" id="msLogo" ${logosOk ? "checked" : "disabled"}> Logo + team color for opponents without a logo${logosOk ? "" : ' <span class="muted">(MSHSAA isn\'t answering right now, so no logos this time)</span>'}</label>
+    <p class="muted" style="margin:0 0 4px;font-size:13px">Each one is added to Opponents (if it isn't there yet) so you can edit its name, colors, logo and roster.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin:5px 0"><input type="checkbox" id="msLogo" ${logosOk ? "checked" : "disabled"}> Logo + team color for opponents without a logo${logosOk ? "" : ' <span class="muted">(MSHSAA isn\'t answering right now: add logos with Edit)</span>'}</label>
     <label style="display:flex;gap:8px;align-items:center;margin:5px 0"><input type="checkbox" id="msAll"> Also replace logos that are already set</label>
     <p class="muted" id="msSt" style="min-height:1.2em"></p>
     <div class="row"><div class="sp"></div><button class="ghost" id="msX">Cancel</button><button class="red" id="msGo">Import</button></div>`;
@@ -405,34 +435,35 @@ async function msImport(onlyOpps) {
     busy(e.target, true);
     const pick = onlyOpps ? [] : [...d.querySelectorAll("[data-gi]:checked")].map((c) => rows[+c.dataset.gi]);
     const wantLogo = $("msLogo").checked, force = $("msAll").checked;
-    const info = {}; let i = 0;
-    const need = opps.filter((g) => { const k = msKeyOf(P, g), o = k && P.opps[k]; return wantLogo && (!o || force || !o.logo); });
+    const logos = {}; let i = 0, miss = 0;
+    const need = wantLogo ? opps.filter((g) => { const k = msKeyOf(P, g), o = k && P.opps[k]; return g.school && (!o || force || !o.logo); }) : [];
     for (const g of need) {
-      $("msSt").textContent = `Getting ${g.opp} (${++i} of ${need.length})…`;
-      try { const r = await fetch(`/api/mshsaa?alg=${MS_ALG()}&school=${g.school}`); if (r.ok) info[g.school] = await r.json(); } catch {}
+      $("msSt").textContent = `Getting the ${g.opp} logo (${++i} of ${need.length})…`;
+      const data = await msLogo(g.school);
+      if (data) logos[g.school] = { ref: await saveImage(data, "opp-" + p + "-ms" + g.school), color: await logoColor(data) }; else miss++;
     }
     $("msSt").textContent = "Saving…";
-    const logos = {};
-    for (const [sc, x] of Object.entries(info)) if (x.logo) logos[sc] = { ref: await saveImage(x.logo, "opp-" + p + "-ms" + sc), color: await logoColor(x.logo) };
-    let nG = 0, nO = 0;
+    let nG = 0, nO = 0, nL = 0;
     await saveSection((F) => {
       const ensure = (g) => {
         let k = msKeyOf(F, g);
         if (!k) { k = slug(g.opp); F.opps[k] = { name: g.opp, short: g.opp.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase(), color: "#1F4FA0", logo: "", mascot: "", roster: [] }; nO++; }
         const o = F.opps[k], L = g.school && logos[g.school];
         if (g.school) o.mshsaa = g.school;
-        if (L && wantLogo && (force || !o.logo)) { o.logo = L.ref; if (L.color && (force || !o.color || o.color === "#1F4FA0")) o.color = L.color; }
+        if (L && (force || !o.logo)) { o.logo = L.ref; nL++; if (L.color && (force || !o.color || o.color === "#1F4FA0")) o.color = L.color; }
         return k;
       };
       for (const g of opps) ensure(g);
+      // link games already on the schedule that have no opponent yet
+      for (const x of F.schedule) if (!x.oppKey && x.opp) { const k = msKeyOf(F, { opp: x.opp, school: null }); if (k) { x.oppKey = k; x.opp = F.opps[k].name; } }
       for (const g of pick) {
-        const k = g.school ? ensure(g) : "", name = k ? F.opps[k].name : g.opp;
+        const k = g.tournament ? "" : ensure(g), name = k ? F.opps[k].name : g.opp;
         F.schedule.push({ id: (baseProg(p) === "girls" ? "g" : "b") + (isTestProg(p) ? "x" : "") + g.date.replace(/-/g, "").slice(2) + "-" + uid(4), date: g.date, time: g.time || "19:30", opp: name, oppKey: k, site: g.site, level: "Varsity", title: g.tournament ? g.opp : g.title || "", status: "sched" });
         nG++;
       }
     });
     d.close(); paintSchedule(); paintOpps();
-    toast([nG && `${nG} game${nG > 1 ? "s" : ""} added`, nO && `${nO} new opponent${nO > 1 ? "s" : ""}`, Object.keys(logos).length && `${Object.keys(logos).length} logos`].filter(Boolean).join(" · ") || "Nothing new to add", 4000);
+    toast([nG && `${nG} game${nG > 1 ? "s" : ""} added`, nO && `${nO} opponent${nO > 1 ? "s" : ""} added`, nL && `${nL} logo${nL > 1 ? "s" : ""}`, miss && `${miss} logo${miss > 1 ? "s" : ""} not found`].filter(Boolean).join(" · ") || "Nothing new to add", 5000);
   };
 }
 $("msImp").onclick = () => msImport(false);
