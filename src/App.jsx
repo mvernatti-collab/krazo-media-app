@@ -2658,7 +2658,7 @@ function AdminPanel({
             { key: "schedule", label: "Schedule" },
             { key: "roster", label: `Roster (${roster.length})` },
             { key: "admins", label: `Admins (${admins.length})` },
-            { key: "people", label: "Google sign-in" },
+            { key: "people", label: "People & sign-in" },
             { key: "public", label: "Public site" },
             { key: "digitalmedia", label: "Digital Media" },
             { key: "reminders", label: "Reminders" },
@@ -3305,7 +3305,7 @@ function AdminPanel({
           )}
 
           {adminTab === "people" && (
-            <PeopleAdmin admins={admins} onAddAdmin={onAddAdmin} roster={roster} coaches={coaches} onSaveCoach={onSaveCoach} onDeleteCoach={onDeleteCoach} />
+            <PeopleAdmin admins={admins} onAddAdmin={onAddAdmin} roster={roster} dmRoster={dmRoster} coaches={coaches} onSaveCoach={onSaveCoach} onDeleteCoach={onDeleteCoach} />
           )}
           {adminTab === "public" && (
             publicSettings ? <PublicSiteAdmin value={publicSettings} onSave={onSavePublic} /> : <p className="text-[11px] text-[#6B7280]">Loading…</p>
@@ -3397,7 +3397,7 @@ function AdminPanel({
   );
 }
 
-function PasscodeGate({ passcodes, admins = [], dmRoster = [], onUnlock, onBack }) {
+function PasscodeGate({ passcodes, admins = [], coaches = [], dmRoster = [], onUnlock, onBack }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState(false);
 
@@ -3407,6 +3407,8 @@ function PasscodeGate({ passcodes, admins = [], dmRoster = [], onUnlock, onBack 
     const adminMatch = admins.find((a) => a.pin && a.pin === v);
     if (adminMatch) { onUnlock("admin", { id: adminMatch.id, name: adminMatch.name, email: "" }); return; }
     if (v.toLowerCase() === passcodes.admin.toLowerCase()) { onUnlock("admin"); return; }
+    const coachMatch = coaches.find((c) => c.pin && String(c.pin) === v);
+    if (coachMatch) { onUnlock("coach", { id: coachMatch.id, name: coachMatch.name, email: coachMatch.email || "" }, coachMatch.programs || []); return; }
     const dmMatch = dmRoster.find((r) => r.pin && r.pin === v);
     if (dmMatch) { onUnlock("dm", { id: dmMatch.id, name: dmMatch.name, email: "", sectionId: dmMatch.sectionId }); return; }
     if (v.toLowerCase() === passcodes.student.toLowerCase()) { onUnlock("student"); return; }
@@ -4023,9 +4025,10 @@ function AppInner() {
       <PasscodeGate
         passcodes={passcodes}
         admins={admins}
+        coaches={coaches}
         dmRoster={dmRoster}
         onBack={() => setUsePin(false)}
-        onUnlock={(level, identity) => unlock(level, identity)}
+        onUnlock={(level, identity, programs) => unlock(level, identity, programs || [])}
       />
     );
   }
