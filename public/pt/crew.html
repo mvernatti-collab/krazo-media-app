@@ -32,7 +32,7 @@ input,select{font:15px -apple-system,Arial;color:#fff;background:#0c0c0f;border:
 <body>
 <header><a href="/crew"><img src="/pt/krazo.png" alt="Krazo Media"></a><b>Crew profiles</b><a class="l" href="/crew">← Crew area</a></header>
 <main>
-  <p class="d">Everyone on the Krazo crew, with a photo and their usual job. On the Graphics page you pick who's doing what tonight; the announcer graphics and crew credits use these names and photos. Square photos work best (they're cropped to fill).</p>
+  <p class="d">Everyone on the Krazo crew: name, class and a photo. On the Graphics page you pick who's working tonight and what job they're doing; the announcer graphics and crew credits use these names and photos. Square photos work best (they're cropped to fill).</p>
   <div class="row" style="margin-bottom:14px"><button class="red" id="add">+ Add a person</button><button id="save">Save</button><span id="dirty" class="lbl" style="align-self:center"></span></div>
   <div class="grid" id="grid"></div>
 </main>
@@ -43,16 +43,13 @@ import { loadCrewProfiles, saveCrewProfiles, saveImage, shrinkImage, imgSrc, uid
 import { gate } from "/pt/hoops/access.js";
 const $ = (id) => document.getElementById(id);
 const toast = (t) => { $("toast").textContent = t; $("toast").classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").classList.remove("on"), 2200); };
-const ROLES = ["Play-by-play", "Analyst", "Sideline reporter", "Producer", "Director", "Graphics", "Replay", "Camera", "Audio", "Photographer", "Videographer", "Video board", "Social media"];
 let L = [], dirty = false, picking = -1;
 const mark = (d = true) => { dirty = d; $("dirty").textContent = d ? "Not saved" : ""; };
 async function paint() {
   $("grid").innerHTML = L.map((c, i) => `<div class="pc" data-i="${i}">
     <div class="ph" data-a="photo" id="ph${i}"><span>${c.photo ? "Change photo" : "+ Add photo"}</span></div>
     <input data-f="name" value="${esc(c.name || "")}" placeholder="Name">
-    <select data-f="role">${["", ...ROLES, ...(c.role && !ROLES.includes(c.role) ? [c.role] : [])].map((r) => `<option ${r === (c.role || "") ? "selected" : ""} value="${esc(r)}">${r ? esc(r) : "Usual job…"}</option>`).join("")}</select>
-    <div class="row"><input data-f="year" value="${esc(c.year || "")}" placeholder="Class, e.g. Sr." style="flex:1"><button class="sm" data-a="x">Remove</button></div>
-    <input data-f="note" value="${esc(c.note || "")}" placeholder="One line for the spotlight, e.g. 3rd year on the call">
+    <div class="row"><input data-f="year" value="${esc(c.year || "")}" placeholder="Year, e.g. Sr. or 2027" style="flex:1"><button class="sm" data-a="x">Remove</button></div>
   </div>`).join("") || `<p class="d">No one yet. Add your announcers first.</p>`;
   L.forEach(async (c, i) => { if (!c.photo) return; const s = await imgSrc(c.photo); const el = $("ph" + i); if (el && s) el.style.backgroundImage = `url("${s}")`; });
 }

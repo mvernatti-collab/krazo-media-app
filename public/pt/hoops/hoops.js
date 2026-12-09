@@ -375,6 +375,8 @@ export const logoOf = (team) => imgSrc((team && team.logo) || (team && /^ozark$/
 // role = their usual job (Play-by-play, Camera…); photo = an image ref for imgSrc.
 export const CREW_DOC = "krazo-crew";
 export async function loadCrewProfiles() { const x = unpack(await read(CREW_DOC).catch(() => null)); return (x && Array.isArray(x.list) ? x.list : []); }
+// Jobs to pick from on the Graphics page (the first five count as announcers).
+export const CREW_ROLES = ["Play-by-play", "Analyst", "Color", "Sideline reporter", "Host", "Producer", "Director", "Graphics", "Replay", "Camera", "Audio", "Photographer", "Videographer", "Video board", "Social media", "Stats"];
 export async function saveCrewProfiles(list) { await write(CREW_DOC, pack({ list, v: Date.now() })); return list; }
 export async function saveImage(dataUrl, key = uid(8)) { await write(DOCS.img(key), { img: dataUrl, v: Date.now() }); imgCache[key] = Promise.resolve(dataUrl); return "doc:" + key + "?" + Date.now(); }
 export function shrinkImage(file, max = 300) {

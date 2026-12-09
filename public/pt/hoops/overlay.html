@@ -91,6 +91,9 @@ img.lg{object-fit:contain;display:block}
 .c-talent .tlN{display:flex;justify-content:center;gap:56px;padding:40px 48px}
 .c-talent .tlN > div{flex:1;min-width:0;max-width:520px;text-align:center}
 .c-talent .tlN .pf{width:300px;height:300px;object-fit:cover;border:8px solid var(--acc);background:var(--mid)}
+.c-talent .tlN.n4{gap:32px;padding:40px 32px}
+.c-talent .tlN.n4 .pf{width:250px;height:250px}
+.c-talent .tlN.n4 b{font-size:50px}
 .c-talent .tlN b{display:block;font-weight:400;font-size:60px;line-height:1.05;margin-top:16px;white-space:nowrap;overflow:hidden}
 .c-talent .tlN span{display:block;font-size:30px;color:var(--sub);letter-spacing:.08em;white-space:nowrap;overflow:hidden}
 .c-crew .crwp{display:grid;grid-template-columns:repeat(var(--cc,4),minmax(0,1fr));gap:22px 30px;padding:30px 48px 24px;text-align:center}
@@ -179,6 +182,7 @@ table.bx tr.tot td{background:var(--lite)}
 .cp-h .cp-t{font-size:20px;height:34px}
 .cp-h .cp-v{font-size:20px}
 .cp-half{flex:1;display:flex;align-items:center;min-width:0;padding:0 18px}
+.cp-half.q4{padding:0 10px}.cp-half.q4 .cp-pf{width:64px;height:64px;margin-right:10px}
 .cp-half + .cp-half{border-left:3px solid var(--mid)}
 .cp-no{width:96px;height:96px;display:flex;align-items:center;justify-content:center;font-size:50px;color:#fff;flex:0 0 auto}
 .cp-nm{flex:1;padding-left:18px;min-width:0}
@@ -413,11 +417,14 @@ function runTrigger(t, ek) {
 function onFire(f) {
   if (!f || !G) return;
   if (f.k === "player" || f.k === "lt") TC = null; // a new player/lower third replaces a flashed card
+  // Announcer sends carry their own time (own): use it instead of the director's auto-off.
+  const ms = function (d) { return f.own ? (f.ms || 0) : (holdMs(GF) || nz(f.ms, d)); };
+  if (f.k === "off") { TC = null; ltUntil = 0; return; }
   if (f.k === "auto" && f.t) runTrigger(f.t);
-  else if (f.k === "player") { const o = playerLt(f.s, f.p, f.hl || "", f.sub || ""); if (o) { if (f.stats) o.stats = f.stats; showLt(o, holdMs(GF) || nz(f.ms, 9000)); } }
-  else if (f.k === "lt") showLt({ side: f.s || "", num: "", hl: f.hl || "", t1: f.t1 || "", t2: f.t2 || "", stats: f.stats || [] }, holdMs(GF) || nz(f.ms, 9000));
+  else if (f.k === "player") { const o = playerLt(f.s, f.p, f.hl || "", f.sub || ""); if (o) { if (f.stats) o.stats = f.stats; showLt(o, ms(9000)); } }
+  else if (f.k === "lt") showLt({ side: f.s || "", num: "", hl: f.hl || "", t1: f.t1 || "", t2: f.t2 || "", stats: f.stats || [], photo: f.photo || "" }, ms(9000));
   else if (f.k === "tag") pushTag({ side: f.s || "", tx: f.tx || "", vl: f.vl || "" });
-  else if (f.k === "card" && f.c) TC = { c: f.c, until: Date.now() + (holdMs(GF) || nz(f.ms, 10000)) };
+  else if (f.k === "card" && f.c) TC = { c: f.c, until: ms(10000) ? Date.now() + ms(10000) : Infinity };
   else if (f.k === "clear") { TC = null;  ltUntil = 0; Q.length = 0; tagUntil = 0; thr = null; }
 }
 function onGame(x, sk) {
@@ -498,7 +505,7 @@ function cardHtml(c) {
   if (c === "boxh" || c === "boxa") { const s = c === "boxh" ? "h" : "a"; return `<div class="hd"><span>Box score</span><small>${when}</small></div><div style="padding:10px 24px">${boxTable(s)}</div>`; }
   if (c === "half") return `<div class="hd"><span>Halftime</span><small>${esc(teamOf("h").short)} ${D.h} – ${D.a} ${esc(teamOf("a").short)}</small></div>${scoreRow()}<div class="cmp" style="padding-top:0">${cmpRows(false)}</div><div class="lead">${leadCol("h", 1)}${leadCol("a", 1)}</div>`;
   if (c === "fin") { const w = D.h > D.a ? "h" : D.a > D.h ? "a" : ""; return `<div class="hd"><span>${G.status === "final" ? "Final" : "Score"}</span><small>${esc([G.level, dateTx()].filter(Boolean).join(" · "))}</small></div>${scoreRow()}<div class="win" style="background:${w ? esc(teamOf(w).color) : "var(--lite)"}">${w ? esc(teamOf(w).name) + (G.status === "final" ? " wins" : " leads") : G.status === "final" ? "Tied" : "Tied game"}</div>${qsRow()}<div class="lead">${leadCol("h", 2)}${leadCol("a", 2)}</div>`; }
-  if (c === "talent") return talentHtml();
+  if (c === "talent" || c === "onair") return talentHtml(c);
   if (c === "crew") {
     const ppl = (GF.crew || []).filter((x) => x.name);
     if (ppl.some((x) => x.photo) && ppl.length <= 12) {
@@ -522,14 +529,19 @@ function photoOf(ref) {
   return "";
 }
 const pfImg = (ref, cls) => { const u = photoOf(ref); return u ? `<img class="${cls || "pf"}" src="${u}" alt="">` : ""; };
-function talentHtml() {
-  const t = (GF.spot || []).filter((c) => c.name); if (!t.length) return "";
+// "talent" = whoever the graphics director spotlighted; "onair" = every announcer on tonight's crew list.
+function spotFor(c) {
+  if (c === "talent") { const s = (GF.spot || []).filter((x) => x.name); if (s.length) return s; }
+  return (GF.crew || []).filter((x) => x.name && TALENT_RE.test(x.role || "")).slice(0, 4);
+}
+function talentHtml(c) {
+  const t = spotFor(c); if (!t.length) return "";
   const foot = `<div class="ft"><img src="/pt/krazo.png" alt="">A Krazo Media broadcast · Ozark High School student media</div>`;
   if (t.length === 1) {
     const c = t[0];
     return `<div class="tl1">${pfImg(c.photo) || ""}<div class="tx"><div class="tg">${TALENT_RE.test(c.role) ? "On the call" : "Krazo Media"}</div><div class="nm">${esc(c.name)}</div><div class="rl">${esc([c.role, c.year].filter(Boolean).join(" · "))}</div>${c.note ? `<div class="nt">${esc(c.note)}</div>` : ""}</div></div>${foot}`;
   }
-  return `<div class="hd"><span>On the call</span><small>KRAZO MEDIA</small></div><div class="tlN">${t.map((c) => `<div>${pfImg(c.photo)}<b>${esc(c.name)}</b><span>${esc([c.role, c.year].filter(Boolean).join(" · "))}</span></div>`).join("")}</div>${foot}`;
+  return `<div class="hd"><span>On the call</span><small>KRAZO MEDIA</small></div><div class="tlN${t.length > 3 ? " n4" : ""}">${t.map((c) => `<div>${pfImg(c.photo)}<b>${esc(c.name)}</b><span>${esc([c.role, c.year].filter(Boolean).join(" · "))}</span></div>`).join("")}</div>${foot}`;
 }
 const TALENT_RE = /play|analyst|color|announc|talent|host|sideline report/i;
 // Crew credits: people grouped by role, the announcers first, in a set order.
@@ -562,7 +574,7 @@ function cmpHtml(c) {
     const s = c === "boxh" ? "h" : "a", top = leaders(G, D, s, 4);
     return label(esc(teamOf(s).short), when) + (top.map(({ pl, L: x }) => `<div class="cp-col"><b>#${esc(pl.n)} ${esc(shortName(pl))}</b><i>${x.pts}</i><span>${x.reb} reb · ${x.as} ast</span></div>`).join("") || `<div class="cp-col"><span>No scoring yet</span></div>`);
   }
-  if (c === "talent") { const t = (GF.spot || []).filter((x) => x.name); if (!t.length) return ""; return label(t.length > 1 || TALENT_RE.test(t[0].role) ? "On the<br>call" : "Krazo<br>Media", "") + t.slice(0, 3).map((x) => `<div class="cp-half">${pfImg(x.photo, "cp-pf")}<div class="cp-nm"><b>${esc(x.name)}</b><span>${esc([x.role, x.year].filter(Boolean).join(" · "))}</span></div></div>`).join(""); }
+  if (c === "talent" || c === "onair") { const t = spotFor(c); if (!t.length) return ""; return label(t.length > 1 || TALENT_RE.test(t[0].role) ? "On the<br>call" : "Krazo<br>Media", "") + t.slice(0, 4).map((x) => `<div class="cp-half${t.length > 3 ? " q4" : ""}">${pfImg(x.photo, "cp-pf")}<div class="cp-nm"><b>${esc(x.name)}</b><span>${esc([x.role, x.year].filter(Boolean).join(" · "))}</span></div></div>`).join(""); }
   if (c === "crew") { const g = crewGroups(); if (!g.length) return ""; return label("Krazo<br>crew", "") + g.slice(0, 5).map(([r, n]) => `<div class="cp-col"><b>${esc(n)}</b><span>${esc(r)}</span></div>`).join(""); }
   if (c === "ad") { const a = ADS.find((x) => x.id === GF.ad) || ADS[0]; if (!a) return ""; return label("Sponsor", "") + `<div class="cp-ad" id="cpAd"><span>${esc(a.name)}</span></div><div class="cp-col"><b style="font-size:46px">${esc(a.name)}</b><span>${esc(a.tag || "")}</span></div>`; }
   return "";
@@ -574,7 +586,7 @@ function paintCard(force = false) {
   const html = compact ? cmpHtml(c) : cardHtml(c), k = key + html;
   if (!force && k === cardKey) return; cardKey = k;
   if (compact) { $("cmp").innerHTML = html; if (c === "ad") { const a = ADS.find((x) => x.id === GF.ad) || ADS[0]; if (a && a.img) imgSrc(a.img).then((s) => { const im = $("cpAd"); if (s && im) im.innerHTML = `<img src="${s}" alt="">`; }); } return; }
-  const el = $("card"); el.className = "slide " + (c === "ad" ? "adc" : "cd c-" + c); el.innerHTML = html;
+  const el = $("card"); el.className = "slide " + (c === "ad" ? "adc" : "cd c-" + (c === "onair" ? "talent" : c)); el.innerHTML = html;
   if (c === "ad") { const a = ADS.find((x) => x.id === GF.ad) || ADS[0]; if (a && a.img) imgSrc(a.img).then((s) => { const im = $("adIm"); if (s && im) im.innerHTML = `<img src="${s}" alt="">`; }); }
 }
 
@@ -700,9 +712,9 @@ function demoGame() {
 function demoShow() {
   G = demoGame(); D = derive(G); seen = new Set(["d1", "d2"]); lastSc = { h: null, a: null }; resolveLogos();
   // preview a card in demo mode: overlay.html?demo&card=crew (add &size=compact for the compact one)
-  if (QS.get("card")) { GF.crew = [{ role: "Play-by-play", name: "Matt Vernatti" }, { role: "Analyst", name: "Kendall Richardson" }, { role: "Producer", name: "Ava Thompson" }, { role: "Camera", name: "Jaden Brooks" }, { role: "Camera", name: "Maddie Collins" }, { role: "Graphics", name: "Ty Nguyen" }, { role: "Photographer", name: "Madison Dean" }]; GF.show.card = QS.get("card"); GF.show.size = QS.get("size") || "full"; GF.hold = 0;
+  if (QS.get("card")) { GF.crew = [{ role: "Play-by-play", name: "Matt Vernatti" }, { role: "Analyst", name: "Kendall Richardson" }, { role: "Color", name: "Ava Thompson" }, { role: "Sideline reporter", name: "Reese Carter" }, { role: "Producer", name: "Ava Thompson" }, { role: "Camera", name: "Jaden Brooks" }, { role: "Camera", name: "Maddie Collins" }, { role: "Graphics", name: "Ty Nguyen" }, { role: "Photographer", name: "Madison Dean" }]; GF.show.card = QS.get("card"); GF.show.size = QS.get("size") || "full"; GF.hold = 0;
     const ph = "/pt/wrestle/img/ozark-paw.png"; GF.crew.forEach((c, i) => { if (QS.has("photos") && i < 5) c.photo = ph; });
-    GF.spot = GF.crew.slice(0, QS.get("n") === "2" ? 2 : 1).map((c) => ({ ...c, photo: ph, year: "Sr.", note: "Third year on the call for Krazo Media" }));
+    GF.spot = GF.crew.slice(0, Math.min(4, +QS.get("n") || 1)).map((c) => ({ ...c, photo: ph, year: "Sr.", note: "Third year on the call for Krazo Media" }));
     if (QS.has("lt")) { GF.show.card = ""; GF.lt = { hl: "Krazo Media", title: "Matt Vernatti", sub: "Play-by-play", photo: ph }; GF.show.lt = true; GF.show.ltAt = Date.now(); } }
 }
 // ?practice: the Graphics page's practice mode sends its graphics here directly (nothing saved).

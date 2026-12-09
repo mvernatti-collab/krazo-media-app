@@ -57,6 +57,7 @@ table.bx .no{color:var(--mute);width:26px}
 .gp .nm{flex:1;min-width:0}.gp .nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gp .nm span{font-size:12px;color:var(--mute)}
 .gp .warn{color:var(--warn);font-weight:700}
 .gp button{padding:9px 10px;font-size:13px}
+button.upon{outline:3px solid #f5b800;outline-offset:-3px;background:#f5b800;color:#000}
 .qg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.qg button{padding:12px 6px}
 .tabs2{display:flex;gap:6px;margin-bottom:8px}.tabs2 button{flex:1;padding:10px}.tabs2 button.sel{background:var(--fg);color:var(--bg)}
 .seg{display:inline-flex;border:1px solid var(--btnline);border-radius:9px;overflow:hidden}
@@ -90,19 +91,33 @@ let tab = innerWidth < 900 ? "gfx" : "both", side = "";
 let P = null, G = null, D = null, SL = null, SEASON = null, GF = fillGfx(null), ANN = null, open = "", full = false;
 const L = { h: "", a: "" };
 
-async function send(f) {
+// How long announcer graphics stay up (0 = until taken off), and what's up now, so a second
+// tap on the same button takes it off.
+const TIMES = [[6000, "6s"], [10000, "10s"], [15000, "15s"], [30000, "30s"], [0, "Stay up"]];
+let ANN_MS = (() => { const v = localStorage.getItem("krazo-ann-ms"); return v === null ? 10000 : +v; })();
+let UP = null; // { key, until }
+const isUp = (key) => !!UP && UP.key === key && Date.now() < UP.until;
+const upCls = (key) => (isUp(key) ? " upon" : "");
+async function fireKey(key, f) {
+  if (isUp(key)) { UP = null; await send({ k: "off" }, "Off"); return paint(); }
+  UP = { key, until: ANN_MS ? Date.now() + ANN_MS : Infinity };
+  await send({ ...f, ms: ANN_MS, own: true });
+  paint(); if (ANN_MS) setTimeout(() => { if (UP && Date.now() >= UP.until) { UP = null; paint(); } }, ANN_MS + 200);
+}
+async function send(f, msg = "On screen") {
   if (GF.ann === false) return toast("Graphics director has announcer graphics off");
   const slot = await pickSlot();
   const n = ((ANN && ANN.fire && ANN.fire.n) || 0) + 1;
   ANN = { v: Date.now(), dev: DEV, fire: { ...f, n, at: Date.now() } };
-  write(DOCS.ann(G.id, slot), pack(ANN)).then(() => toast("On screen")).catch(() => toast("Couldn't send. Check the connection."));
+  return write(DOCS.ann(G.id, slot), pack(ANN)).then(() => toast(msg)).catch(() => toast("Couldn't send. Check the connection."));
 }
 function sendPlayer(s, id, kind) {
   const pl = findPlayer(G, s, id); if (!pl) return;
   const S = SEASON && SEASON.get(id), meta = [G.t[s].name, pl.pos, pl.yr, pl.ht].filter(Boolean).join(" · ");
-  if (kind === "game") send({ k: "player", s, p: id, hl: "Tonight" });
-  else if (kind === "season") send({ k: "player", s, p: id, hl: "Season", sub: meta, stats: [["Ppg", per(S, "pts")], ["Rpg", per(S, "reb")], ["Apg", per(S, "as")]] });
-  else send({ k: "player", s, p: id, hl: "", sub: pl.bio || meta, stats: [] });
+  const key = kind + ":" + s + ":" + id;
+  if (kind === "game") fireKey(key, { k: "player", s, p: id, hl: "Tonight" });
+  else if (kind === "season") fireKey(key, { k: "player", s, p: id, hl: "Season", sub: meta, stats: [["Ppg", per(S, "pts")], ["Rpg", per(S, "reb")], ["Apg", per(S, "as")]] });
+  else fireKey(key, { k: "player", s, p: id, hl: "", sub: pl.bio || meta, stats: [] });
 }
 const pastLog = (S) => (S ? S.log.filter((g) => g.id !== G.id) : []);
 const seasonHigh = (S, k = "pts") => { const l = pastLog(S); return l.length ? Math.max(...l.map((g) => g.L[k])) : 0; };
@@ -165,6 +180,19 @@ function history() {
   if (SEASON) { const top = [...SEASON.values()].filter((x) => pastLog(x).length).map((x) => ({ x, avg: pastLog(x).reduce((a, g) => a + g.L.pts, 0) / pastLog(x).length })).sort((a, b) => b.avg - a.avg).slice(0, 3); if (top.length) out.push(`Season scoring leaders: ${top.map(({ x, avg }) => `${esc(shortName(x.pl))} ${avg.toFixed(1)}`).join(", ")} ppg.`); }
   return out;
 }
+// ---- Crew: announcer lower thirds (with photos), all announcers card, crew credits.
+// The list comes from the graphics director's Crew & talent list for tonight.
+const ON_AIR = /play|analyst|color|announc|talent|host|sideline report/i;
+function crewPanel() {
+  const crew = (GF.crew || []).filter((c) => c.name), mics = crew.filter((c) => ON_AIR.test(c.role || ""));
+  if (!crew.length) return `<div class="card"><div class="lbl">Crew</div><div class="sub" style="margin:0">No crew list for tonight yet. The graphics page loads it (Crew &amp; talent).</div></div>`;
+  return `<div class="card"><div class="lbl">Crew</div><div class="qg">${mics.map((c, i) => `<button data-mic="${i}" class="${upCls("mic:" + c.name).trim()}">${esc(c.name)}<br><small style="opacity:.7">${esc(c.role)}</small></button>`).join("")}${mics.length ? `<button data-card="onair" class="${upCls("card:onair").trim()}">All announcers</button>` : ""}<button data-card="crew" class="${upCls("card:crew").trim()}">Crew credits</button></div></div>`;
+}
+function sendMic(i) {
+  const c = (GF.crew || []).filter((x) => x.name && ON_AIR.test(x.role || ""))[i]; if (!c) return;
+  fireKey("mic:" + c.name, { k: "lt", hl: "Krazo Media", t1: c.name, t2: [c.role, c.year].filter(Boolean).join(" · "), photo: c.photo || "" });
+}
+
 // ---- Graphics panel: player stat lines + send, quick team graphics, lower third ----
 function gfxPanel() {
   if (!side) side = usSide(G);
@@ -172,12 +200,14 @@ function gfxPanel() {
   const rows = sortRoster(t.roster || []).map((pl) => ({ pl, x: D.P[side][pl.id] || blankLine() }))
     .filter(({ pl, x }) => full || on.includes(pl.id) || Object.values(x).some((v) => v))
     .sort((a, b) => (on.includes(b.pl.id) - on.includes(a.pl.id)) || b.x.pts - a.x.pts || +a.pl.n - +b.pl.n);
-  return `<div class="card"><div class="row" style="margin-bottom:6px"><div class="seg">${["h", "a"].map((s) => `<button data-side="${s}" class="${side === s ? "sel" : ""}">${esc(G.t[s].short)}</button>`).join("")}</div><div class="sp"></div><div class="seg"><button data-full="0" class="${full ? "" : "sel"}">With stats</button><button data-full="1" class="${full ? "sel" : ""}">All</button></div></div>
+  const timing = `<div class="card"><div class="row" style="align-items:center"><div class="lbl" style="margin:0">Stays up</div><div class="seg">${TIMES.map(([ms, l]) => `<button data-ms="${ms}" class="${ANN_MS === ms ? "sel" : ""}">${l}</button>`).join("")}</div><div class="sp"></div><button class="ghost" id="annClear">Clear</button></div><div class="sub" style="margin:6px 0 0">Tap a lit button again to take it off.</div></div>`;
+  return timing + `<div class="card"><div class="row" style="margin-bottom:6px"><div class="seg">${["h", "a"].map((s) => `<button data-side="${s}" class="${side === s ? "sel" : ""}">${esc(G.t[s].short)}</button>`).join("")}</div><div class="sp"></div><div class="seg"><button data-full="0" class="${full ? "" : "sel"}">With stats</button><button data-full="1" class="${full ? "sel" : ""}">All</button></div></div>
     ${rows.map(({ pl, x }) => { const S = us && SEASON ? SEASON.get(pl.id) : null;
       return `<div class="gp" style="--tc:${esc(t.color)}"><span class="no">${esc(pl.n)}</span><div class="nm"><b>${esc(playerName(pl))}</b><span>${x.pts} pts · ${x.reb} reb · ${x.as} ast${x.pf >= 3 ? ` · <span class="${x.pf >= 4 ? "warn" : ""}">${x.pf} PF</span>` : ""}${S && S.gp ? ` · ${per(S, "pts")} ppg` : ""}</span></div>
-        <button class="red" data-send="game" data-s="${side}" data-id="${pl.id}">Line</button>${S && S.gp ? `<button data-send="season" data-s="${side}" data-id="${pl.id}">Season</button>` : ""}<button class="ghost" data-send="intro" data-s="${side}" data-id="${pl.id}">Name</button></div>`; }).join("") || '<div class="muted">Nobody on the floor or with stats yet. Tap All.</div>'}</div>
-    <div class="card"><div class="lbl">Team graphics · 10 seconds</div><div class="qg"><button data-card="stats">Team stats</button><button data-card="lead">Leaders</button><button data-card="fin">Score</button><button data-card="${side === "h" ? "boxh" : "boxa"}">${esc(t.short)} top 4</button></div></div>
-    <div class="card"><div class="lbl">Lower third</div><div class="row"><input id="lt1" placeholder="Title" style="flex:1 1 120px"><input id="lt2" placeholder="Second line" style="flex:2 1 160px"><button class="red" id="ltGo">Send</button></div>${GF.ann === false ? '<div class="sub" style="margin:6px 0 0">The graphics director has announcer graphics off.</div>' : ""}</div>`;
+        <button class="red${upCls("game:" + side + ":" + pl.id)}" data-send="game" data-s="${side}" data-id="${pl.id}">Line</button>${S && S.gp ? `<button class="${upCls("season:" + side + ":" + pl.id)}" data-send="season" data-s="${side}" data-id="${pl.id}">Season</button>` : ""}<button class="ghost${upCls("intro:" + side + ":" + pl.id)}" data-send="intro" data-s="${side}" data-id="${pl.id}">Name</button></div>`; }).join("") || '<div class="muted">Nobody on the floor or with stats yet. Tap All.</div>'}</div>
+    <div class="card"><div class="lbl">Team graphics</div><div class="qg">${[["stats", "Team stats"], ["lead", "Leaders"], ["fin", "Score"], [side === "h" ? "boxh" : "boxa", esc(t.short) + " top 4"]].map(([c, l]) => `<button data-card="${c}" class="${upCls("card:" + c).trim()}">${l}</button>`).join("")}</div></div>
+    ${crewPanel()}
+    <div class="card"><div class="lbl">Lower third</div><div class="row"><input id="lt1" placeholder="Title" style="flex:1 1 120px"><input id="lt2" placeholder="Second line" style="flex:2 1 160px"><button class="red${upCls("lt")}" id="ltGo">${isUp("lt") ? "Take off" : "Send"}</button></div>${GF.ann === false ? '<div class="sub" style="margin:6px 0 0">The graphics director has announcer graphics off.</div>' : ""}</div>`;
 }
 function paintBar() {
   const v = view(G, D, SL, Date.now(), 0);
@@ -199,7 +229,7 @@ function paint() {
   if (wide && tab !== "both") tab = "both"; if (!wide && tab === "both") tab = "gfx";
   $("app").innerHTML = (wide ? "" : `<div class="tabs2"><button data-tab="gfx" class="${tab === "gfx" ? "sel" : ""}">Graphics</button><button data-tab="notes" class="${tab === "notes" ? "sel" : ""}">Notes + box score</button></div>`) +
     (tab === "both" ? `<div class="lay"><div>${gfxPanel()}</div><div>${notesPanel()}</div></div>` : tab === "gfx" ? gfxPanel() : notesPanel());
-  if ($("ltGo")) $("ltGo").onclick = () => { const t1 = $("lt1").value.trim(), t2 = $("lt2").value.trim(); if (t1 || t2) { send({ k: "lt", t1, t2, ms: 8000 }); $("lt1").value = ""; $("lt2").value = ""; } };
+  if ($("ltGo")) $("ltGo").onclick = () => { if (isUp("lt")) return fireKey("lt"); const t1 = $("lt1").value.trim(), t2 = $("lt2").value.trim(); if (t1 || t2) { fireKey("lt", { k: "lt", t1, t2 }); $("lt1").value = ""; $("lt2").value = ""; } };
   if ($("pbpD")) $("pbpD").ontoggle = () => (pbpOpen = $("pbpD").open);
 }
 addEventListener("resize", () => { clearTimeout(paint.t); paint.t = setTimeout(paint, 200); });
@@ -210,7 +240,10 @@ document.addEventListener("focusout", () => { typing = false; if (pend) { pend =
 $("app").onclick = (e) => {
   const tb = e.target.closest("[data-tab]"); if (tb) { tab = tb.dataset.tab; return paint(); }
   const sd = e.target.closest("[data-side]"); if (sd) { side = sd.dataset.side; return paint(); }
-  const cd = e.target.closest("[data-card]"); if (cd) return send({ k: "card", c: cd.dataset.card, ms: 10000 });
+  const cd = e.target.closest("[data-card]"); if (cd) return fireKey("card:" + cd.dataset.card, { k: "card", c: cd.dataset.card });
+  const mc = e.target.closest("[data-mic]"); if (mc) return sendMic(+mc.dataset.mic);
+  const tm = e.target.closest("[data-ms]"); if (tm) { ANN_MS = +tm.dataset.ms; localStorage.setItem("krazo-ann-ms", String(ANN_MS)); return paint(); }
+  if (e.target.id === "annClear") { UP = null; send({ k: "off" }, "Cleared"); return paint(); }
   const f = e.target.closest("[data-full]"); if (f) { full = f.dataset.full === "1"; return paint(); }
   const r = e.target.closest("[data-pl]"); if (r) { open = open === r.dataset.pl ? "" : r.dataset.pl; return paint(); }
   const s = e.target.closest("[data-send]"); if (s) sendPlayer(s.dataset.s, s.dataset.id, s.dataset.send);
@@ -222,7 +255,7 @@ $("app").onclick = (e) => {
     prog: async (x) => { P = x; if (!SEASON) { const games = await loadGames(P); SEASON = new Map(seasonStats(P, games).players.map((y) => [y.pl.id, y])); paint(); } },
     gameId: (id) => { if (!id) { G = null; $("bar").innerHTML = "<b>No live game</b>"; $("app").innerHTML = `<p class="sub">This page picks up the game when it starts.</p>`; } },
     game: async (x) => { if (!x) return; G = x; D = derive(G); [L.h, L.a] = await Promise.all([logoOf(G.t.h), logoOf(G.t.a)]); paint(); },
-    gfx: (x) => { GF = x; },
+    gfx: (x) => { const had = JSON.stringify(GF.crew || []); GF = x; if (G && JSON.stringify(GF.crew || []) !== had && !typing) paint(); },
     sl: (x) => { SL = x; },
   });
   setInterval(() => { if (G && $("clk") && G.status !== "final") $("clk").textContent = fmtClock(view(G, D, SL, Date.now(), 0).ms); }, 250);

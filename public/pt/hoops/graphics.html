@@ -51,7 +51,7 @@ main{max-width:1400px}
 <main id="app"><div class="muted">Loading…</div></main>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { layoutOf, flipOf, evTime, PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx, loadCrewProfiles } from "/pt/hoops/hoops.js";
+import { layoutOf, flipOf, evTime, PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx, loadCrewProfiles, CREW_ROLES } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { loadProg as dLoadProg, saveProg as dSaveProg, newGame, fillProg } from "/pt/hoops/hoops.js";
 import { designPicker } from "/pt/design/picker.js";
@@ -162,7 +162,7 @@ function shell() {
   $("crewLoad").onclick = loadCrew;
   $("crewList").onchange = (e) => {
     const r = e.target.closest("[data-ci]"); if (!r) return; const i = +r.dataset.ci, k = e.target.dataset.f;
-    if (k === "pid") { const pr = PROFILES.find((x) => x.id === e.target.value); return set(() => { const c = GF.crew[i]; if (!pr) { c.pid = ""; return; } Object.assign(c, { pid: pr.id, name: pr.name, photo: pr.photo || "", note: pr.note || "", year: pr.year || "" }); if (!c.role) c.role = pr.role || ""; }); }
+    if (k === "pid") { const pr = PROFILES.find((x) => x.id === e.target.value); return set(() => { const c = GF.crew[i]; if (!pr) { c.pid = ""; return; } Object.assign(c, { pid: pr.id, name: pr.name, photo: pr.photo || "", note: pr.note || "", year: pr.year || "" }); }); }
     if (k) set(() => (GF.crew[i][k] = e.target.value.trim()));
   };
   $("crewList").onclick = (e) => {
@@ -203,7 +203,7 @@ const spotlight = (people) => set(() => { GF.spot = people.map((c) => ({ name: c
 function paintCrew(force) {
   const box = $("crewList"); if (!box || (!force && box.contains(document.activeElement))) return;
   const opts = (c) => `<option value="">${PROFILES.length ? "Pick a person…" : "No profiles yet"}</option>` + PROFILES.map((x) => `<option value="${esc(x.id)}" ${x.id === c.pid ? "selected" : ""}>${esc(x.name)}${x.role ? " · " + esc(x.role) : ""}</option>`).join("");
-  const html = (GF.crew || []).map((c, i) => `<div class="row" data-ci="${i}" style="margin-bottom:6px">${c.pid || PROFILES.length ? `<select data-f="pid" style="flex:2 1 170px">${opts(c)}</select>` : ""}${c.pid ? "" : `<input data-f="name" value="${esc(c.name || "")}" placeholder="Name" style="flex:2 1 160px">`}<input data-f="role" value="${esc(c.role || "")}" placeholder="Role, e.g. Play-by-play" style="flex:1 1 130px"><button class="sm" data-a="lt" ${c.name ? "" : "disabled"}>Lower third</button>${TALENT.test(c.role || "") ? `<button class="sm" data-a="spot" ${c.name ? "" : "disabled"}>Spotlight</button>` : ""}<button class="ghost sm" data-a="x" title="Remove">✕</button></div>`).join("")
+  const html = (GF.crew || []).map((c, i) => `<div class="row" data-ci="${i}" style="margin-bottom:6px">${c.pid || PROFILES.length ? `<select data-f="pid" style="flex:2 1 170px">${opts(c)}</select>` : ""}${c.pid ? "" : `<input data-f="name" value="${esc(c.name || "")}" placeholder="Name" style="flex:2 1 160px">`}<select data-f="role" style="flex:1 1 130px">${["", ...CREW_ROLES, ...(c.role && !CREW_ROLES.includes(c.role) ? [c.role] : [])].map((r) => `<option value="${esc(r)}" ${r === (c.role || "") ? "selected" : ""}>${r ? esc(r) : "Job tonight…"}</option>`).join("")}</select><button class="sm" data-a="lt" ${c.name ? "" : "disabled"}>Lower third</button>${TALENT.test(c.role || "") ? `<button class="sm" data-a="spot" ${c.name ? "" : "disabled"}>Spotlight</button>` : ""}<button class="ghost sm" data-a="x" title="Remove">✕</button></div>`).join("")
     || `<p class="muted" style="font-size:13px;margin:0">No one yet. Load tonight's crew sign-ups, or add people by hand.</p>`;
   if (box.innerHTML !== html) box.innerHTML = html;
 }
