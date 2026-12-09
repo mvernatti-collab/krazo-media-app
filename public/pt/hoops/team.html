@@ -66,11 +66,12 @@
       </div><datalist id="oppList"></datalist></div>
     <div class="card row" style="align-items:center"><div style="flex:1"><b>Game scored somewhere else?</b><div class="muted" style="font-size:13px">Bring in a Press Row export (CSV or text box score): both teams' stats, quarter scores and the scoring order. Or use 📝 Enter stats on a game to type or paste a box score.</div></div>
       <label class="btn" style="cursor:pointer">⬆ Import Press Row file<input type="file" id="prFile" accept=".csv,.txt,text/csv,text/plain" style="display:none"></label><button class="ghost" id="prPaste">Paste it</button></div>
+    <div class="card row" style="align-items:center"><div style="flex:1"><b>Fill the schedule from MSHSAA</b><div class="muted" style="font-size:13px">Adds this season's varsity games, and gives new opponents their MSHSAA logo, a team color from it, and a roster (names + class; MSHSAA has no jersey numbers).</div></div><button id="msImp">⬇ Import from MSHSAA</button></div>
     <div class="card" id="gList" style="padding:0"></div>
   </section>
   <section id="t-opps" style="display:none">
     <p class="sub">Opponents you've played or will play: logo, color and roster. A game copies them when it starts.</p>
-    <div class="row" style="margin-bottom:10px"><button id="opNew" class="red">Add opponent</button></div>
+    <div class="row" style="margin-bottom:10px"><button id="opNew" class="red">Add opponent</button><button id="msImp2">⬇ Logos + rosters from MSHSAA</button></div>
     <div class="grid2" id="opList"></div>
   </section>
   <section id="t-brand" style="display:none">
@@ -358,6 +359,86 @@ async function prImport(text, name) {
   };
   draw();
 }
+
+// ---- MSHSAA import: varsity schedule, opponent logos (+ color), rosters ----
+const MS_ALG = () => (baseProg(p) === "girls" ? 6 : 5);
+const msKeyOf = (F, g) => { const e = Object.entries(F.opps).find(([k, o]) => (g.school && o.mshsaa === g.school) || k === slug(g.opp) || o.name.toLowerCase() === g.opp.toLowerCase()); return e ? e[0] : ""; };
+// Most common strong color in a logo (skips white, black and grays).
+function logoColor(src) {
+  return new Promise((done) => {
+    const im = new Image(); im.onload = () => {
+      try {
+        const c = document.createElement("canvas"), n = 48; c.width = c.height = n; const x = c.getContext("2d"); x.drawImage(im, 0, 0, n, n);
+        const d = x.getImageData(0, 0, n, n).data, bins = new Map();
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          if (a < 128 || mx - mn < 40 || mx < 40) continue;
+          const k = (r >> 5) + "," + (g >> 5) + "," + (b >> 5), v = bins.get(k) || { n: 0, r: 0, g: 0, b: 0 }; v.n++; v.r += r; v.g += g; v.b += b; bins.set(k, v);
+        }
+        const best = [...bins.values()].sort((a, b) => b.n - a.n)[0];
+        done(best && best.n > 20 ? "#" + [best.r, best.g, best.b].map((v) => Math.round(v / best.n).toString(16).padStart(2, "0")).join("") : "");
+      } catch { done(""); }
+    }; im.onerror = () => done(""); im.src = src;
+  });
+}
+async function msImport(onlyOpps) {
+  const d = $("dlg");
+  d.innerHTML = `<div class="H" style="font-size:26px">Import from MSHSAA</div><p class="sub" id="msSt">Loading ${esc(PROGS[p].label.toLowerCase())} from MSHSAA…</p>`; d.showModal();
+  let games;
+  try { const r = await fetch("/api/mshsaa?alg=" + MS_ALG()); if (!r.ok) throw new Error(r.status); games = (await r.json()).games || []; }
+  catch (err) { $("msSt").textContent = "Couldn't reach MSHSAA right now. Try again in a minute."; d.insertAdjacentHTML("beforeend", '<div class="row"><div class="sp"></div><button class="ghost" id="msX">Close</button></div>'); $("msX").onclick = () => d.close(); return; }
+  const today = new Date().toISOString().slice(0, 10);
+  const have = (g) => P.schedule.some((x) => x.date === g.date && (x.oppKey === msKeyOf(P, g) || slug(x.opp) === slug(g.opp)));
+  const rows = games.filter((g) => !g.played && g.date >= today);
+  const opps = [...new Map(games.filter((g) => g.school).map((g) => [g.school, g])).values()];
+  const site = { H: "Home", A: "Away", N: "Neutral" };
+  d.innerHTML = `<div class="H" style="font-size:26px">Import from MSHSAA</div>
+    ${onlyOpps ? "" : `<div class="lbl" style="margin-top:8px">Games (varsity, not played yet)</div>
+    <div style="max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:10px">${rows.map((g, i) => { const h = have(g); return `<label class="row" style="padding:7px 10px;border-bottom:1px solid var(--line);gap:10px;align-items:center"><input type="checkbox" data-gi="${i}" ${h || g.tournament ? "" : "checked"} ${h ? "disabled" : ""}><span style="width:92px">${esc(new Date(g.date + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}</span><span style="width:70px">${g.time ? fmtT(g.time) : "TBA"}</span><span style="width:60px">${site[g.site]}</span><span style="flex:1">${esc(g.opp)}${g.tournament ? ' <span class="muted">(tournament: add its games by hand)</span>' : ""}</span>${h ? '<span class="muted">on the schedule</span>' : ""}</label>`; }).join("") || '<div class="muted" style="padding:10px">No upcoming games on MSHSAA.</div>'}</div>`}
+    <div class="lbl" style="margin-top:12px">Opponents (${opps.length})</div>
+    <label style="display:flex;gap:8px;align-items:center;margin:5px 0"><input type="checkbox" id="msLogo" checked> Logo + team color for opponents without a logo</label>
+    <label style="display:flex;gap:8px;align-items:center;margin:5px 0"><input type="checkbox" id="msRos" checked> Roster for opponents with no players yet (names + class; add numbers later or with 📷 Scan)</label>
+    <label style="display:flex;gap:8px;align-items:center;margin:5px 0"><input type="checkbox" id="msAll"> Also replace logos that are already set</label>
+    <p class="muted" id="msSt" style="min-height:1.2em"></p>
+    <div class="row"><div class="sp"></div><button class="ghost" id="msX">Cancel</button><button class="red" id="msGo">Import</button></div>`;
+  $("msX").onclick = () => d.close();
+  $("msGo").onclick = async (e) => {
+    busy(e.target, true);
+    const pick = onlyOpps ? [] : [...d.querySelectorAll("[data-gi]:checked")].map((c) => rows[+c.dataset.gi]);
+    const wantLogo = $("msLogo").checked, wantRos = $("msRos").checked, force = $("msAll").checked;
+    const info = {}; let i = 0;
+    const need = opps.filter((g) => { const k = msKeyOf(P, g), o = k && P.opps[k]; return !o || (wantLogo && (force || !o.logo)) || (wantRos && !(o.roster || []).length); });
+    for (const g of need) {
+      $("msSt").textContent = `Getting ${g.opp} (${++i} of ${need.length})…`;
+      try { const r = await fetch(`/api/mshsaa?alg=${MS_ALG()}&school=${g.school}`); if (r.ok) info[g.school] = await r.json(); } catch {}
+    }
+    $("msSt").textContent = "Saving…";
+    const logos = {};
+    for (const [sc, x] of Object.entries(info)) if (x.logo) logos[sc] = { ref: await saveImage(x.logo, "opp-" + p + "-ms" + sc), color: await logoColor(x.logo) };
+    let nG = 0, nO = 0, nR = 0;
+    await saveSection((F) => {
+      const ensure = (g) => {
+        let k = msKeyOf(F, g);
+        if (!k) { k = slug(g.opp); F.opps[k] = { name: g.opp, short: g.opp.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase(), color: "#1F4FA0", logo: "", mascot: "", roster: [] }; nO++; }
+        const o = F.opps[k], x = g.school && info[g.school], L = g.school && logos[g.school];
+        if (g.school) o.mshsaa = g.school;
+        if (L && wantLogo && (force || !o.logo)) { o.logo = L.ref; if (L.color && (force || !o.color || o.color === "#1F4FA0")) o.color = L.color; }
+        if (x && wantRos && !(o.roster || []).length && x.roster.length) { o.roster = x.roster.map((r) => ({ id: uid(6), n: "", f: r.f, l: r.l, pos: "", yr: r.yr, ht: "" })); nR++; }
+        return k;
+      };
+      for (const g of opps) ensure(g);
+      for (const g of pick) {
+        const k = g.school ? ensure(g) : "", name = k ? F.opps[k].name : g.opp;
+        F.schedule.push({ id: (baseProg(p) === "girls" ? "g" : "b") + (isTestProg(p) ? "x" : "") + g.date.replace(/-/g, "").slice(2) + "-" + uid(4), date: g.date, time: g.time || "19:30", opp: name, oppKey: k, site: g.site, level: "Varsity", title: g.tournament ? g.opp : "", status: "sched" });
+        nG++;
+      }
+    });
+    d.close(); paintSchedule(); paintOpps();
+    toast([nG && `${nG} game${nG > 1 ? "s" : ""} added`, nO && `${nO} new opponent${nO > 1 ? "s" : ""}`, Object.keys(logos).length && `${Object.keys(logos).length} logos`, nR && `${nR} rosters`].filter(Boolean).join(" · ") || "Nothing new to add", 4000);
+  };
+}
+$("msImp").onclick = () => msImport(false);
+$("msImp2").onclick = () => msImport(true);
 
 // ---- opponents ----
 async function paintOpps() {
