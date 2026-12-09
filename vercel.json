@@ -39,6 +39,10 @@
     {
       "source": "/prx/gridiron2w/:path*",
       "destination": "https://www.pressrowgridiron.com/:path*"
+    },
+    {
+      "source": "/prx/mshsaa/:path*",
+      "destination": "https://www.mshsaa.org/:path*"
     }
   ]
 }
