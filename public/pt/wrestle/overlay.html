@@ -208,6 +208,7 @@ img.lg{object-fit:contain;display:block}
 <script type="module">
 import { listen, write } from "/pt/pt-sync.js";
 import { autofit } from "/pt/autofit.js";
+import { ink } from "/pt/ink.js";
 // Long names and lines shrink to fit instead of getting cut off.
 autofit("#bug .nm, #mv .t, #mv .s, #st .big, #st .sub, #res .ty, #res .wn, #res .sub, #lt .t1, #lt .t2, #ts .row .n, #brk .rw .nm b, .big .tm .n, #m2L, #m2 .r b");
 import { DOC, RESULTS, periodById, remaining, fmtClock, unpack, bandHex, defaultState, makeSkew, CLOCK, makeSkews, localize, liveClock } from "/pt/wrestle/core.js";
@@ -338,7 +339,7 @@ function paintStatic() {
   for (const s of ["h", "a"]) {
     const r = $(s === "h" ? "rowH" : "rowA"), t = teamOf(s);
     r.children[0].style.background = bandHex(S.bands[s]);
-    r.children[1].style.background = t.color;
+    r.children[1].style.background = t.color; r.children[1].style.color = ink(t.color);
     r.children[1].innerHTML = L[s] ? `<img class="lg" src="${L[s]}" alt="">` : esc(t.short);
     const tw = twOn();
     r.children[2].innerHTML = esc(tw && twName(s) ? twName(s) : name(s, lu)) + ((tw ? twTop(s) : S.m.pos === s) ? ' <span class="top">TOP</span>' : "");
@@ -376,7 +377,7 @@ function paintStatic() {
   // opening + final
   for (const [id, src, s] of [["oLh", L.hc, "h"], ["oLa", L.ac, "a"], ["fLh", L.hc, "h"], ["fLa", L.ac, "a"]]) {
     setImg($(id), src); const ph = $(id + "P");
-    ph.style.display = src ? "none" : "flex"; ph.style.background = teamOf(s).color; ph.textContent = teamOf(s).short;
+    ph.style.display = src ? "none" : "flex"; ph.style.background = teamOf(s).color; ph.style.color = ink(teamOf(s).color); ph.textContent = teamOf(s).short;
   }
   $("oNh").textContent = S.home.name; $("oNa").textContent = S.away.name;
   $("oRh").textContent = G.open && G.open.h ? G.open.h + " in duals" : ""; $("oRa").textContent = G.open && G.open.a ? G.open.a + " in duals" : "";
@@ -387,7 +388,7 @@ function paintStatic() {
   $("fSub").textContent = S.division === "girls" ? "Girls dual" : "Dual";
   const fw = S.team.h > S.team.a ? "h" : S.team.a > S.team.h ? "a" : null;
   $("fWin").textContent = fw ? teamOf(fw).name + " wins" : "Dual tied";
-  $("fWin").style.background = fw ? teamOf(fw).color : "#24242b";
+  $("fWin").style.background = fw ? teamOf(fw).color : "#24242b"; $("fWin").style.color = fw ? ink(teamOf(fw).color) : "#fff";
   const won = { h: 0, a: 0 }, pins = { h: 0, a: 0 }; S.bouts.forEach((b) => { won[b.w]++; if (b.type === "FALL") pins[b.w]++; });
   $("fFt").innerHTML = `<img src="/pt/krazo.png" alt="">Bouts won ${won.h}–${won.a} · Pins ${pins.h}–${pins.a}`;
   // team score bug
@@ -489,7 +490,7 @@ function showRes(r) {
   if (big) {
     $("stT").textContent = r.type === "FALL" ? "Fall!" : "Tech fall!";
     $("stS").textContent = `${wn} · ${r.type === "FALL" ? r.time : r.score} · +${r.tp} ${teamOf(r.w).name}`;
-    $("st").children[0].style.background = teamOf(r.w).color || "#ED1C24";
+    $("st").children[0].style.background = teamOf(r.w).color || "#ED1C24"; $("st").children[0].style.color = ink(teamOf(r.w).color || "#ED1C24");
     setImg($("stL"), L[r.w]);
     const lx = L[r.w] ? 0 : -250; $("stT").style.left = 330 + lx + "px"; $("stS").style.left = 340 + lx + "px";
     T.st = now; T.mv = 0;
@@ -516,7 +517,7 @@ function step() {
   if (M2) {
     $("m2L").textContent = [M2.lbl, M2.wt && M2.wt + " LBS"].filter(Boolean).join(" · ") || "OTHER MAT";
     $("m2P").textContent = M2.per; $("m2C").textContent = fmtClock(M2.run ? Math.max(0, M2.ms - (now - M2.at)) : M2.ms);
-    M2.r.forEach((x, i) => { const r = $("m2R" + i); r.children[0].style.background = x.c; r.children[1].innerHTML = esc(x.n || "—") + (x.top ? ' <span class="top">TOP</span>' : ""); r.children[2].textContent = x.s; });
+    M2.r.forEach((x, i) => { const r = $("m2R" + i); r.children[0].style.background = x.c; r.children[0].style.color = ink(x.c); r.children[1].innerHTML = esc(x.n || "—") + (x.top ? ' <span class="top">TOP</span>' : ""); r.children[2].textContent = x.s; });
   }
   $("m2Box").style.top = LAY.top ? "auto" : "40px"; $("m2Box").style.bottom = LAY.top ? "56px" : "auto";
   Y("m2", vis.m2 || 0, LAY.top ? 160 : -160);

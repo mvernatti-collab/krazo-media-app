@@ -1,3 +1,4 @@
+import { ink } from "/pt/ink.js";
 // Krazo graphics designs: the shared format and the renderer.
 //
 // A design is a whole graphics package: a palette + fonts, and a set of graphics
@@ -130,7 +131,7 @@ function baseCss(e) {
 function textCss(e, P, data) {
   const al = e.al === "l" ? "flex-start" : e.al === "r" ? "flex-end" : "center";
   return `display:flex;align-items:center;justify-content:${al};text-align:${e.al === "l" ? "left" : e.al === "r" ? "right" : "center"};white-space:nowrap;overflow:hidden;` +
-    `font-family:'${fontOf(e.font, P)}',Anton,Impact,sans-serif;font-size:${e.fs || 40}px;font-weight:${e.fw || 400};color:${color(e.col || "$text", P, data)};` +
+    `font-family:'${fontOf(e.font, P)}',Anton,Impact,sans-serif;font-size:${e.fs || 40}px;font-weight:${e.fw || 400};color:${!e.col && e.bg && e.bg.charAt(0) === "@" ? ink(color(e.bg, P, data)) : color(e.col || "$text", P, data)};` +
     `letter-spacing:${e.ls || 0}em;text-transform:${e.up === false ? "none" : "uppercase"};font-style:${e.it ? "italic" : "normal"};line-height:1;padding:0 ${e.pad === undefined ? 0 : e.pad}px;` +
     (e.bg ? "background:" + color(e.bg, P, data) + ";" : "") + (e.rad ? "border-radius:" + e.rad + "px;" : "") + (e.tsh ? "text-shadow:0 3px 10px rgba(0,0,0,.6);" : "");
 }

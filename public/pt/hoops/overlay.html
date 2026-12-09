@@ -231,6 +231,7 @@ table.bx tr.tot td{background:var(--lite)}
 import { holdMs, fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, derive, view, theme, fillProg, fillGfx, layoutOf, flipOf, newGame, qLabel, fmtClock, findPlayer, shortName, playerName, leaders, pct, blankLine, triggers, logoOf, imgSrc, teamFouls, other, usSide } from "/pt/hoops/hoops.js";
 import { follow } from "/pt/hoops/ui.js";
 import { autofit } from "/pt/autofit.js";
+import { ink } from "/pt/ink.js";
 // Long names and lines shrink to fit instead of getting cut off.
 const refit = autofit("#bug .tm .ab, #bug .st, #tag .tx, #thr .t, #thr .s, #lt .t1, #lt .t2, .lead .pr .nm b, table.bx td.nm, .cp-nm b, .cp-nm span, .cp-sc .n, .cp-col b, .cp-col span, .c-crew .crw b, .c-talent .tl1 .nm, .c-talent .tl1 .rl, .c-talent .tl1 .nt, .c-talent .tlN b, .c-talent .tlN span, .c-crew .crwp b, .c-crew .crwp span");
 import { mount as dMount, watchDesign, pal as dPal, loadFonts as dFonts } from "/pt/design/design.js";
@@ -338,7 +339,7 @@ function paintBug() {
   }
   ord.forEach((s, i) => {
     const el = $("bT" + i), t = teamOf(s);
-    el.children[0].style.background = t.color || "#444";
+    el.children[0].style.background = t.color || "#444"; el.children[0].style.color = ink(t.color || "#444");
     const want = L[s] ? `<img class="lg" src="${L[s]}" alt="">` : esc(t.short);
     if (el.children[0].dataset.k !== want) { el.children[0].innerHTML = want; el.children[0].dataset.k = want; }
     el.children[1].textContent = t.short || "";
@@ -369,7 +370,7 @@ let tagOn = null, tagUntil = 0, thr = null, ltCur = null, ltUntil = 0;
 function pushTag(t) { if (Q.length > 4) Q.shift(); Q.push({ ...t, at: Date.now() }); }
 function showThree(s, pid) {
   const pl = findPlayer(G, s, pid), Lx = pid && D.P[s][pid] ? D.P[s][pid] : null;
-  $("thrSd").style.background = teamOf(s).color;
+  $("thrSd").style.background = teamOf(s).color; $("thrSd").style.color = ink(teamOf(s).color);
   const src = L[s]; $("thrL").style.display = src ? "block" : "none"; if (src) $("thrL").src = src;
   const lx = src ? 0 : -132; $("thrT").style.left = 176 + lx + "px"; $("thrS").style.left = 180 + lx + "px";
   $("thrT").textContent = "Three!";
@@ -390,7 +391,7 @@ function paintLt() {
     DL.lt.update({ lt: { tag: o.hl || "", title: o.t1 || "", sub: o.t2 || "", num: o.num ? String(o.num) : "", color: t ? t.color : "", logo: o.side ? L[o.side] || "" : "", s1: sv(0, 1), s1k: sv(0, 0), s2: sv(1, 1), s2k: sv(1, 0), s3: sv(2, 1), s3k: sv(2, 0) } });
     return;
   }
-  $("ltN").style.background = t ? t.color : "var(--acc)";
+  $("ltN").style.background = t ? t.color : "var(--acc)"; $("ltN").style.color = t ? ink(t.color) : "";
   const pf = o.photo ? photoOf(o.photo) : "";
   $("ltN").innerHTML = pf ? `<img class="pf" src="${pf}" alt="">` : o.num ? `<b>#${esc(o.num)}</b>` : t && L[o.side] ? `<img class="lg" src="${L[o.side]}" alt="">` : "";
   $("ltN").style.display = pf || o.num || (t && L[o.side]) ? "flex" : "none";
@@ -456,7 +457,7 @@ async function resolveLogos() {
 
 // ---------- cards ----------
 let cardKey = "", cardShown = "";
-const logoHtml = (s, cls = "") => (L[s] ? `<img class="lg ${cls}" src="${L[s]}" alt="">` : `<div class="ph" style="background:${esc(teamOf(s).color)}">${esc(teamOf(s).short)}</div>`);
+const logoHtml = (s, cls = "") => (L[s] ? `<img class="lg ${cls}" src="${L[s]}" alt="">` : `<div class="ph" style="background:${esc(teamOf(s).color)};color:${ink(teamOf(s).color)}">${esc(teamOf(s).short)}</div>`);
 function record(s) {
   if (!G || s !== usSide(G)) return GF.oppRec || "";
   const done = P.schedule.filter((x) => x.status === "final" && x.id !== G.id && (x.level || "Varsity") === (G.level || "Varsity"));
@@ -470,7 +471,7 @@ function cmpRows(full = true) {
 }
 function leadCol(s, n = 3) {
   const top = leaders(G, D, s, n);
-  return `<div class="col"><div class="th">${L[s] ? `<img class="lg" src="${L[s]}" alt="">` : ""}${esc(teamOf(s).name)}</div>${top.map(({ pl, L: x }) => `<div class="pr"><div class="no" style="background:${esc(teamOf(s).color)}">${esc(pl.n)}</div><div class="nm"><b>${esc(playerName(pl))}</b><span>${x.reb} reb · ${x.as} ast · ${x.fgm}-${x.fga} fg${x.tpm ? " · " + x.tpm + " 3pt" : ""}</span></div><div class="pts">${x.pts}</div></div>`).join("") || `<div class="pr"><div class="nm"><span>No scoring yet</span></div></div>`}</div>`;
+  return `<div class="col"><div class="th">${L[s] ? `<img class="lg" src="${L[s]}" alt="">` : ""}${esc(teamOf(s).name)}</div>${top.map(({ pl, L: x }) => `<div class="pr"><div class="no" style="background:${esc(teamOf(s).color)};color:${ink(teamOf(s).color)}">${esc(pl.n)}</div><div class="nm"><b>${esc(playerName(pl))}</b><span>${x.reb} reb · ${x.as} ast · ${x.fgm}-${x.fga} fg${x.tpm ? " · " + x.tpm + " 3pt" : ""}</span></div><div class="pts">${x.pts}</div></div>`).join("") || `<div class="pr"><div class="nm"><span>No scoring yet</span></div></div>`}</div>`;
 }
 function scoreRow(big = false) {
   return `<div class="score"><div class="tc">${logoHtml("h")}<div class="n">${esc(teamOf("h").name)}</div><div class="s num">${D.h}</div></div><div class="mid">–</div><div class="tc r">${logoHtml("a")}<div class="n">${esc(teamOf("a").name)}</div><div class="s num">${D.a}</div></div></div>`;
@@ -497,7 +498,7 @@ function cardHtml(c) {
   if (c === "lead") return `<div class="hd"><span>Leading scorers</span><small>${when}</small></div><div class="lead">${leadCol("h")}${leadCol("a")}</div>${foot}`;
   if (c === "boxh" || c === "boxa") { const s = c === "boxh" ? "h" : "a"; return `<div class="hd"><span>Box score</span><small>${when}</small></div><div style="padding:10px 24px">${boxTable(s)}</div>`; }
   if (c === "half") return `<div class="hd"><span>Halftime</span><small>${esc(teamOf("h").short)} ${D.h} – ${D.a} ${esc(teamOf("a").short)}</small></div>${scoreRow()}<div class="cmp" style="padding-top:0">${cmpRows(false)}</div><div class="lead">${leadCol("h", 1)}${leadCol("a", 1)}</div>`;
-  if (c === "fin") { const w = D.h > D.a ? "h" : D.a > D.h ? "a" : ""; return `<div class="hd"><span>${G.status === "final" ? "Final" : "Score"}</span><small>${esc([G.level, dateTx()].filter(Boolean).join(" · "))}</small></div>${scoreRow()}<div class="win" style="background:${w ? esc(teamOf(w).color) : "var(--lite)"}">${w ? esc(teamOf(w).name) + (G.status === "final" ? " wins" : " leads") : G.status === "final" ? "Tied" : "Tied game"}</div>${qsRow()}<div class="lead">${leadCol("h", 2)}${leadCol("a", 2)}</div>`; }
+  if (c === "fin") { const w = D.h > D.a ? "h" : D.a > D.h ? "a" : ""; return `<div class="hd"><span>${G.status === "final" ? "Final" : "Score"}</span><small>${esc([G.level, dateTx()].filter(Boolean).join(" · "))}</small></div>${scoreRow()}<div class="win" style="background:${w ? esc(teamOf(w).color) : "var(--lite)"};color:${w ? ink(teamOf(w).color) : "#fff"}">${w ? esc(teamOf(w).name) + (G.status === "final" ? " wins" : " leads") : G.status === "final" ? "Tied" : "Tied game"}</div>${qsRow()}<div class="lead">${leadCol("h", 2)}${leadCol("a", 2)}</div>`; }
   if (c === "talent") return talentHtml();
   if (c === "crew") {
     const ppl = (GF.crew || []).filter((x) => x.name);
@@ -543,7 +544,7 @@ function crewGroups() {
 function cmpHtml(c) {
   const v = view(G, D, SL, Date.now(), 0), when = G.status === "final" ? "Final" : `${qLabel(v.q)} ${fmtClock(v.ms)}`;
   const lg = (s) => (L[s] ? `<img class="lg" src="${L[s]}" alt="">` : "");
-  const big = (s) => (L[s] ? `<img class="lg" src="${L[s]}" alt="">` : `<div class="ph" style="background:${esc(teamOf(s).color)}">${esc(teamOf(s).short)}</div>`);
+  const big = (s) => (L[s] ? `<img class="lg" src="${L[s]}" alt="">` : `<div class="ph" style="background:${esc(teamOf(s).color)};color:${ink(teamOf(s).color)}">${esc(teamOf(s).short)}</div>`);
   const label = (a, b) => `<div class="cp-l">${a}${b ? `<small>${b}</small>` : ""}</div>`;
   if (c === "stats" || c === "half") {
     const A = D.T.h, B = D.T.a;
@@ -552,7 +553,7 @@ function cmpHtml(c) {
     return label(c === "half" ? "Halftime" : "Team<br>stats", c === "half" ? "" : when) + `<div class="cp-b"><div class="cp-h"><div class="cp-t"></div>${cols.map((x) => `<div class="cp-v">${x[0]}</div>`).join("")}</div>` +
       ["h", "a"].map((s, i) => `<div class="cp-r"><div class="cp-t">${lg(s)}${esc(teamOf(s).short)}</div>${cols.map((x) => `<div class="cp-v ${(i ? x[4] > x[3] : x[3] > x[4]) ? "w" : ""}">${i ? x[2] : x[1]}</div>`).join("")}</div>`).join("") + `</div>`;
   }
-  if (c === "lead") return label("Leading<br>scorers", when) + ["h", "a"].map((s) => { const t = leaders(G, D, s, 1)[0]; return `<div class="cp-half">${t ? `<div class="cp-no" style="background:${esc(teamOf(s).color)}">${esc(t.pl.n)}</div><div class="cp-nm"><b>${esc(playerName(t.pl))}</b><span>${esc(teamOf(s).short)} · ${t.L.reb} reb · ${t.L.as} ast</span></div><div class="cp-pts">${t.L.pts}</div>` : `<div class="cp-nm"><span>${esc(teamOf(s).name)} · no scoring yet</span></div>`}</div>`; }).join("");
+  if (c === "lead") return label("Leading<br>scorers", when) + ["h", "a"].map((s) => { const t = leaders(G, D, s, 1)[0]; return `<div class="cp-half">${t ? `<div class="cp-no" style="background:${esc(teamOf(s).color)};color:${ink(teamOf(s).color)}">${esc(t.pl.n)}</div><div class="cp-nm"><b>${esc(playerName(t.pl))}</b><span>${esc(teamOf(s).short)} · ${t.L.reb} reb · ${t.L.as} ast</span></div><div class="cp-pts">${t.L.pts}</div>` : `<div class="cp-nm"><span>${esc(teamOf(s).name)} · no scoring yet</span></div>`}</div>`; }).join("");
   if (c === "fin" || c === "open") {
     const rec = c === "open";
     const team = (s, r) => `<div class="cp-sc ${r ? "r" : ""}">${big(s)}<div class="n">${esc(teamOf(s).name)}<small>${rec ? esc(record(s) || teamOf(s).mascot || "") : (() => { const t = leaders(G, D, s, 1)[0]; return t ? esc(shortName(t.pl) + " " + t.L.pts + " pts") : ""; })()}</small></div>${rec ? "" : `<div class="s">${D[s]}</div>`}</div>`;
@@ -637,7 +638,7 @@ function step() {
     while (Q.length && now - Q[0].at > 15000) Q.shift();
     const t = Q.shift();
     if (t && DL.pop) DL.pop.update({ pop: { text: t.tx || "", value: t.vl || "", color: t.side ? teamOf(t.side).color : "" } });
-    if (t) { tagOn = t; tagUntil = now + 4000; $("tagSd").style.background = t.side ? teamOf(t.side).color : "var(--acc)"; $("tagTx").textContent = t.tx; $("tagVl").textContent = t.vl || ""; $("tagVl").style.display = t.vl ? "flex" : "none"; }
+    if (t) { tagOn = t; tagUntil = now + 4000; $("tagSd").style.background = t.side ? teamOf(t.side).color : "var(--acc)"; $("tagSd").style.color = t.side ? ink(teamOf(t.side).color) : ""; $("tagTx").textContent = t.tx; $("tagVl").textContent = t.vl || ""; $("tagVl").style.display = t.vl ? "flex" : "none"; }
   }
   approach("tag", !!tagOn && tagFree, dt, 260); Y("tag", vis.tag, 60 * dir);
   // designed graphics follow the same show / hide as the built-in ones

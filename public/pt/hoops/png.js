@@ -1,5 +1,6 @@
 // Clean PNGs for social from a game: halftime, final, box score, top performers.
 // Drawn on a canvas in the program's graphics package (or this game's look).
+import { ink } from "/pt/ink.js";
 import { derive, theme, logoOf, leaders, pct, playerName, blankLine, usSide, other, qLabel, FONT_CSS, loadProg, saveProg, esc } from "/pt/hoops/hoops.js";
 
 // Wording on the PNGs. Each program can change it (✎ Wording next to the PNG buttons);
@@ -59,7 +60,7 @@ export async function renderPng(kind, G, P, { size = "post", look = {} } = {}) {
   const logo = (s, X, Y, sz) => {
     const im = LG[s];
     if (im) { const k = Math.min(sz / im.width, sz / im.height); const w = im.width * k, h = im.height * k; x.drawImage(im, X + (sz - w) / 2, Y + (sz - h) / 2, w, h); }
-    else { rect(X, Y, sz, sz, G.t[s].color || "#444"); txt(G.t[s].short, X + sz / 2, Y + sz * 0.64, sz * 0.36, "#fff", "center", sz * 0.9); }
+    else { rect(X, Y, sz, sz, G.t[s].color || "#444"); txt(G.t[s].short, X + sz / 2, Y + sz * 0.64, sz * 0.36, ink(G.t[s].color || "#444"), "center", sz * 0.9); }
   };
   // background + frame
   rect(0, 0, W, H, t.dark);
@@ -119,7 +120,7 @@ export async function renderPng(kind, G, P, { size = "post", look = {} } = {}) {
     list.forEach(({ s, pl, L }, i) => {
       const Yr = Y + i * rowH, nb = rowH * 0.8;
       rect(X, Yr + (rowH - nb) / 2, nb, nb, G.t[s].color || "#444");
-      txt(pl.n, X + nb / 2, Yr + (rowH - nb) / 2 + nb * 0.72, nb * 0.6, "#fff", "center");
+      txt(pl.n, X + nb / 2, Yr + (rowH - nb) / 2 + nb * 0.72, nb * 0.6, ink(G.t[s].color || "#444"), "center");
       txt(playerName(pl), X + nb + 24, Yr + rowH * 0.48, rowH * 0.36, t.text, "left", w - nb - 200);
       txt(`${G.t[s].short} · ${L.reb} reb · ${L.as} ast · ${L.fgm}-${L.fga} fg${L.tpm ? " · " + L.tpm + " 3pt" : ""}`, X + nb + 24, Yr + rowH * 0.78, rowH * 0.22, t.sub, "left", w - nb - 200);
       txt(L.pts, X + w, Yr + rowH * 0.66, rowH * 0.5, t.text, "right"); txt("pts", X + w, Yr + rowH * 0.88, rowH * 0.16, t.sub, "right");
@@ -144,7 +145,7 @@ export async function renderPng(kind, G, P, { size = "post", look = {} } = {}) {
     scoreBlock(y + 20, sh); y += sh + 40;
     if (kind === "final" && G.status === "final") {
       const w = D[us] > D[them] ? us : D[them] > D[us] ? them : "";
-      if (w) { rect(pad, y - 20, W - pad * 2, 64, G.t[w].color || t.acc); txt(fillTeam(w === us ? Wd.win : Wd.loss, G.t[w].name), W / 2, y + 26, 40, "#fff", "center", W - pad * 3); y += 64; }
+      if (w) { rect(pad, y - 20, W - pad * 2, 64, G.t[w].color || t.acc); txt(fillTeam(w === us ? Wd.win : Wd.loss, G.t[w].name), W / 2, y + 26, 40, ink(G.t[w].color || t.acc), "center", W - pad * 3); y += 64; }
     }
     const rest = H - fh - y - 20;
     const lst = [...leaders(G, D, "h", 1), ...leaders(G, D, "a", 1)].map((o, i) => ({ ...o, s: o.pl && (G.t.h.roster || []).includes(o.pl) ? "h" : "a" }));
