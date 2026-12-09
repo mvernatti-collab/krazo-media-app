@@ -199,6 +199,20 @@ function paintSchedule() {
   }).join("") || `<div class="empty" style="border:0">${S.show === "krazo" ? "No upcoming broadcasts on the schedule yet." : "Nothing on the schedule for these choices."}</div>`;
 }
 
+// ---------- photos (SmugMug, via /api/photos) ----------
+function paintPhotos(j) {
+  const gals = (j && j.galleries) || [], ph = (j && j.photos) || [];
+  if (!gals.length && !ph.length) return;
+  $("photos").hidden = false;
+  if (j.all) $("allPhotos").href = j.all;
+  const when = (d) => { const [y, m, dd] = String(d).split("-").map(Number); return y ? new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""; };
+  $("photoStrip").innerHTML = ph.slice(0, 16).map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc([p.title, p.by && "Photo: " + p.by].filter(Boolean).join(" · "))}"><img src="${esc(p.thumb)}" alt="${esc(p.title || "Ozark Tigers photo")}" loading="lazy"></a>`).join("");
+  $("galList").innerHTML = gals.slice(0, 6).map((g) => `<a class="gal" href="${esc(g.url)}" target="_blank" rel="noopener">
+    <div class="im" style="background-image:url('${esc(g.thumb)}')"></div>
+    <div class="tx"><i>${esc(when(g.date))}</i><b>${esc(g.title)}</b><span>${g.by ? "Photos: " + esc(g.by) : "Krazo Media"}</span></div></a>`).join("");
+}
+fetch("/api/photos").then((r) => (r.ok ? r.json() : null)).then(paintPhotos).catch(() => {});
+
 // ---------- replays ----------
 function paintReplays() {
   if (!S.streams) return;

@@ -138,3 +138,18 @@ footer a { font: 700 15px var(--cond); text-transform: uppercase; letter-spacing
   .count div { min-width: 0; flex: 1; }
   .hero .paw { width: 240px; }
 }
+
+/* photos (SmugMug) */
+.strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin-bottom: 14px; }
+.strip a { flex: 0 0 auto; height: 180px; border-radius: 10px; overflow: hidden; scroll-snap-align: start; background: var(--card); }
+.strip img { height: 100%; width: auto; display: block; }
+.gals { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.gal { display: block; text-decoration: none; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.gal:hover { border-color: var(--red); }
+.gal .im { aspect-ratio: 3/2; background: #111 center/cover no-repeat; }
+.gal .tx { padding: 10px 12px 12px; }
+.gal .tx i { display: block; font: 700 12px var(--cond); color: var(--red); text-transform: uppercase; letter-spacing: .1em; font-style: normal; }
+.gal .tx b { display: block; font: 400 20px/1.15 var(--disp); text-transform: uppercase; margin: 3px 0; }
+.gal .tx span { color: var(--mute); font-size: 13px; }
+.credit { color: var(--mute); font-size: 13px; margin: 10px 0 0; }
+@media (max-width: 600px) { .strip a { height: 130px; } .gals { grid-template-columns: 1fr 1fr; gap: 8px; } .gal .tx b { font-size: 16px; } .gal .tx { padding: 8px; } }
