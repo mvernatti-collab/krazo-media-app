@@ -394,14 +394,17 @@ async function msSchoolIds() {
 const idFor = (ids, name) => { if (!ids) return null; const n = msNorm(name); if (ids.has(n)) return ids.get(n); for (const [k, v] of ids) if (k && (n.startsWith(k) || k.startsWith(n))) return v; return null; };
 const blobToData = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
 async function msLogo(school) {
-  try { const r = await withTimeout(fetch(`/api/mshsaa?alg=${MS_ALG()}&school=${school}`), 9000); if (r.ok) { const j = await r.json(); if (j.logo) return j.logo; } } catch {}
-  try {
-    const html = await withTimeout(fetch(`/prx/mshsaa/MySchool/Rosters.aspx?s=${school}&alg=${MS_ALG()}`).then((r) => (r.ok ? r.text() : Promise.reject(r.status))), 9000);
-    const lp = (html.match(/Resources\/UploadedFiles\/Logos\/[^"' )]+/i) || [])[0]; if (!lp) return "";
-    for (const u of [lp.replace(/-\d+x\d+(\.\w+)$/, "$1"), lp]) {
-      try { const r = await withTimeout(fetch("/prx/mshsaa/" + u), 9000); const b = r.ok && (await r.blob()); if (b && b.size > 300 && /^image\//.test(b.type)) return await blobToData(b); } catch {}
-    }
-  } catch {}
+  // MSHSAA only answers through the /prx pass-through (our server is blocked), so go straight there.
+  const html = await withTimeout(fetch(`/prx/mshsaa/MySchool/Rosters.aspx?s=${school}&alg=${MS_ALG()}`).then((r) => (r.ok ? r.text() : Promise.reject(r.status))), 8000);
+  const lp = (html.match(/Resources\/UploadedFiles\/Logos\/[^"' )]+/i) || [])[0]; if (!lp) return "";
+  for (const u of [lp.replace(/-\d+x\d+(\.\w+)$/, "$1"), lp]) {
+    try {
+      const r = await withTimeout(fetch("/prx/mshsaa/" + u), 8000); if (!r.ok) continue;
+      const b = await withTimeout(r.blob(), 8000); if (!b || b.size < 300 || !/^image\//.test(b.type)) continue;
+      // Shrink before saving: a full-size logo can be too big to store, which used to stall the import.
+      return await withTimeout(shrinkImage(b, 400), 8000);
+    } catch {}
+  }
   return "";
 }
 async function msImport(onlyOpps) {
@@ -439,8 +442,12 @@ async function msImport(onlyOpps) {
     const need = wantLogo ? opps.filter((g) => { const k = msKeyOf(P, g), o = k && P.opps[k]; return g.school && (!o || force || !o.logo); }) : [];
     for (const g of need) {
       $("msSt").textContent = `Getting the ${g.opp} logo (${++i} of ${need.length})…`;
-      const data = await msLogo(g.school);
-      if (data) logos[g.school] = { ref: await saveImage(data, "opp-" + p + "-ms" + g.school), color: await logoColor(data) }; else miss++;
+      try {
+        const data = await msLogo(g.school);
+        if (!data) { miss++; continue; }
+        const color = await withTimeout(logoColor(data), 5000).catch(() => "");
+        logos[g.school] = { ref: await withTimeout(saveImage(data, "opp-" + p + "-ms" + g.school), 15000), color };
+      } catch { miss++; }
     }
     $("msSt").textContent = "Saving…";
     let nG = 0, nO = 0, nL = 0;
