@@ -53,16 +53,16 @@ img.lg{object-fit:contain;display:block}
 #mv .side{position:absolute;left:0;top:0;width:18px;height:140px}
 #mv .wipe{position:absolute;left:0;top:0;width:900px;height:140px;background:#ED1C24}
 #mv .lg{position:absolute;left:40px;top:20px;width:110px;height:100px}
-#mv .t{position:absolute;left:170px;top:8px;font-size:86px;line-height:1;color:#fff;white-space:nowrap}
-#mv .s{position:absolute;left:174px;top:100px;font-size:28px;color:#c9c9d0;white-space:nowrap;letter-spacing:.04em}
+#mv .t{position:absolute;left:170px;right:210px;top:8px;font-size:86px;line-height:1;color:#fff;white-space:nowrap;overflow:hidden}
+#mv .s{position:absolute;left:174px;right:210px;top:100px;font-size:28px;color:#c9c9d0;white-space:nowrap;overflow:hidden;letter-spacing:.04em}
 #mv .p{position:absolute;right:0;top:0;width:190px;height:140px;display:flex;align-items:center;justify-content:center;font-size:104px;color:#fff;background:#ED1C24;transform-origin:50% 50%}
 
 /* pin / tech fall stinger */
 #stBox{left:0;top:360px;width:1920px;height:360px}
 #st .red{position:absolute;left:0;top:0;width:1920px;height:360px;background:#ED1C24}
 #st .dark{position:absolute;left:0;top:60px;width:1920px;height:240px;background:#0d0d10}
-#st .big{position:absolute;left:330px;top:44px;font-size:250px;line-height:1;color:#fff;white-space:nowrap;transform-origin:0 50%}
-#st .sub{position:absolute;left:340px;top:296px;font-size:44px;color:#fff;white-space:nowrap;letter-spacing:.06em}
+#st .big{position:absolute;left:330px;right:60px;top:44px;font-size:250px;line-height:1;color:#fff;white-space:nowrap;overflow:hidden;transform-origin:0 50%}
+#st .sub{position:absolute;left:340px;right:60px;top:296px;font-size:44px;color:#fff;white-space:nowrap;overflow:hidden;letter-spacing:.06em}
 #st .lg{position:absolute;left:80px;top:70px;width:220px;height:220px}
 #st .bar{position:absolute;right:0;top:0;width:26px;height:240px;background:#fff}
 
@@ -140,7 +140,7 @@ img.lg{object-fit:contain;display:block}
 .big .body{display:flex;height:560px}
 .big .tm{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-width:0;padding:0 20px}
 .big .tm img{width:340px;height:300px}
-.big .tm .n{font-size:84px;line-height:1;white-space:nowrap}
+.big .tm .n{font-size:84px;line-height:1;white-space:nowrap;overflow:hidden;max-width:100%}
 .big .tm .r{font-size:36px;color:#ff4a51;letter-spacing:.06em}
 .big .tm .sc{font-size:170px;line-height:.9}
 .big .ph{width:300px;height:240px;display:flex;align-items:center;justify-content:center;font-size:110px;color:#fff}
@@ -207,6 +207,9 @@ img.lg{object-fit:contain;display:block}
 </div>
 <script type="module">
 import { listen, write } from "/pt/pt-sync.js";
+import { autofit } from "/pt/autofit.js";
+// Long names and lines shrink to fit instead of getting cut off.
+autofit("#bug .nm, #mv .t, #mv .s, #st .big, #st .sub, #res .ty, #res .wn, #res .sub, #lt .t1, #lt .t2, #ts .row .n, #brk .rw .nm b, .big .tm .n, #m2L, #m2 .r b");
 import { DOC, RESULTS, periodById, remaining, fmtClock, unpack, bandHex, defaultState, makeSkew, CLOCK, makeSkews, localize, liveClock } from "/pt/wrestle/core.js";
 import { GFX, blankGfx, logoSrc, crestSrc } from "/pt/wrestle/records.js";
 import { mount as dMount, watchDesign, pal as dPal, loadFonts as dFonts } from "/pt/design/design.js";

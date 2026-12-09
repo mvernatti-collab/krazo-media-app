@@ -84,6 +84,9 @@ function shell() {
       </div></div>
       <div class="card"><div class="row" style="margin-bottom:8px"><div class="lbl" style="margin:0;flex:1">Cards (tap again to take it off)</div><div class="seg" id="sizeSeg"><button data-size="compact">Compact</button><button data-size="full">Full screen</button></div></div><div class="tg" id="cards"></div><div class="row" style="margin-top:8px"><span class="muted" style="font-size:13px">⏱ Auto off after</span><div class="seg" id="holdSeg"></div><span class="muted" style="font-size:12px">cards, player cards, lower thirds</span></div>
         <div class="row" style="margin-top:8px"><label class="f">Ad for the ad card<select id="adSel"></select></label><label class="f">Opponent record (matchup card)<input id="oppRec" placeholder="e.g. 5-2" style="width:110px"></label></div></div>
+      <div class="card"><div class="row" style="margin-bottom:8px"><div class="lbl" style="margin:0;flex:1">Crew &amp; talent</div><button class="ghost sm" id="crewLoad">Load tonight's sign-ups</button></div>
+        <div id="crewList"></div>
+        <div class="row" style="margin-top:8px"><button class="ghost sm" id="crewAdd">+ Add person</button><button id="crewDuo">Lower third: our announcers</button><span class="muted" style="font-size:12px;flex:1 1 200px">The <b>Crew credits</b> card (above) thanks everyone on this list.</span></div></div>
       <div class="card"><div class="row"><div class="lbl" style="margin:0;flex:1">Players</div><div class="seg" id="sideSeg"></div></div>
         <div class="pls" id="pls" style="margin-top:10px"></div>
         <div id="plAct" style="margin-top:10px"></div></div>
@@ -144,6 +147,19 @@ function shell() {
   $("acc").onchange = () => set(() => (GF.look = { ...GF.look, acc: $("acc").value }));
   $("fnt").onchange = () => set(() => (GF.look = { ...GF.look, font: $("fnt").value }));
   $("lookReset").onclick = () => set(() => { GF.look = {}; GF.layout = {}; delete GF.flip; });
+  // ---- crew & talent ----
+  $("crewAdd").onclick = () => set(() => GF.crew.push({ role: "", name: "" }));
+  $("crewDuo").onclick = () => {
+    const t = talent(); if (!t.length) return toast("Add the announcers first (roles like Play-by-play, Analyst)");
+    set(() => { GF.lt = { hl: "On the call", title: t.map((c) => c.name).join(" & "), sub: t.map((c) => c.role).join(" & ") + " · Krazo Media" }; holdLt(GF); });
+  };
+  $("crewLoad").onclick = loadCrew;
+  $("crewList").onchange = (e) => { const r = e.target.closest("[data-ci]"); if (!r) return; const i = +r.dataset.ci, k = e.target.dataset.f; if (k) set(() => (GF.crew[i][k] = e.target.value.trim())); };
+  $("crewList").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return; const i = +b.closest("[data-ci]").dataset.ci, c = GF.crew[i];
+    if (b.dataset.a === "x") return set(() => GF.crew.splice(i, 1));
+    if (b.dataset.a === "lt") { if (!c.name) return; set(() => { GF.lt = { hl: "Krazo Media", title: c.name, sub: c.role || "Krazo Media crew" }; holdLt(GF); }); }
+  };
   $("ltFlash").onclick = () => { const o = ltVals(); if (!o.t1 && !o.t2) return; rememberLt(o); fire({ k: "lt", ...o, ms: 8000 }); toast("Sent"); };
   $("ltHold").onclick = () => { const o = ltVals(); if (ltHeld(GF)) return set(() => (GF.show.lt = false)); if (!o.t1 && !o.t2) return; rememberLt(o); set(() => { GF.lt = { hl: o.hl, title: o.t1, sub: o.t2 }; holdLt(GF); }); };
   $("pvOn").checked = innerWidth > 900 && localStorage.getItem("krazo-hoops-pv") !== "0";
@@ -163,8 +179,39 @@ function preview() {
 function fitPv() { const w = $("pv").clientWidth; $("pvf").style.transform = `scale(${w / 1920})`; }
 
 // ---------- painting ----------
+// ---- crew & talent: who's working tonight, from the crew sign-ups or typed in ----
+const TALENT = /play|analyst|color|announc|talent|host|sideline report/i;
+const talent = () => (GF.crew || []).filter((c) => c.name && TALENT.test(c.role || ""));
+const ROLE_NAMES = { "Producer/Switcher": "Producer", "Main Camera": "Camera", "Sideline Camera 1": "Camera", "Sideline Camera 2": "Camera", "Audio - Play by Play": "Play-by-play", "Audio - Analyst": "Analyst", "Video Board Operator": "Video board" };
+function paintCrew() {
+  const box = $("crewList"); if (!box || box.contains(document.activeElement)) return;
+  const html = (GF.crew || []).map((c, i) => `<div class="row" data-ci="${i}" style="margin-bottom:6px"><input data-f="role" value="${esc(c.role || "")}" placeholder="Role, e.g. Play-by-play" style="flex:1 1 140px"><input data-f="name" value="${esc(c.name || "")}" placeholder="Name" style="flex:2 1 180px"><button class="sm" data-a="lt" ${c.name ? "" : "disabled"}>Lower third</button><button class="ghost sm" data-a="x" title="Remove">✕</button></div>`).join("")
+    || `<p class="muted" style="font-size:13px;margin:0">No one yet. Load tonight's crew sign-ups, or add people by hand.</p>`;
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+// Reads the crew Schedule (streams) for tonight's game in this program and fills the list.
+async function loadCrew() {
+  const KEY = "AIzaSyCz0pCY92VlNOWlKiCYlXc7Qd98QSTXaU8", URL = "https://firestore.googleapis.com/v1/projects/krazo-media-app/databases/(default)/documents/streams?pageSize=400&key=" + KEY;
+  const val = (v) => !v ? null : "stringValue" in v ? v.stringValue : "booleanValue" in v ? v.booleanValue : "integerValue" in v ? +v.integerValue : "doubleValue" in v ? v.doubleValue
+    : "arrayValue" in v ? (v.arrayValue.values || []).map(val) : "mapValue" in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, val(x)])) : null;
+  let docs;
+  try { const r = await fetch(URL); if (!r.ok) throw 0; docs = ((await r.json()).documents || []).map((d) => ({ id: d.name.split("/").pop(), ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, x]) => [k, val(x)])) })); }
+  catch { return toast("Couldn't reach the crew schedule. Add people by hand."); }
+  const want = (G.date ? new Date(G.date + "T12:00:00") : new Date()).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const prog = /girl/i.test(p) ? "girls" : "boys";
+  const hits = docs.filter((s) => String(s.date || "").trim() === want && /basketball/i.test(s.sportKey || "") && new RegExp(prog.slice(0, -1), "i").test(s.sportKey || ""));
+  const s = hits[0] || docs.find((x) => String(x.date || "").trim() === want && /basketball/i.test(x.sportKey || ""));
+  if (!s) return toast(`No crew sign-ups found for ${want}. Add people by hand.`);
+  const list = [];
+  for (const [role, v] of Object.entries(s.roles || {})) for (const x of Array.isArray(v) ? v : v && v.name ? [v] : []) if (x && x.name) list.push({ role: ROLE_NAMES[role] || role.replace(/^Audio - /, ""), name: x.name });
+  if (!list.length) return toast("Tonight's event has no one signed up yet.");
+  if ((GF.crew || []).some((c) => c.name) && !confirm(`Replace the list with ${list.length} people from tonight's sign-ups?`)) return;
+  set(() => (GF.crew = list)); toast(`Loaded ${list.length} from tonight's sign-ups`);
+}
+
 function paint() {
   if (!G || !$("cards")) return;
+  paintCrew();
   const v = view(G, D, SL, Date.now(), skew ? skew.off() : 0);
   $("sc").textContent = `${G.t.h.short} ${v.h} – ${v.a} ${G.t.a.short}`;
   $("sc2").textContent = G.status === "final" ? "Final" : `${qLabel(v.q)} · ${fmtClock(v.ms)}${v.src === "board" ? " · scoreboard" : ""}`;
