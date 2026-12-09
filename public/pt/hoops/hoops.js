@@ -371,6 +371,11 @@ export async function imgSrc(ref) {
 }
 export const OZARK_LOGO = "/pt/wrestle/img/ozark-paw.png";
 export const logoOf = (team) => imgSrc((team && team.logo) || (team && /^ozark$/i.test(team.name || "") ? OZARK_LOGO : ""));
+// Crew profiles (one list for every program and sport): { list: [{ id, name, role, year, note, photo }] }.
+// role = their usual job (Play-by-play, Camera…); photo = an image ref for imgSrc.
+export const CREW_DOC = "krazo-crew";
+export async function loadCrewProfiles() { const x = unpack(await read(CREW_DOC).catch(() => null)); return (x && Array.isArray(x.list) ? x.list : []); }
+export async function saveCrewProfiles(list) { await write(CREW_DOC, pack({ list, v: Date.now() })); return list; }
 export async function saveImage(dataUrl, key = uid(8)) { await write(DOCS.img(key), { img: dataUrl, v: Date.now() }); imgCache[key] = Promise.resolve(dataUrl); return "doc:" + key + "?" + Date.now(); }
 export function shrinkImage(file, max = 300) {
   return new Promise((res, rej) => {
@@ -431,7 +436,7 @@ export function expireGfx(g, now = Date.now()) {
   if (s.lt && late(s.ltAt, MINE.lt)) { s.lt = false; ch = true; }
   return ch;
 }
-export function fillGfx(g) { const b = blankGfx(); if (!g) return b; return { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, auto: { ...b.auto, ...(g.auto || {}) }, layout: { ...b.layout, ...(g.layout || {}) }, look: g.look || {}, fire: g.fire || { n: 0 }, crew: Array.isArray(g.crew) ? g.crew : [] }; }
+export function fillGfx(g) { const b = blankGfx(); if (!g) return b; return { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, auto: { ...b.auto, ...(g.auto || {}) }, layout: { ...b.layout, ...(g.layout || {}) }, look: g.look || {}, fire: g.fire || { n: 0 }, crew: Array.isArray(g.crew) ? g.crew : [], spot: Array.isArray(g.spot) ? g.spot : [] }; }
 
 // Auto-graphic triggers for one new event (given the derived state after it).
 export function triggers(G, D, e, prevList) {
