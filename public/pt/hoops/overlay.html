@@ -80,6 +80,26 @@ img.lg{object-fit:contain;display:block}
 .c-crew .crw div{min-width:0;border-left:6px solid var(--acc);padding-left:18px}
 .c-crew .crw span{display:block;font-size:24px;color:var(--sub);letter-spacing:.1em;text-transform:uppercase}
 .c-crew .crw b{display:block;font-weight:400;font-size:44px;line-height:1.1;white-space:nowrap;overflow:hidden}
+#lt .nb img.pf{width:176px;height:176px;object-fit:cover}
+.c-talent .tl1{display:flex;align-items:center;gap:48px;padding:40px 56px}
+.c-talent .tl1 .pf{width:400px;height:400px;flex:0 0 auto;object-fit:cover;border:8px solid var(--acc);background:var(--mid)}
+.c-talent .tl1 .tx{min-width:0;flex:1}
+.c-talent .tl1 .tg{display:inline-block;background:var(--acc);color:#fff;font-size:30px;letter-spacing:.14em;padding:4px 14px}
+.c-talent .tl1 .nm{font-size:110px;line-height:1;margin-top:14px;white-space:nowrap;overflow:hidden}
+.c-talent .tl1 .rl{font-size:44px;color:var(--sub);letter-spacing:.06em;margin-top:8px;white-space:nowrap;overflow:hidden}
+.c-talent .tl1 .nt{font-size:34px;margin-top:22px;white-space:nowrap;overflow:hidden}
+.c-talent .tlN{display:flex;justify-content:center;gap:56px;padding:40px 48px}
+.c-talent .tlN > div{flex:1;min-width:0;max-width:520px;text-align:center}
+.c-talent .tlN .pf{width:300px;height:300px;object-fit:cover;border:8px solid var(--acc);background:var(--mid)}
+.c-talent .tlN b{display:block;font-weight:400;font-size:60px;line-height:1.05;margin-top:16px;white-space:nowrap;overflow:hidden}
+.c-talent .tlN span{display:block;font-size:30px;color:var(--sub);letter-spacing:.08em;white-space:nowrap;overflow:hidden}
+.c-crew .crwp{display:grid;grid-template-columns:repeat(var(--cc,4),minmax(0,1fr));gap:22px 30px;padding:30px 48px 24px;text-align:center}
+.c-crew .crwp div{min-width:0}
+.c-crew .crwp .pf{width:150px;height:150px;border-radius:50%;object-fit:cover;border:5px solid var(--acc);background:var(--mid);display:block;margin:0 auto 10px}
+.c-crew .crwp .pf.no{display:flex;align-items:center;justify-content:center;font-size:56px;color:var(--sub)}
+.c-crew .crwp b{display:block;font-weight:400;font-size:36px;line-height:1.1;white-space:nowrap;overflow:hidden}
+.c-crew .crwp span{display:block;font-size:22px;color:var(--sub);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.cp-pf{width:84px;height:84px;object-fit:cover;flex:0 0 auto;margin-right:14px;border:3px solid var(--acc)}
 .cd .ft{height:60px;display:flex;align-items:center;justify-content:center;font-size:26px;background:var(--lite);letter-spacing:.06em}
 .cd .ft img{height:40px}
 .vs{display:flex;height:430px}
@@ -212,7 +232,7 @@ import { holdMs, fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, deri
 import { follow } from "/pt/hoops/ui.js";
 import { autofit } from "/pt/autofit.js";
 // Long names and lines shrink to fit instead of getting cut off.
-const refit = autofit("#bug .tm .ab, #bug .st, #tag .tx, #thr .t, #thr .s, #lt .t1, #lt .t2, .lead .pr .nm b, table.bx td.nm, .cp-nm b, .cp-nm span, .cp-sc .n, .cp-col b, .cp-col span, .c-crew .crw b");
+const refit = autofit("#bug .tm .ab, #bug .st, #tag .tx, #thr .t, #thr .s, #lt .t1, #lt .t2, .lead .pr .nm b, table.bx td.nm, .cp-nm b, .cp-nm span, .cp-sc .n, .cp-col b, .cp-col span, .c-crew .crw b, .c-talent .tl1 .nm, .c-talent .tl1 .rl, .c-talent .tl1 .nt, .c-talent .tlN b, .c-talent .tlN span, .c-crew .crwp b, .c-crew .crwp span");
 import { mount as dMount, watchDesign, pal as dPal, loadFonts as dFonts } from "/pt/design/design.js";
 const QS = new URLSearchParams(location.search);
 const p = PROGS[QS.get("p")] ? QS.get("p") : "boys";
@@ -371,8 +391,9 @@ function paintLt() {
     return;
   }
   $("ltN").style.background = t ? t.color : "var(--acc)";
-  $("ltN").innerHTML = o.num ? `<b>#${esc(o.num)}</b>` : t && L[o.side] ? `<img class="lg" src="${L[o.side]}" alt="">` : "";
-  $("ltN").style.display = o.num || (t && L[o.side]) ? "flex" : "none";
+  const pf = o.photo ? photoOf(o.photo) : "";
+  $("ltN").innerHTML = pf ? `<img class="pf" src="${pf}" alt="">` : o.num ? `<b>#${esc(o.num)}</b>` : t && L[o.side] ? `<img class="lg" src="${L[o.side]}" alt="">` : "";
+  $("ltN").style.display = pf || o.num || (t && L[o.side]) ? "flex" : "none";
   $("ltH").textContent = o.hl || ""; $("ltH").style.display = o.hl ? "block" : "none";
   $("lt1").textContent = o.t1 || ""; $("lt2").textContent = o.t2 || "";
   $("ltS").innerHTML = (o.stats || []).map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
@@ -477,13 +498,40 @@ function cardHtml(c) {
   if (c === "boxh" || c === "boxa") { const s = c === "boxh" ? "h" : "a"; return `<div class="hd"><span>Box score</span><small>${when}</small></div><div style="padding:10px 24px">${boxTable(s)}</div>`; }
   if (c === "half") return `<div class="hd"><span>Halftime</span><small>${esc(teamOf("h").short)} ${D.h} – ${D.a} ${esc(teamOf("a").short)}</small></div>${scoreRow()}<div class="cmp" style="padding-top:0">${cmpRows(false)}</div><div class="lead">${leadCol("h", 1)}${leadCol("a", 1)}</div>`;
   if (c === "fin") { const w = D.h > D.a ? "h" : D.a > D.h ? "a" : ""; return `<div class="hd"><span>${G.status === "final" ? "Final" : "Score"}</span><small>${esc([G.level, dateTx()].filter(Boolean).join(" · "))}</small></div>${scoreRow()}<div class="win" style="background:${w ? esc(teamOf(w).color) : "var(--lite)"}">${w ? esc(teamOf(w).name) + (G.status === "final" ? " wins" : " leads") : G.status === "final" ? "Tied" : "Tied game"}</div>${qsRow()}<div class="lead">${leadCol("h", 2)}${leadCol("a", 2)}</div>`; }
+  if (c === "talent") return talentHtml();
   if (c === "crew") {
+    const ppl = (GF.crew || []).filter((x) => x.name);
+    if (ppl.some((x) => x.photo) && ppl.length <= 12) {
+      const rank = (r) => { const i = CREW_ORDER.findIndex((k) => String(r || "").toLowerCase().includes(k)); return i < 0 ? 99 : i; };
+      const s = ppl.slice().sort((a, b) => rank(a.role) - rank(b.role));
+      return `<div class="hd"><span>Tonight's crew</span><small>KRAZO MEDIA</small></div><div class="crwp" style="--cc:${s.length > 8 ? 6 : s.length > 4 ? 4 : s.length}">${s.map((x) => `<div>${pfImg(x.photo) || `<div class="pf no">${esc((x.name || "?")[0])}</div>`}<b>${esc(x.name)}</b><span>${esc(x.role || "Crew")}</span></div>`).join("")}</div><div class="ft"><img src="/pt/krazo.png" alt="">Produced by Krazo Media · Ozark High School student media</div>`;
+    }
     const g = crewGroups(); if (!g.length) return "";
     return `<div class="hd"><span>Tonight's crew</span><small>KRAZO MEDIA</small></div><div class="crw" style="--cc:${g.length > 8 ? 3 : 2}">${g.map(([r, n]) => `<div><span>${esc(r)}</span><b>${esc(n)}</b></div>`).join("")}</div><div class="ft"><img src="/pt/krazo.png" alt="">Produced by Krazo Media · Ozark High School student media</div>`;
   }
   if (c === "ad") { const a = ADS.find((x) => x.id === GF.ad) || ADS[0]; if (!a) return ""; return `<div class="tp">Brought to you by</div><div class="im" id="adIm"><span>${esc(a.name)}</span></div><div class="bt"><b>${esc(a.name)}</b>${a.tag ? `<span>${esc(a.tag)}</span>` : ""}</div>`; }
   return "";
 }
+// Crew photos (image refs from the crew profiles), loaded once and kept.
+const PHOTOS = {};
+function photoOf(ref) {
+  if (!ref) return "";
+  if (ref in PHOTOS) return PHOTOS[ref] || "";
+  PHOTOS[ref] = "";
+  imgSrc(ref).then(function (u) { PHOTOS[ref] = u || ""; if (u) { cardKey = ""; paintCard(true); if (ltCur) paintLt(); } }).catch(function () {});
+  return "";
+}
+const pfImg = (ref, cls) => { const u = photoOf(ref); return u ? `<img class="${cls || "pf"}" src="${u}" alt="">` : ""; };
+function talentHtml() {
+  const t = (GF.spot || []).filter((c) => c.name); if (!t.length) return "";
+  const foot = `<div class="ft"><img src="/pt/krazo.png" alt="">A Krazo Media broadcast · Ozark High School student media</div>`;
+  if (t.length === 1) {
+    const c = t[0];
+    return `<div class="tl1">${pfImg(c.photo) || ""}<div class="tx"><div class="tg">${TALENT_RE.test(c.role) ? "On the call" : "Krazo Media"}</div><div class="nm">${esc(c.name)}</div><div class="rl">${esc([c.role, c.year].filter(Boolean).join(" · "))}</div>${c.note ? `<div class="nt">${esc(c.note)}</div>` : ""}</div></div>${foot}`;
+  }
+  return `<div class="hd"><span>On the call</span><small>KRAZO MEDIA</small></div><div class="tlN">${t.map((c) => `<div>${pfImg(c.photo)}<b>${esc(c.name)}</b><span>${esc([c.role, c.year].filter(Boolean).join(" · "))}</span></div>`).join("")}</div>${foot}`;
+}
+const TALENT_RE = /play|analyst|color|announc|talent|host|sideline report/i;
 // Crew credits: people grouped by role, the announcers first, in a set order.
 const CREW_ORDER = ["play-by-play", "analyst", "color", "sideline", "host", "producer", "director", "technical director", "switcher", "graphics", "replay", "camera", "audio", "photographer", "videographer", "video board", "social"];
 function crewGroups() {
@@ -514,6 +562,7 @@ function cmpHtml(c) {
     const s = c === "boxh" ? "h" : "a", top = leaders(G, D, s, 4);
     return label(esc(teamOf(s).short), when) + (top.map(({ pl, L: x }) => `<div class="cp-col"><b>#${esc(pl.n)} ${esc(shortName(pl))}</b><i>${x.pts}</i><span>${x.reb} reb · ${x.as} ast</span></div>`).join("") || `<div class="cp-col"><span>No scoring yet</span></div>`);
   }
+  if (c === "talent") { const t = (GF.spot || []).filter((x) => x.name); if (!t.length) return ""; return label(t.length > 1 || TALENT_RE.test(t[0].role) ? "On the<br>call" : "Krazo<br>Media", "") + t.slice(0, 3).map((x) => `<div class="cp-half">${pfImg(x.photo, "cp-pf")}<div class="cp-nm"><b>${esc(x.name)}</b><span>${esc([x.role, x.year].filter(Boolean).join(" · "))}</span></div></div>`).join(""); }
   if (c === "crew") { const g = crewGroups(); if (!g.length) return ""; return label("Krazo<br>crew", "") + g.slice(0, 5).map(([r, n]) => `<div class="cp-col"><b>${esc(n)}</b><span>${esc(r)}</span></div>`).join(""); }
   if (c === "ad") { const a = ADS.find((x) => x.id === GF.ad) || ADS[0]; if (!a) return ""; return label("Sponsor", "") + `<div class="cp-ad" id="cpAd"><span>${esc(a.name)}</span></div><div class="cp-col"><b style="font-size:46px">${esc(a.name)}</b><span>${esc(a.tag || "")}</span></div>`; }
   return "";
@@ -600,7 +649,7 @@ function step() {
   else if (cb.left) { cb.left = ""; }
   // custom lower third held on by the director
   const ltUp = !!sh.lt && (!hm || now - seenAt("l", (GF.lt.title || "") + "|" + (sh.ltAt || 0), sh.ltAt) < hm);
-  if (ltUp && GF.lt && (GF.lt.title || GF.lt.sub) && !ltCur) showLt({ hl: GF.lt.hl || "", t1: GF.lt.title, t2: GF.lt.sub, side: "", stats: [] }, 0);
+  if (ltUp && GF.lt && (GF.lt.title || GF.lt.sub) && !ltCur) showLt({ hl: GF.lt.hl || "", t1: GF.lt.title, t2: GF.lt.sub, side: "", stats: [], photo: GF.lt.photo || "" }, 0);
   if (!ltUp && ltCur && ltUntil === Infinity) ltUntil = 0;
   // sponsor bug
   const sps = ADS.filter((a) => a.rot !== false);
@@ -651,7 +700,10 @@ function demoGame() {
 function demoShow() {
   G = demoGame(); D = derive(G); seen = new Set(["d1", "d2"]); lastSc = { h: null, a: null }; resolveLogos();
   // preview a card in demo mode: overlay.html?demo&card=crew (add &size=compact for the compact one)
-  if (QS.get("card")) { GF.crew = [{ role: "Play-by-play", name: "Matt Vernatti" }, { role: "Analyst", name: "Kendall Richardson" }, { role: "Producer", name: "Ava Thompson" }, { role: "Camera", name: "Jaden Brooks" }, { role: "Camera", name: "Maddie Collins" }, { role: "Graphics", name: "Ty Nguyen" }, { role: "Photographer", name: "Madison Dean" }]; GF.show.card = QS.get("card"); GF.show.size = QS.get("size") || "full"; GF.hold = 0; }
+  if (QS.get("card")) { GF.crew = [{ role: "Play-by-play", name: "Matt Vernatti" }, { role: "Analyst", name: "Kendall Richardson" }, { role: "Producer", name: "Ava Thompson" }, { role: "Camera", name: "Jaden Brooks" }, { role: "Camera", name: "Maddie Collins" }, { role: "Graphics", name: "Ty Nguyen" }, { role: "Photographer", name: "Madison Dean" }]; GF.show.card = QS.get("card"); GF.show.size = QS.get("size") || "full"; GF.hold = 0;
+    const ph = "/pt/wrestle/img/ozark-paw.png"; GF.crew.forEach((c, i) => { if (QS.has("photos") && i < 5) c.photo = ph; });
+    GF.spot = GF.crew.slice(0, QS.get("n") === "2" ? 2 : 1).map((c) => ({ ...c, photo: ph, year: "Sr.", note: "Third year on the call for Krazo Media" }));
+    if (QS.has("lt")) { GF.show.card = ""; GF.lt = { hl: "Krazo Media", title: "Matt Vernatti", sub: "Play-by-play", photo: ph }; GF.show.lt = true; GF.show.ltAt = Date.now(); } }
 }
 addEventListener("message", function (e) {
   const m = e.data; if (!DEMO || !m || m.type !== "krazo-look") return;
