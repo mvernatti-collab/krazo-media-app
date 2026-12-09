@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crew profiles · Krazo Media</title>
+<link rel="icon" href="/pt/krazo.png">
+<style>
+:root{--red:#ED1C24;--bg:#0c0c0f;--card:#141418;--line:#2b2b32;--mute:#9a9aa3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font:15px -apple-system,Helvetica,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0c0c0ff2;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+header img{height:34px}
+header b{font:800 20px -apple-system,Arial;flex:1}
+a.l{color:var(--mute);text-decoration:none;font-weight:700;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:6px 11px}
+main{max-width:1100px;margin:0 auto;padding:18px 14px 60px}
+p.d{color:var(--mute);margin:4px 0 16px;line-height:1.45}
+button{font:700 14px -apple-system,Arial;color:#fff;background:#24242b;border:1px solid var(--line);border-radius:9px;padding:9px 14px;cursor:pointer}
+button.red{background:var(--red);border-color:var(--red)}
+button.sm{padding:6px 10px;font-size:13px}
+input,select{font:15px -apple-system,Arial;color:#fff;background:#0c0c0f;border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.ph{width:100%;aspect-ratio:1;border-radius:12px;background:#1f1f25 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--mute);font-weight:700;cursor:pointer;position:relative;overflow:hidden}
+.ph span{background:#000a;padding:6px 10px;border-radius:999px;font-size:13px}
+.row{display:flex;gap:8px}
+.lbl{font:700 11px -apple-system,Arial;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000;border:1px solid var(--line);padding:10px 16px;border-radius:999px;opacity:0;transition:.2s}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header><a href="/crew"><img src="/pt/krazo.png" alt="Krazo Media"></a><b>Crew profiles</b><a class="l" href="/crew">← Crew area</a></header>
+<main>
+  <p class="d">Everyone on the Krazo crew, with a photo and their usual job. On the Graphics page you pick who's doing what tonight; the announcer graphics and crew credits use these names and photos. Square photos work best (they're cropped to fill).</p>
+  <div class="row" style="margin-bottom:14px"><button class="red" id="add">+ Add a person</button><button id="save">Save</button><span id="dirty" class="lbl" style="align-self:center"></span></div>
+  <div class="grid" id="grid"></div>
+</main>
+<input type="file" id="file" accept="image/*" hidden>
+<div class="toast" id="toast"></div>
+<script type="module">
+import { loadCrewProfiles, saveCrewProfiles, saveImage, shrinkImage, imgSrc, uid, esc } from "/pt/hoops/hoops.js";
+import { gate } from "/pt/hoops/access.js";
+const $ = (id) => document.getElementById(id);
+const toast = (t) => { $("toast").textContent = t; $("toast").classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").classList.remove("on"), 2200); };
+const ROLES = ["Play-by-play", "Analyst", "Sideline reporter", "Producer", "Director", "Graphics", "Replay", "Camera", "Audio", "Photographer", "Videographer", "Video board", "Social media"];
+let L = [], dirty = false, picking = -1;
+const mark = (d = true) => { dirty = d; $("dirty").textContent = d ? "Not saved" : ""; };
+async function paint() {
+  $("grid").innerHTML = L.map((c, i) => `<div class="pc" data-i="${i}">
+    <div class="ph" data-a="photo" id="ph${i}"><span>${c.photo ? "Change photo" : "+ Add photo"}</span></div>
+    <input data-f="name" value="${esc(c.name || "")}" placeholder="Name">
+    <select data-f="role">${["", ...ROLES, ...(c.role && !ROLES.includes(c.role) ? [c.role] : [])].map((r) => `<option ${r === (c.role || "") ? "selected" : ""} value="${esc(r)}">${r ? esc(r) : "Usual job…"}</option>`).join("")}</select>
+    <div class="row"><input data-f="year" value="${esc(c.year || "")}" placeholder="Class, e.g. Sr." style="flex:1"><button class="sm" data-a="x">Remove</button></div>
+    <input data-f="note" value="${esc(c.note || "")}" placeholder="One line for the spotlight, e.g. 3rd year on the call">
+  </div>`).join("") || `<p class="d">No one yet. Add your announcers first.</p>`;
+  L.forEach(async (c, i) => { if (!c.photo) return; const s = await imgSrc(c.photo); const el = $("ph" + i); if (el && s) el.style.backgroundImage = `url("${s}")`; });
+}
+$("grid").addEventListener("change", (e) => { const i = +e.target.closest("[data-i]").dataset.i, f = e.target.dataset.f; if (!f) return; L[i][f] = e.target.value.trim(); mark(); });
+$("grid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-a]"); if (!b) return; const i = +b.closest("[data-i]").dataset.i;
+  if (b.dataset.a === "x") { if (!confirm(`Remove ${L[i].name || "this person"}?`)) return; L.splice(i, 1); mark(); paint(); }
+  if (b.dataset.a === "photo") { picking = i; $("file").click(); }
+});
+$("file").onchange = async () => {
+  const f = $("file").files[0]; $("file").value = ""; if (!f || picking < 0) return;
+  try { toast("Uploading…"); const data = await shrinkImage(f, 600); L[picking].photo = await saveImage(data); mark(); paint(); toast("Photo added. Save when you're done."); }
+  catch (e) { toast("Couldn't use that image"); }
+};
+$("add").onclick = () => { L.push({ id: uid(8), name: "", role: "", year: "", note: "", photo: "" }); mark(); paint(); };
+$("save").onclick = async () => { try { await saveCrewProfiles(L.filter((c) => c.name)); L = L.filter((c) => c.name); mark(false); paint(); toast("Saved"); } catch (e) { toast("Couldn't save: " + e.message); } };
+addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+(async () => { await gate(new URLSearchParams(location.search).get("p") || "boys", "gfx", "Crew profiles"); L = await loadCrewProfiles(); paint(); })();
+</script>
+</body>
+</html>

@@ -51,7 +51,7 @@ main{max-width:1400px}
 <main id="app"><div class="muted">Loading…</div></main>
 <dialog id="dlg"></dialog>
 <script type="module">
-import { layoutOf, flipOf, evTime, PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx } from "/pt/hoops/hoops.js";
+import { layoutOf, flipOf, evTime, PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx, loadCrewProfiles } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { loadProg as dLoadProg, saveProg as dSaveProg } from "/pt/hoops/hoops.js";
 import { designPicker } from "/pt/design/picker.js";
@@ -84,9 +84,9 @@ function shell() {
       </div></div>
       <div class="card"><div class="row" style="margin-bottom:8px"><div class="lbl" style="margin:0;flex:1">Cards (tap again to take it off)</div><div class="seg" id="sizeSeg"><button data-size="compact">Compact</button><button data-size="full">Full screen</button></div></div><div class="tg" id="cards"></div><div class="row" style="margin-top:8px"><span class="muted" style="font-size:13px">⏱ Auto off after</span><div class="seg" id="holdSeg"></div><span class="muted" style="font-size:12px">cards, player cards, lower thirds</span></div>
         <div class="row" style="margin-top:8px"><label class="f">Ad for the ad card<select id="adSel"></select></label><label class="f">Opponent record (matchup card)<input id="oppRec" placeholder="e.g. 5-2" style="width:110px"></label></div></div>
-      <div class="card"><div class="row" style="margin-bottom:8px"><div class="lbl" style="margin:0;flex:1">Crew &amp; talent</div><button class="ghost sm" id="crewLoad">Load tonight's sign-ups</button></div>
+      <div class="card"><div class="row" style="margin-bottom:8px"><div class="lbl" style="margin:0;flex:1">Crew &amp; talent</div><a class="btn ghost sm" id="crewEdit" href="/pt/crew.html" target="_blank" style="padding:6px 10px;font-size:13px">Edit profiles ↗</a><button class="ghost sm" id="crewLoad">Load tonight's sign-ups</button></div>
         <div id="crewList"></div>
-        <div class="row" style="margin-top:8px"><button class="ghost sm" id="crewAdd">+ Add person</button><button id="crewDuo">Lower third: our announcers</button><span class="muted" style="font-size:12px;flex:1 1 200px">The <b>Crew credits</b> card (above) thanks everyone on this list.</span></div></div>
+        <div class="row" style="margin-top:8px"><button class="ghost sm" id="crewAdd">+ Add person</button><button id="crewDuo">Lower third: our announcers</button><button id="crewTeam">Card: our announcers</button><span class="muted" style="font-size:12px;flex:1 1 200px">The <b>Crew credits</b> card (above) thanks everyone on this list.</span></div></div>
       <div class="card"><div class="row"><div class="lbl" style="margin:0;flex:1">Players</div><div class="seg" id="sideSeg"></div></div>
         <div class="pls" id="pls" style="margin-top:10px"></div>
         <div id="plAct" style="margin-top:10px"></div></div>
@@ -149,16 +149,23 @@ function shell() {
   $("lookReset").onclick = () => set(() => { GF.look = {}; GF.layout = {}; delete GF.flip; });
   // ---- crew & talent ----
   $("crewAdd").onclick = () => set(() => GF.crew.push({ role: "", name: "" }));
+  $("crewEdit").href = "/pt/crew.html?p=" + p;
+  $("crewTeam").onclick = () => { const t = talent(); if (!t.length) return toast("Add the announcers first (roles like Play-by-play, Analyst)"); spotlight(t); };
   $("crewDuo").onclick = () => {
     const t = talent(); if (!t.length) return toast("Add the announcers first (roles like Play-by-play, Analyst)");
     set(() => { GF.lt = { hl: "On the call", title: t.map((c) => c.name).join(" & "), sub: t.map((c) => c.role).join(" & ") + " · Krazo Media" }; holdLt(GF); });
   };
   $("crewLoad").onclick = loadCrew;
-  $("crewList").onchange = (e) => { const r = e.target.closest("[data-ci]"); if (!r) return; const i = +r.dataset.ci, k = e.target.dataset.f; if (k) set(() => (GF.crew[i][k] = e.target.value.trim())); };
+  $("crewList").onchange = (e) => {
+    const r = e.target.closest("[data-ci]"); if (!r) return; const i = +r.dataset.ci, k = e.target.dataset.f;
+    if (k === "pid") { const pr = PROFILES.find((x) => x.id === e.target.value); return set(() => { const c = GF.crew[i]; if (!pr) { c.pid = ""; return; } Object.assign(c, { pid: pr.id, name: pr.name, photo: pr.photo || "", note: pr.note || "", year: pr.year || "" }); if (!c.role) c.role = pr.role || ""; }); }
+    if (k) set(() => (GF.crew[i][k] = e.target.value.trim()));
+  };
   $("crewList").onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return; const i = +b.closest("[data-ci]").dataset.ci, c = GF.crew[i];
     if (b.dataset.a === "x") return set(() => GF.crew.splice(i, 1));
-    if (b.dataset.a === "lt") { if (!c.name) return; set(() => { GF.lt = { hl: "Krazo Media", title: c.name, sub: c.role || "Krazo Media crew" }; holdLt(GF); }); }
+    if (b.dataset.a === "lt") { if (!c.name) return; set(() => { GF.lt = { hl: "Krazo Media", title: c.name, sub: [c.role || "Krazo Media crew", c.year].filter(Boolean).join(" · "), photo: c.photo || "" }; holdLt(GF); }); }
+    if (b.dataset.a === "spot") { if (!c.name) return; spotlight([c]); }
   };
   $("ltFlash").onclick = () => { const o = ltVals(); if (!o.t1 && !o.t2) return; rememberLt(o); fire({ k: "lt", ...o, ms: 8000 }); toast("Sent"); };
   $("ltHold").onclick = () => { const o = ltVals(); if (ltHeld(GF)) return set(() => (GF.show.lt = false)); if (!o.t1 && !o.t2) return; rememberLt(o); set(() => { GF.lt = { hl: o.hl, title: o.t1, sub: o.t2 }; holdLt(GF); }); };
@@ -183,9 +190,14 @@ function fitPv() { const w = $("pv").clientWidth; $("pvf").style.transform = `sc
 const TALENT = /play|analyst|color|announc|talent|host|sideline report/i;
 const talent = () => (GF.crew || []).filter((c) => c.name && TALENT.test(c.role || ""));
 const ROLE_NAMES = { "Producer/Switcher": "Producer", "Main Camera": "Camera", "Sideline Camera 1": "Camera", "Sideline Camera 2": "Camera", "Audio - Play by Play": "Play-by-play", "Audio - Analyst": "Analyst", "Video Board Operator": "Video board" };
-function paintCrew() {
-  const box = $("crewList"); if (!box || box.contains(document.activeElement)) return;
-  const html = (GF.crew || []).map((c, i) => `<div class="row" data-ci="${i}" style="margin-bottom:6px"><input data-f="role" value="${esc(c.role || "")}" placeholder="Role, e.g. Play-by-play" style="flex:1 1 140px"><input data-f="name" value="${esc(c.name || "")}" placeholder="Name" style="flex:2 1 180px"><button class="sm" data-a="lt" ${c.name ? "" : "disabled"}>Lower third</button><button class="ghost sm" data-a="x" title="Remove">✕</button></div>`).join("")
+let PROFILES = [];
+loadCrewProfiles().then((l) => { PROFILES = l; paintCrew(true); }).catch(() => {});
+// Solo or group talent card with photos (GF.spot = the people on it).
+const spotlight = (people) => set(() => { GF.spot = people.map((c) => ({ name: c.name, role: c.role || "", year: c.year || "", note: c.note || "", photo: c.photo || "" })); GF.show.card = ""; toggleCard(GF, "talent"); });
+function paintCrew(force) {
+  const box = $("crewList"); if (!box || (!force && box.contains(document.activeElement))) return;
+  const opts = (c) => `<option value="">${PROFILES.length ? "Pick a person…" : "No profiles yet"}</option>` + PROFILES.map((x) => `<option value="${esc(x.id)}" ${x.id === c.pid ? "selected" : ""}>${esc(x.name)}${x.role ? " · " + esc(x.role) : ""}</option>`).join("");
+  const html = (GF.crew || []).map((c, i) => `<div class="row" data-ci="${i}" style="margin-bottom:6px">${c.pid || PROFILES.length ? `<select data-f="pid" style="flex:2 1 170px">${opts(c)}</select>` : ""}${c.pid ? "" : `<input data-f="name" value="${esc(c.name || "")}" placeholder="Name" style="flex:2 1 160px">`}<input data-f="role" value="${esc(c.role || "")}" placeholder="Role, e.g. Play-by-play" style="flex:1 1 130px"><button class="sm" data-a="lt" ${c.name ? "" : "disabled"}>Lower third</button>${TALENT.test(c.role || "") ? `<button class="sm" data-a="spot" ${c.name ? "" : "disabled"}>Spotlight</button>` : ""}<button class="ghost sm" data-a="x" title="Remove">✕</button></div>`).join("")
     || `<p class="muted" style="font-size:13px;margin:0">No one yet. Load tonight's crew sign-ups, or add people by hand.</p>`;
   if (box.innerHTML !== html) box.innerHTML = html;
 }
@@ -203,7 +215,10 @@ async function loadCrew() {
   const s = hits[0] || docs.find((x) => String(x.date || "").trim() === want && /basketball/i.test(x.sportKey || ""));
   if (!s) return toast(`No crew sign-ups found for ${want}. Add people by hand.`);
   const list = [];
-  for (const [role, v] of Object.entries(s.roles || {})) for (const x of Array.isArray(v) ? v : v && v.name ? [v] : []) if (x && x.name) list.push({ role: ROLE_NAMES[role] || role.replace(/^Audio - /, ""), name: x.name });
+  for (const [role, v] of Object.entries(s.roles || {})) for (const x of Array.isArray(v) ? v : v && v.name ? [v] : []) if (x && x.name) {
+    const pr = PROFILES.find((y) => y.name.trim().toLowerCase() === x.name.trim().toLowerCase());
+    list.push({ role: ROLE_NAMES[role] || role.replace(/^Audio - /, ""), name: pr ? pr.name : x.name, pid: pr ? pr.id : "", photo: pr ? pr.photo || "" : "", note: pr ? pr.note || "" : "", year: pr ? pr.year || "" : "" });
+  }
   if (!list.length) return toast("Tonight's event has no one signed up yet.");
   if ((GF.crew || []).some((c) => c.name) && !confirm(`Replace the list with ${list.length} people from tonight's sign-ups?`)) return;
   set(() => (GF.crew = list)); toast(`Loaded ${list.length} from tonight's sign-ups`);

@@ -115,6 +115,13 @@ export default function GameNight({ role, programs = [], streams = [] }) {
               <span className="block text-[11px] text-[#6B7280]">Build and save scorebug and graphics looks</span>
             </span>
           </a>
+          <a href="/pt/crew.html" className="rounded-md border p-4 flex items-center gap-3" style={{ borderColor: "#E2E5EA" }}>
+            <Radio size={20} color="#E8362E" />
+            <span>
+              <span className="block text-sm font-semibold uppercase tracking-wide text-[#14171C]" style={oswald}>Crew profiles</span>
+              <span className="block text-[11px] text-[#6B7280]">Names, jobs and photos for announcer graphics and crew credits</span>
+            </span>
+          </a>
           <a href="/cameras" className="rounded-md border p-4 flex items-center gap-3" style={{ borderColor: "#E2E5EA" }}>
             <Video size={20} color="#E8362E" />
             <span>
