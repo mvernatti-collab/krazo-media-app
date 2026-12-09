@@ -53,10 +53,13 @@ main{max-width:1400px}
 <script type="module">
 import { layoutOf, flipOf, evTime, PROGS, PACKAGES, FONTS, DOCS, CARDS, AUTO, read, write, listen, pack, unpack, esc, derive, view, theme, qLabel, fmtClock, findPlayer, playerName, shortName, blankLine, triggers, fillGfx, loadGames, seasonStats, per, usSide, other, lineStr, HOLDS, holdMs, cardOn, ltHeld, secsLeft, toggleCard, holdLt, expireGfx, loadCrewProfiles } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
-import { loadProg as dLoadProg, saveProg as dSaveProg } from "/pt/hoops/hoops.js";
+import { loadProg as dLoadProg, saveProg as dSaveProg, newGame, fillProg } from "/pt/hoops/hoops.js";
 import { designPicker } from "/pt/design/picker.js";
 import { $, QS, urlProg, toast, follow, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
+// ?practice: a made-up game and a preview that only this page sees. Nothing is saved, so
+// nothing reaches the stream; fire anything, any time.
+const PRACTICE = QS.has("practice");
 $("hd").innerHTML = HEAD("Graphics · " + PROGS[p].short, p, `<span id="stat" class="muted"><span class="dotx" id="ovDot"></span>Overlay</span>`, "gfx");
 let P = null, G = null, D = null, GF = fillGfx(null), SL = null, skew = null, ADS = [], SEASON = null;
 let side = "", picked = null, seenEv = null; const SUG = [];
@@ -65,6 +68,7 @@ let side = "", picked = null, seenEv = null; const SUG = [];
 let saving = false, again = false;
 async function save() {
   if (!G) return; GF.v = Date.now();
+  if (PRACTICE) return sendPractice();
   if (saving) { again = true; return; } saving = true;
   try { await write(DOCS.gfx(G.id), pack(GF)); } catch (e) { toast("Couldn't reach the overlay doc. Retrying…"); setTimeout(save, 2500); }
   saving = false; if (again) { again = false; save(); }
@@ -177,7 +181,9 @@ const ltVals = () => ({ hl: $("ltH").value.trim(), t1: $("ltT").value.trim(), t2
 const recentLt = () => { try { return JSON.parse(localStorage.getItem("krazo-hoops-lt") || "[]"); } catch { return []; } };
 function rememberLt(o) { const r = recentLt().filter((x) => x.t1 !== o.t1 || x.t2 !== o.t2); r.unshift(o); localStorage.setItem("krazo-hoops-lt", JSON.stringify(r.slice(0, 6))); paintRecent(); }
 function paintRecent() { $("ltRecent").innerHTML = recentLt().map((r, i) => `<button class="sm ghost" data-rlt="${i}">${esc(r.t1 || r.t2)}</button>`).join(""); }
+function sendPractice() { const f = $("pvf"); if (f && f.contentWindow) f.contentWindow.postMessage({ type: "krazo-gfx", gfx: JSON.parse(JSON.stringify(GF)) }, "*"); }
 function preview() {
+  if (PRACTICE) { $("pvOn").checked = true; $("pvOn").disabled = true; $("pv").style.display = "block"; if (!$("pvf").src) { $("pvf").onload = () => setTimeout(sendPractice, 300); $("pvf").src = `overlay.html?p=${p}&demo&practice&bg`; } return fitPv(); }
   const on = $("pvOn").checked; $("pv").style.display = on ? "block" : "none";
   if (on && !$("pvf").src) $("pvf").src = `overlay.html?p=${p}&preview&bg`;
   if (!on) $("pvf").removeAttribute("src");
@@ -311,14 +317,31 @@ async function pickDesign(id) {
   catch (e) { alert("Couldn't change the design: " + e.message); }
 }
 
+// ---------- practice ----------
+async function startPractice() {
+  document.querySelector("main").innerHTML = `<div class="card" style="border:2px solid #f5b800"><div class="H" style="font-size:22px">Practice mode</div><p class="sub" style="margin:4px 0 0">A made-up game. Fire anything: it only shows in the preview here and never goes to the stream. <a href="graphics.html?p=${p}">Back to live graphics</a></p></div>`;
+  try { P = await dLoadProg(p); } catch { P = fillProg(null, p); }
+  const keys = Object.keys(P.opps || {});
+  G = newGame(P, { id: "practice", oppKey: keys[0] || "", opp: "Away", site: "H" });
+  G.status = "live"; G.q = 3; G.clock = { ms: 5 * 60000 + 42000, run: false, at: 0 };
+  G.ev = [{ i: "d1", k: "adj", s: "h", n: 42, q: 3, at: 0 }, { i: "d2", k: "adj", s: "a", n: 38, q: 3, at: 0 }];
+  D = derive(G); skew = { off: () => 0, evOff: () => 0, see() {} };
+  shell(); paintRecent(); onEvents(); paint();
+  loadGames(P).then((gs) => { const s = seasonStats(P, gs); SEASON = new Map(s.players.map((x) => [x.pl.id, x])); paintPlayers(); }).catch(() => {});
+  listen(DOCS.ads, (d) => { ADS = ((unpack(d) || {}).list) || []; paint(); }, () => {}, 6000);
+  $("stat").textContent = "Practice";
+  setInterval(() => { if (G && $("sc2")) $("sc2").textContent = "Practice · " + qLabel(G.q) + " · " + fmtClock(G.clock.ms); }, 1000);
+}
+
 // ---------- start ----------
 (async () => {
   const g = await gate(p, "gfx", "Graphics director");
   if (g.setup) return (location.href = "/pt/hub.html");
+  if (PRACTICE) return startPractice();
   shell(); paintRecent();
   follow(p, {
     prog: (x) => { P = x; if (!DPK) DPK = designPicker($("dpick"), { gid: "hbug", current: (P.brand && P.brand.design) || "", onPick: pickDesign }); else DPK.then((k) => k.set(P.brand && P.brand.design)); if (!SEASON) loadGames(P).then((gs) => { const s = seasonStats(P, gs); SEASON = new Map(s.players.map((x) => [x.pl.id, x])); paintPlayers(); }); },
-    gameId: (id) => { if (!id) { G = null; $("app").innerHTML = `<div class="card"><div class="H" style="font-size:26px">No live game</div><p class="sub">Start a game from the schedule or the scorer and this page picks it up.</p><a class="btn red" href="team.html?p=${p}#schedule">Schedule</a></div>`; } else if (!$("cards")) shell(); seenEv = null; SUG.length = 0; },
+    gameId: (id) => { if (!id) { G = null; $("app").innerHTML = `<div class="card"><div class="H" style="font-size:26px">No live game</div><p class="sub">Start a game from the schedule or the scorer and this page picks it up.</p><a class="btn red" href="team.html?p=${p}#schedule">Schedule</a> <a class="btn" href="graphics.html?p=${p}&practice">Practice graphics</a></div>`; } else if (!$("cards")) shell(); seenEv = null; SUG.length = 0; },
     game: (x, sk) => { if (!x) return; skew = sk; G = x; D = derive(G); onEvents(); paint(); },
     gfx: (x) => { if (saving || (GF.v && x.v < GF.v)) return; GF = x; paint(); },
     sl: (x) => { SL = x; },

@@ -705,6 +705,11 @@ function demoShow() {
     GF.spot = GF.crew.slice(0, QS.get("n") === "2" ? 2 : 1).map((c) => ({ ...c, photo: ph, year: "Sr.", note: "Third year on the call for Krazo Media" }));
     if (QS.has("lt")) { GF.show.card = ""; GF.lt = { hl: "Krazo Media", title: "Matt Vernatti", sub: "Play-by-play", photo: ph }; GF.show.lt = true; GF.show.ltAt = Date.now(); } }
 }
+// ?practice: the Graphics page's practice mode sends its graphics here directly (nothing saved).
+addEventListener("message", function (e) {
+  const m = e.data; if (!DEMO || !m || m.type !== "krazo-gfx" || !QS.has("practice")) return;
+  GF = fillGfx(m.gfx); applyLook(); applyLayout(); onFireDoc("gfx", GF); cardKey = "";
+});
 addEventListener("message", function (e) {
   const m = e.data; if (!DEMO || !m || m.type !== "krazo-look") return;
   P = Object.assign({}, P, { brand: Object.assign({}, P.brand, m.brand || {}) });

@@ -82,6 +82,7 @@ export default function GameNight({ role, programs = [], streams = [] }) {
                 <Btn primary href={`/pt/hoops/announcer.html${q}`}>Announcer</Btn>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Btn href={`/pt/hoops/graphics.html${q}&practice`}>Practice graphics</Btn>
                 <Btn href={`/pt/hoops/clock.html${q}`}>Clock</Btn>
                 <Btn href={`/pt/hoops/remote.html${q}`}>Phone graphics</Btn>
                 <Btn href={`/pt/hoops/stats.html${q}`}>Stats</Btn>
