@@ -10,7 +10,7 @@ const db = getFirestore(initializeApp(firebaseConfig));
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "");
-const S = { streams: null, pub: {}, filter: "All", hoops: {}, H: null };
+const S = { streams: null, pub: {}, filter: "All", show: "all", nights: null, hoops: {}, H: null };
 
 // ---------- helpers ----------
 const dayStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -43,21 +43,25 @@ function ics(s, d) {
   const when = d.timed ? `DTSTART:${ymd(d)}${hms(d)}\r\nDTEND:${ymd(end)}${hms(end)}` : `DTSTART;VALUE=DATE:${ymd(d)}`;
   const txt = (t) => String(t).replace(/[\\,;]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
   const url = watchOf(s) || location.origin;
+  if (s.plain) return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Krazo Media//Ozark Tigers//EN", "BEGIN:VEVENT", `UID:${s.id}@krazomedia.com`, `DTSTAMP:${ymd(new Date())}T000000Z`, when, `SUMMARY:${txt(`Ozark ${title(s)} ${vsLine(s)}`)}`, s.site === "Home" ? "LOCATION:Ozark High School" : "", "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Krazo Media//Ozark Tigers//EN", "BEGIN:VEVENT",
     `UID:${s.id}@krazomedia.com`, `DTSTAMP:${ymd(new Date())}T000000Z`, when,
-    `SUMMARY:${txt(`${title(s)} ${vsLine(s)} (Krazo Media live)`)}`,
+    `SUMMARY:${txt(`${title(s)} ${vsLine(s)}${s.plain ? "" : " (Krazo Media live)"}`)}`,
     s.site === "Home" ? "LOCATION:Ozark High School" : "", `URL:${url}`, `DESCRIPTION:${txt("Watch live: " + url)}`,
     "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
 }
 function addToCal(id) {
-  const x = upcoming().find((u) => u.s.id === id); if (!x) return;
+  let x = upcoming().find((u) => u.s.id === id);
+  if (!x) { const r = rows().find((r) => r.n && "n:" + r.n.date + ":" + r.n.title === id); if (!r) return;
+    x = { s: { id: id.replace(/[^\w]+/g, "-"), sportKey: r.title, title: r.title, opponent: `${r.n.home ? "vs" : "at"} ${r.n.opp}${r.n.levels.length > 1 ? " (" + r.n.levels.join(", ") + ")" : ""}`, site: r.n.home ? "Home" : "Away" }, d: r.d, plain: true }; }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([ics(x.s, x.d)], { type: "text/calendar" }));
-  a.download = `ozark-${String(x.s.sportKey || "game").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${x.s.id}.ics`;
+  a.download = `ozark-${String(x.s.sportKey || "game").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${String(x.s.id).toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ics`;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-cal]"); if (b) { e.preventDefault(); addToCal(b.dataset.cal); }
+  const sh = e.target.closest("[data-show]"); if (sh) { S.show = sh.dataset.show; S.filter = "All"; paintSchedule(); }
   const c = e.target.closest("[data-f]"); if (c) { S.filter = c.dataset.f; paintSchedule(); }
 });
 
@@ -146,21 +150,53 @@ function paintCount() {
 setInterval(() => { paintCount(); if (liveHoops()) paintHero(); }, 1000);
 
 // ---------- schedule ----------
+// The full high school schedule comes from /api/schedule (ozarkmotigers.org + MSHSAA), one row
+// per team per night with every level and the first game time. Broadcasts from the crew
+// Schedule are matched onto those rows; broadcasts that don't match a game get their own row.
+const words = (t) => String(t || "").toLowerCase();
+function nightFor(s, d) {
+  if (!S.nights) return null;
+  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const t = words(title(s) + " " + (s.sportKey || ""));
+  return S.nights.find((n) => n.date === ymd && t.includes(words(n.sport).split(" ")[0]) && (n.gender === "Coed" || !/\b(boys|girls)\b/.test(t) || t.includes(words(n.gender)))) || null;
+}
+const nightDate = (n) => { const [y, m, d] = n.date.split("-").map(Number); const x = new Date(y, m - 1, d, n.firstMin != null ? Math.floor(n.firstMin / 60) : 12, n.firstMin != null ? n.firstMin % 60 : 0); x.timed = n.firstMin != null; return x; };
+function rows() {
+  const now = new Date(), from = dayStart(now), out = [], used = new Set();
+  const bc = upcoming();
+  for (const n of S.nights || []) {
+    const d = nightDate(n); if (d < from) continue;
+    const b = bc.find((x) => !used.has(x.s.id) && nightFor(x.s, x.d) === n);
+    if (b) used.add(b.s.id);
+    out.push({ n, s: b ? b.s : null, d, title: n.title });
+  }
+  for (const x of bc) if (!used.has(x.s.id)) out.push({ n: null, s: x.s, d: x.d, title: title(x.s) });
+  return out.sort((a, b) => a.d - b.d);
+}
+const LV = { "9th": "9th", Sophomore: "Soph", JV: "JV", "C Team": "C", Varsity: "Varsity" };
 function paintSchedule() {
-  if (!S.streams) return;
-  const all = upcoming(), now = new Date();
-  const sports = [...new Set(all.map((x) => title(x.s)))];
+  if (!S.streams || S.nights === null) return;
+  const now = new Date();
+  const all = rows().filter((r) => S.show === "all" || (S.show === "krazo" ? !!r.s : r.n ? r.n.home : r.s && r.s.site !== "Away"));
+  const sports = [...new Set(all.map((r) => r.title))].sort();
   if (S.filter !== "All" && !sports.includes(S.filter)) S.filter = "All";
-  $("chips").innerHTML = sports.length > 1 ? ["All", ...sports].map((k) => `<button data-f="${esc(k)}" class="${k === S.filter ? "on" : ""}">${esc(k)}</button>`).join("") : "";
-  const list = all.filter((x) => S.filter === "All" || title(x.s) === S.filter).slice(0, 30);
-  $("sched").innerHTML = list.map(({ s, d }) => {
-    const today = sameDay(d, now), w = watchOf(s);
-    return `<div class="ev">
+  const SHOW = [["all", "All games"], ["home", "Home"], ["krazo", "On Krazo"]];
+  $("chips").innerHTML = `<div class="seg">${SHOW.map(([k, l]) => `<button data-show="${k}" class="${S.show === k ? "on" : ""}">${l}</button>`).join("")}</div>` +
+    (sports.length > 1 ? ["All", ...sports].map((k) => `<button data-f="${esc(k)}" class="${k === S.filter ? "on" : ""}">${esc(k === "All" ? "All sports" : k)}</button>`).join("") : "");
+  const list = all.filter((r) => S.filter === "All" || r.title === S.filter).slice(0, 40);
+  $("sched").innerHTML = list.map(({ n, s, d, title: tt }) => {
+    const today = sameDay(d, now), w = s ? watchOf(s) : "";
+    const home = n ? n.home : !s || s.site !== "Away";
+    const opp = n ? `${home ? "vs" : "at"} ${n.opp}` : vsLine(s);
+    const lv = n && n.levels.length ? n.levels.map((l) => LV[l] || l).join(" · ") : "";
+    const when = n ? (n.levels.length > 1 ? `First game ${n.first}` : n.first) : s.time || "TBA";
+    const id = s ? s.id : "n:" + n.date + ":" + n.title;
+    return `<div class="ev${s ? " bc" : ""}">
       <div class="d"><i>${d.toLocaleDateString("en-US", { weekday: "short" })}</i><b>${d.getDate()}</b><s>${d.toLocaleDateString("en-US", { month: "short" })}</s></div>
-      <div class="o"><b>${esc(title(s))}</b><span>${esc(vsLine(s))} · ${esc(s.time || "TBA")}</span>${today ? '<span class="tag today">Today</span>' : ""}<span class="tag">${s.site === "Away" ? "Away" : "Home"}</span></div>
-      <div class="a">${today && w ? `<a class="red" href="${esc(w)}"${ext(w)}>Watch</a>` : ""}<button data-cal="${esc(s.id)}" title="Add to calendar">+ Calendar</button></div>
+      <div class="o"><b>${esc(tt)}</b><span>${esc(opp)}</span><span class="when">${lv ? `<em>${esc(lv)}</em> · ` : ""}${esc(when)}</span><span class="tags">${today ? '<span class="tag today">Today</span>' : ""}<span class="tag">${home ? "Home" : "Away"}</span>${s ? '<span class="tag krazo">Live on Krazo</span>' : ""}</span></div>
+      <div class="a">${today && w ? `<a class="red" href="${esc(w)}"${ext(w)}>Watch</a>` : ""}<button data-cal="${esc(id)}" title="Add to calendar">+ Calendar</button></div>
     </div>`;
-  }).join("") || `<div class="empty" style="border:0">No upcoming broadcasts on the schedule yet.</div>`;
+  }).join("") || `<div class="empty" style="border:0">${S.show === "krazo" ? "No upcoming broadcasts on the schedule yet." : "Nothing on the schedule for these choices."}</div>`;
 }
 
 // ---------- replays ----------
@@ -220,6 +256,9 @@ try {
 } catch {}
 
 // ---------- data ----------
+fetch("/api/schedule?days=75").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+  .then((j) => { S.nights = j.nights || []; paintSchedule(); })
+  .catch(() => { S.nights = []; S.show = "krazo"; paintSchedule(); });
 // ?demo shows sample games, for checking the layout without live data.
 if (new URLSearchParams(location.search).has("demo")) {
   const t = new Date(), m = (d) => new Date(t.getFullYear(), t.getMonth(), t.getDate() + d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
