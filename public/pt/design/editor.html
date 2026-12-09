@@ -316,11 +316,18 @@ function del() { change(() => { G().els = els().filter((e) => !sel.includes(e.id
 
 // ---------- add ----------
 const ADD = [
-  ["box", "▭ Box"], ["text", "T Text"], ["data", "{ } Live text"], ["logo", "◎ Logo"], ["pic", "🖼 Picture"], ["pips", "••• Dots"], ["slot", "▦ Card stats"],
+  ["box", "▭ Box"], ["text", "T Text"], ["data", "{ } Live text"], ["logo", "◎ Logo"], ["brand", "★ Krazo logos"], ["pic", "🖼 Picture"], ["pips", "••• Dots"], ["slot", "▦ Card stats"],
 ];
 function addEl(e) { change(() => { e.id = uid(6); els().push(e); sel = [e.id]; }); }
 let menuEl = null;
 function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+// Built-in Krazo Media art (files in /pt/design/brand/): [src, name, width, height] on the 1920x1080 canvas.
+const BRAND = [
+  ["/pt/design/brand/krazo-lower-third-for-dark.png", "Krazo lower-third (on dark)", 560, 104],
+  ["/pt/design/brand/krazo-lower-third-for-light.png", "Krazo lower-third (on light)", 560, 104],
+  ["/pt/design/brand/krazo-logo.png", "Krazo Media logo", 220, 220],
+  ["/pt/design/brand/krazo-logo-white.png", "Krazo Media logo (white)", 220, 220],
+];
 function menu(anchor, items, pick) {
   closeMenu();
   const r = anchor.getBoundingClientRect(), m = document.createElement("div");
@@ -338,6 +345,7 @@ $("adds").onclick = (ev) => {
   if (k === "text") addEl({ t: "text", name: "Text", x: cx, y: cy, w: 360, h: 80, tx: "Your text", fs: 54, col: "$text", al: "c" });
   if (k === "data") menu(b, FIELDS[gid].map(([f, l]) => [f, l]), (f) => addEl({ t: "text", name: FIELDS[gid].find((x) => x[0] === f)[1], x: cx, y: cy, w: 260, h: 80, tx: "{" + f + "}", fs: 54, col: "$text", al: "c" }));
   if (k === "logo") { const L = IMG_FIELDS[gid]; if (!L.length) return toast("This graphic has no logos"); menu(b, L, (f) => addEl({ t: "img", name: L.find((x) => x[0] === f)[1], x: cx, y: cy, w: 120, h: 120, bind: f, src: "", fitm: "contain", show: f })); }
+  if (k === "brand") menu(b, BRAND.map((x) => [x[0], x[1]]), (f) => { const x = BRAND.find((y) => y[0] === f); addEl({ t: "img", name: x[1], x: cx - x[2] / 2, y: cy - x[3] / 2, w: x[2], h: x[3], bind: "", src: f, fitm: "contain" }); });
   if (k === "pic") pickPic((src) => addEl({ t: "img", name: "Picture", x: cx, y: cy, w: 300, h: 200, bind: "", src, fitm: "contain" }));
   if (k === "pips") { const L = COUNT_FIELDS[gid]; if (!L.length) return toast("Nothing to count on this graphic"); menu(b, L, (f) => addEl({ t: "pips", name: L.find((x) => x[0] === f)[1], x: cx, y: cy, w: 150, h: 10, bind: f, max: 5, on: "$acc", off: "$lite", gap: 6 })); }
   if (k === "slot") { if (gid !== "card") return toast("Card stats only go on the full-screen card"); if (els().some((e) => e.t === "slot")) return toast("This card already has a stats area"); addEl({ t: "slot", name: "Card stats area", x: 260, y: 110, w: 1400, h: 860 }); }
