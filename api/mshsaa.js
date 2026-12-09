@@ -55,15 +55,45 @@ function parseRoster(html) {
 }
 const schoolName = (html) => strip((html.match(/<title>([\s\S]*?)<\/title>/) || [])[1]).replace(/^MSHSAA\s+/, "").replace(/\s+(Boys|Girls)?\s*Basketball.*$/i, "").replace(/\s+(Roster|Schedule).*$/i, "").replace(/\s+High School$/i, "").trim();
 
+// The schedule comes from ozarkmotigers.org's calendar feed, which the server can always reach.
+// MSHSAA blocks requests from Vercel's servers, so it's only tried for opponent school ids
+// (needed for logos) and quietly skipped when it doesn't answer.
+import { parseIcs } from "./schedule.js";
+const ICS = "https://mmboltapi.azurewebsites.net/api/v2/events/calendar/2551302/0/calendar.ics";
+const ALG_TEAM = { 5: ["Boys", "Basketball"], 6: ["Girls", "Basketball"], 64: ["Boys", "Wrestling"], 79: ["Girls", "Wrestling"], 57: ["Girls", "Volleyball"], 19: ["Boys", "Football"] };
+const TOURNEY = /tournament|classic|invitational|invite|jamboree|showcase|hoopfest|festival|shootout|blue & gold|pink (&|and) white|scramble|stampede/i;
+async function fromAthleticsSite(alg) {
+  const [gender, sport] = ALG_TEAM[alg] || [];
+  if (!gender) return [];
+  const all = parseIcs(await get(ICS));
+  const EVENT = /\s+(court ?warming|senior night|homecoming|parents'? night|pink out|white out|black out|teacher appreciation night|military night|youth night|alumni night)\s*$/i;
+  return all.filter((g) => g.gender === gender && g.sport === sport && g.level === "Varsity").sort((a, b) => a.date.localeCompare(b.date) || (a.min || 0) - (b.min || 0)).map((g) => {
+    const ev = g.opp.match(EVENT), opp = ev ? g.opp.slice(0, ev.index).trim() : g.opp;
+    return ({ title: ev ? ev[1].replace(/\b\w/g, (c) => c.toUpperCase()) : "",
+    date: g.date, time: g.min == null ? "" : `${String(Math.floor(g.min / 60)).padStart(2, "0")}:${String(g.min % 60).padStart(2, "0")}`,
+    site: g.home ? "H" : "A", tournament: TOURNEY.test(opp), opp, school: null, played: false, where: g.where,
+  }); });
+}
+const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
+
 export default async function handler(req, res) {
   const q = req.query || Object.fromEntries(new URL(req.url, "http://x").searchParams);
   const alg = +q.alg, school = q.school ? +q.school : null;
   if (!ALGS.has(alg) || (school !== null && !(school > 0))) return res.status(400).json({ error: "bad request" });
   try {
     if (school === null) {
-      const html = await get(`https://www.mshsaa.org/MySchool/Schedule.aspx?s=${OZARK}&alg=${alg}`);
-      res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
-      return res.status(200).json({ alg, games: parseSchedule(html) });
+      const [site, ms] = await Promise.all([
+        fromAthleticsSite(alg).catch(() => null),
+        get(`https://www.mshsaa.org/MySchool/Schedule.aspx?s=${OZARK}&alg=${alg}`).then(parseSchedule).catch(() => null),
+      ]);
+      if (!site && !ms) throw new Error("neither ozarkmotigers.org nor MSHSAA answered");
+      let games = site && site.length ? site : ms || [];
+      if (site && site.length && ms) {
+        // Borrow MSHSAA school ids (for logos) by date + name.
+        for (const g of games) { const m = ms.find((x) => x.date === g.date && x.school && (norm(g.opp).includes(norm(x.opp)) || norm(x.opp).includes(norm(g.opp)))); if (m) { g.school = m.school; g.opp = m.opp; g.tournament = false; } }
+      }
+      res.setHeader("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=86400");
+      return res.status(200).json({ alg, source: site && site.length ? "ozarkmotigers.org" : "MSHSAA", logos: !!ms, games });
     }
     const html = await get(`https://www.mshsaa.org/MySchool/Rosters.aspx?s=${school}&alg=${alg}`);
     const lp = (html.match(/(?:https:\/\/www\.mshsaa\.org\/)?Resources\/UploadedFiles\/Logos\/[^"' )]+/i) || [])[0];

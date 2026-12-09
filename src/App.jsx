@@ -2556,13 +2556,13 @@ function AdminPanel({
       if (!window.confirm(`Add ${todo.length} home basketball broadcast${todo.length > 1 ? "s" : ""} from MSHSAA?\n\n` + todo.map((g) => `${fmtDate(g.date)}  ${g.sportKey.replace(/Basketball \((\w+)\)/, "$1")}  vs ${g.opp}  ${fmtTime(g.time)}`).join("\n"))) return;
       todo.forEach((g, i) => onAdd({
         id: "ev" + Date.now() + i + Math.random().toString(36).slice(2, 6),
-        sportKey: g.sportKey, title: `Varsity ${g.sportKey}`, opponent: `vs ${g.opp}`, site: "Home",
+        sportKey: g.sportKey, title: `Varsity ${g.sportKey}`, opponent: `vs ${g.opp}${g.title ? " (" + g.title + ")" : ""}`, site: "Home",
         date: fmtDate(g.date), time: fmtTime(g.time),
         openSignup: false, needsVideoBoard: false, openRoles: ROLES, includeInBoard: true,
         status: "upcoming", roles: { ...emptyRoles }, evaluations: [], attendees: [],
       }));
       setUploadSummary({ added: todo.length, skipped: 0 });
-    } catch (e) { window.alert("Couldn't reach MSHSAA right now: " + e.message); }
+    } catch (e) { window.alert("Couldn't load the schedule right now: " + e.message); }
     finally { setMsBusy(false); }
   };
 
