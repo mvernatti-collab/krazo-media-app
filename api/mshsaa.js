@@ -2,9 +2,7 @@
 //
 //   GET /api/mshsaa?alg=5             Ozark's varsity schedule for an activity
 //                                     (5 = boys basketball, 6 = girls basketball)
-//   GET /api/mshsaa?alg=5&school=399  one opponent: name, logo (as a data URL) and roster
-//
-// MSHSAA rosters list name and grade only (no jersey numbers), for every level combined.
+//   GET /api/mshsaa?alg=5&school=399  one opponent: name and logo (as a data URL)
 
 const OZARK = 154;
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -78,7 +76,7 @@ export default async function handler(req, res) {
       }
     }
     res.setHeader("Cache-Control", "public, s-maxage=21600, stale-while-revalidate=86400");
-    return res.status(200).json({ school, name: schoolName(html), logo, roster: parseRoster(html) });
+    return res.status(200).json({ school, name: schoolName(html), logo });
   } catch (e) {
     return res.status(502).json({ error: String(e.message || e) });
   }
