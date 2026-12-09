@@ -103,7 +103,7 @@
 <dialog id="dlg"></dialog>
 <dialog id="boxDlg" class="boxd"></dialog>
 <script type="module">
-import { baseProg, isTestProg, testOf, PROGS, PACKAGES, FONTS, DOCS, read, write, listen, unpack, pack, esc, uid, slug, loadProg, saveProg, parseRoster, sortRoster, playerName, newGame, derive, usSide, other, boxLine, lineEmpty, parseBoxPaste, logoOf, imgSrc, saveImage, shrinkImage, csv, download, theme } from "/pt/hoops/hoops.js";
+import { baseProg, isTestProg, testOf, PROGS, PACKAGES, FONTS, DOCS, read, write, listen, unpack, pack, esc, uid, slug, loadProg, saveProg, parseRoster, sortRoster, playerName, newGame, pushTeamToGames, derive, usSide, other, boxLine, lineEmpty, parseBoxPaste, logoOf, imgSrc, saveImage, shrinkImage, csv, download, theme } from "/pt/hoops/hoops.js";
 import { gate } from "/pt/hoops/access.js";
 import { openScan } from "/pt/hoops/scan.js";
 import { $, QS, urlProg, toast, busy, HEAD } from "/pt/hoops/ui.js";
@@ -146,7 +146,7 @@ $("roSave").onclick = async (e) => {
   const bad = RO.filter((x) => !x.n && !x.f && !x.l); RO = RO.filter((x) => !bad.includes(x));
   const nums = RO.map((x) => x.n).filter(Boolean), dup = nums.find((n, i) => nums.indexOf(n) !== i);
   if (dup && !confirm(`Two players wear #${dup}. Save anyway?`)) return;
-  busy(e.target, true); try { await saveSection((F) => (F.roster = sortRoster(RO))); RO = P.roster.map((x) => ({ ...x })); paintRoster(); dirty("roDirty", false); toast("Roster saved"); } catch (err) { alert("Couldn't save: " + err.message); } busy(e.target, false);
+  busy(e.target, true); try { await saveSection((F) => (F.roster = sortRoster(RO))); RO = P.roster.map((x) => ({ ...x })); paintRoster(); dirty("roDirty", false); const n = await pushTeamToGames(P, { us: true }).catch(() => 0); toast(n ? `Roster saved · updated ${n} game${n > 1 ? "s" : ""}` : "Roster saved"); } catch (err) { alert("Couldn't save: " + err.message); } busy(e.target, false);
 };
 function pasteDialog(title, done, withReplace = true) {
   const d = $("dlg");
@@ -398,7 +398,8 @@ async function editOpp(k) {
     const roster = parseRoster($("oR").value).map((x) => ({ ...x, id: old.get(x.n + "|" + (x.l || "").toLowerCase()) || x.id }));
     const logo = newLogo ? await saveImage(newLogo, "opp-" + p + "-" + key) : o.logo || "";
     await saveSection((F) => { F.opps[key] = { ...(F.opps[key] || {}), name, short: ($("oS").value.trim() || name.slice(0, 4)).toUpperCase(), mascot: $("oM").value.trim(), color: $("oC").value, logo, roster }; F.schedule.forEach((g) => { if (g.oppKey === key) g.opp = name; }); });
-    busy(e.target, false); d.close(); paintOpps(); paintSchedule(); toast("Saved");
+    let n = 0; try { n = await pushTeamToGames(P, { opp: key }); } catch {}
+    busy(e.target, false); d.close(); paintOpps(); paintSchedule(); toast(n ? `Saved · updated ${n} game${n > 1 ? "s" : ""} and their graphics` : "Saved");
   };
 }
 
@@ -436,7 +437,8 @@ $("bSave").onclick = async (e) => {
   readBrand(); busy(e.target, true);
   if (newTeamLogo) B.team.logo = await saveImage(newTeamLogo, "team-" + p); else if (newTeamLogo === "") B.team.logo = "";
   await saveSection((F) => { F.team = B.team; F.brand = B.brand; F.season = B.season; });
-  newTeamLogo = null; busy(e.target, false); dirty("bDirty", false); toast("Brand saved");
+  const n = await pushTeamToGames(P, { us: true }).catch(() => 0);
+  newTeamLogo = null; busy(e.target, false); dirty("bDirty", false); toast(n ? `Brand saved · updated ${n} game${n > 1 ? "s" : ""}` : "Brand saved");
 };
 
 // ---- ads ----
