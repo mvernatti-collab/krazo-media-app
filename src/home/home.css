@@ -93,6 +93,14 @@ section { margin-top: 44px; }
 .ev .o { flex: 1; min-width: 0; }
 .ev .o b { display: block; font: 400 22px var(--disp); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev .o span { color: var(--mute); font-size: 14px; }
+.ev .o > span { display: block; }
+.ev .o .when em { font-style: normal; color: var(--fg); font-weight: 700; }
+.ev .o .tags { margin-top: 4px; }
+.ev .o .tags .tag:first-child { margin-left: 0; }
+.ev .tag.krazo { border-color: var(--red); color: var(--red); }
+.ev.bc { box-shadow: inset 3px 0 0 var(--red); }
+.chips .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-right: 6px; }
+.chips .seg button { border: 0; border-radius: 0; }
 .ev .tag { font: 700 12px var(--cond); text-transform: uppercase; letter-spacing: .1em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); margin-left: 6px; }
 .ev .tag.today { border-color: var(--red); color: var(--fg); background: var(--red); }
 .ev .a { display: flex; gap: 8px; flex: 0 0 auto; }
