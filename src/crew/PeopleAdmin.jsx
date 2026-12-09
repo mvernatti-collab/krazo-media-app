@@ -10,16 +10,26 @@ const clean = (e) => String(e || "").trim().toLowerCase();
 
 // Who can sign in with Google, and as what. Directors are the Admin list
 // (each gets an email), coaches are their own list, crew are the Roster.
-export default function PeopleAdmin({ admins, onAddAdmin, roster, coaches, onSaveCoach, onDeleteCoach }) {
+export default function PeopleAdmin({ admins, onAddAdmin, roster, dmRoster = [], coaches, onSaveCoach, onDeleteCoach }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [progs, setProgs] = useState([]);
+  const [pin, setPin] = useState("");
+  const [err, setErr] = useState("");
+  // every PIN in use, so a coach's PIN can't collide with an admin, student or another coach
+  const pinTaken = (v, exceptId) => [...admins, ...roster, ...dmRoster, ...coaches.filter((c) => c.id !== exceptId)].some((x) => x.pin && String(x.pin) === String(v));
+  const newPin = () => { for (let i = 0; i < 50; i++) { const v = String(Math.floor(1000 + Math.random() * 9000)); if (!pinTaken(v)) return v; } return ""; };
   const crewWithEmail = roster.filter((r) => clean(r.email)).length;
 
   const addCoach = () => {
-    if (!name.trim() || !clean(email)) return;
-    onSaveCoach({ id: "co" + Date.now(), name: name.trim(), email: clean(email), programs: progs });
-    setName(""); setEmail(""); setProgs([]);
+    setErr("");
+    if (!name.trim()) return setErr("Add the coach's name.");
+    if (!progs.length) return setErr("Pick at least one team.");
+    const p = (pin || newPin()).trim();
+    if (!/^\d{4,8}$/.test(p)) return setErr("PIN must be 4 to 8 digits.");
+    if (pinTaken(p)) return setErr("That PIN is already used by someone else.");
+    onSaveCoach({ id: "co" + Date.now(), name: name.trim(), email: clean(email), programs: progs, pin: p });
+    setName(""); setEmail(""); setProgs([]); setPin("");
   };
   const toggle = (list, p) => (list.includes(p) ? list.filter((x) => x !== p) : [...list, p]);
 
@@ -52,9 +62,14 @@ export default function PeopleAdmin({ admins, onAddAdmin, roster, coaches, onSav
 
       <div className="rounded border px-3 py-3 space-y-2.5" style={{ borderColor: "#E2E5EA" }}>
         <div className={head} style={mono}>Coaches ({coaches.length})</div>
+        <p className="text-[11px] text-[#6B7280] -mt-1">Coaches sign in at krazomedia.com/crew with their PIN (tap "Use a PIN instead"), or with Google if you add their email. They only see their teams.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Coach name" className={input} style={{ borderColor: "#E2E5EA" }} />
-          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Google email" className={input} style={{ borderColor: "#E2E5EA" }} />
+          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Google email (optional)" className={input} style={{ borderColor: "#E2E5EA" }} />
+          <div className="flex gap-2 sm:col-span-2">
+            <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="PIN (blank = make one up)" inputMode="numeric" className={input + " flex-1"} style={{ borderColor: "#E2E5EA" }} />
+            <button onClick={() => setPin(newPin())} className="text-[10px] uppercase tracking-wide px-3 rounded border" style={{ borderColor: "#E2E5EA", color: "#14171C", ...mono }}>New PIN</button>
+          </div>
         </div>
         <div className="flex flex-wrap gap-3">
           {Object.entries(PROGRAMS).map(([k, label]) => (
@@ -63,6 +78,7 @@ export default function PeopleAdmin({ admins, onAddAdmin, roster, coaches, onSav
             </label>
           ))}
         </div>
+        {err && <p className="text-xs text-[#C42B22]">{err}</p>}
         <button onClick={addCoach} className="text-xs uppercase tracking-wide font-medium px-3 py-1.5 rounded" style={{ backgroundColor: "#E8362E", color: "#FFFFFF", ...mono }}>
           Add coach
         </button>
@@ -70,7 +86,23 @@ export default function PeopleAdmin({ admins, onAddAdmin, roster, coaches, onSav
           {coaches.map((c) => (
             <div key={c.id} className="rounded border px-3 py-2 space-y-1.5" style={{ borderColor: "#E2E5EA" }}>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-[#14171C]">{c.name} <span className="text-[#6B7280]">· {c.email}</span></span>
+                <span className="text-sm text-[#14171C]">{c.name}{c.email ? <span className="text-[#6B7280]"> · {c.email}</span> : null}</span>
+                <span className="flex items-center gap-1.5 ml-auto">
+                  <span className="text-[10px] uppercase tracking-wide text-[#6B7280]" style={mono}>PIN</span>
+                  <input
+                    defaultValue={c.pin || ""}
+                    inputMode="numeric"
+                    placeholder="none"
+                    onBlur={(e) => {
+                      const v = e.target.value.replace(/\D/g, "");
+                      if (v === String(c.pin || "")) return;
+                      if (v && (!/^\d{4,8}$/.test(v) || pinTaken(v, c.id))) { alert(!/^\d{4,8}$/.test(v) ? "PIN must be 4 to 8 digits." : "That PIN is already used by someone else."); e.target.value = c.pin || ""; return; }
+                      onSaveCoach({ ...c, pin: v });
+                    }}
+                    className="w-20 bg-[#EEF1F4] border rounded px-2 py-1 text-sm text-[#14171C] text-center outline-none"
+                    style={{ borderColor: "#E2E5EA", ...mono }}
+                  />
+                </span>
                 <button onClick={() => { if (window.confirm(`Remove ${c.name}? They won't be able to sign in.`)) onDeleteCoach(c.id); }} className="text-[#6B7280] hover:text-[#C42B22]"><Trash2 size={13} /></button>
               </div>
               <div className="flex flex-wrap gap-3">
