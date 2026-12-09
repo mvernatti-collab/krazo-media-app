@@ -2536,6 +2536,36 @@ function AdminPanel({
     });
   };
 
+  // Home varsity basketball from MSHSAA (boys + girls) -> livestream events, skipping ones already here.
+  const [msBusy, setMsBusy] = useState(false);
+  const importMshsaa = async () => {
+    setMsBusy(true);
+    try {
+      const sets = await Promise.all([[5, "Basketball (Boys)"], [6, "Basketball (Girls)"]].map(async ([alg, sportKey]) => {
+        const r = await fetch("/api/mshsaa?alg=" + alg); if (!r.ok) throw new Error("MSHSAA " + r.status);
+        return ((await r.json()).games || []).map((g) => ({ ...g, sportKey }));
+      }));
+      const today = new Date().toISOString().slice(0, 10);
+      const fmtDate = (d) => new Date(d + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const fmtTime = (t) => { if (!t) return "TBA"; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+      const sameDate = (a, b) => String(a || "").trim().toLowerCase().replace(/\.|,\s*\d{4}/g, "") === b.toLowerCase();
+      const todo = sets.flat().filter((g) => g.site === "H" && !g.played && !g.tournament && g.date >= today)
+        .filter((g) => !streams.some((s) => s.sportKey === g.sportKey && sameDate(s.date, fmtDate(g.date))))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      if (!todo.length) { window.alert("Every upcoming home basketball game on MSHSAA is already on the schedule."); return; }
+      if (!window.confirm(`Add ${todo.length} home basketball broadcast${todo.length > 1 ? "s" : ""} from MSHSAA?\n\n` + todo.map((g) => `${fmtDate(g.date)}  ${g.sportKey.replace(/Basketball \((\w+)\)/, "$1")}  vs ${g.opp}  ${fmtTime(g.time)}`).join("\n"))) return;
+      todo.forEach((g, i) => onAdd({
+        id: "ev" + Date.now() + i + Math.random().toString(36).slice(2, 6),
+        sportKey: g.sportKey, title: `Varsity ${g.sportKey}`, opponent: `vs ${g.opp}`, site: "Home",
+        date: fmtDate(g.date), time: fmtTime(g.time),
+        openSignup: false, needsVideoBoard: false, openRoles: ROLES, includeInBoard: true,
+        status: "upcoming", roles: { ...emptyRoles }, evaluations: [], attendees: [],
+      }));
+      setUploadSummary({ added: todo.length, skipped: 0 });
+    } catch (e) { window.alert("Couldn't reach MSHSAA right now: " + e.message); }
+    finally { setMsBusy(false); }
+  };
+
   const startEdit = (s) => {
     setEditingId(s.id);
     setForm(buildEditForm(s));
@@ -2748,6 +2778,15 @@ function AdminPanel({
                 <Upload size={12} /> Upload CSV
               </button>
               <input ref={fileInputRef} type="file" accept=".csv" onChange={handleCSVUpload} className="hidden" />
+              <button
+                onClick={importMshsaa}
+                disabled={msBusy}
+                className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide font-medium px-3 py-1.5 rounded border"
+                style={{ borderColor: "#E2E5EA", color: "#14171C", fontFamily: "'IBM Plex Mono', monospace", opacity: msBusy ? 0.5 : 1 }}
+                title="Adds upcoming home varsity basketball games (boys + girls) from MSHSAA as livestreams"
+              >
+                <Download size={12} /> {msBusy ? "Checking MSHSAA…" : "Home basketball from MSHSAA"}
+              </button>
             </div>
             {uploadSummary && (
               <p className="text-[11px]" style={{ color: uploadSummary.skipped > 0 ? "#A66A08" : "#178A5E" }}>
