@@ -123,6 +123,36 @@ export function newGame(P, entry) {
   };
 }
 export const teamSide = (G, s) => G.t[s];
+// A game keeps its own copy of both teams (so old games don't change when a roster does).
+// When a team is fixed on the Team page, push the fix into that team's games that aren't over
+// yet, plus anything played today: name, short name, color, logo, mascot, and the roster
+// (players are matched by id; new players are added; nobody with stats is ever removed).
+export function applyTeam(t, src) {
+  if (!t || !src) return t;
+  for (const k of ["name", "short", "color", "logo", "mascot"]) if (src[k] !== undefined) t[k] = src[k];
+  const ro = t.roster || (t.roster = []), used = new Set();
+  const nm = (x) => ((x.f || "") + " " + (x.l || "")).trim().toLowerCase();
+  const list = src.roster || [];
+  // match by id, then by name (number fixed), then by number (name fixed)
+  const pick = (x) => ro.find((y) => !used.has(y) && y.id === x.id) || (nm(x) && ro.find((y) => !used.has(y) && nm(y) === nm(x))) || (x.n !== "" && x.n != null && ro.find((y) => !used.has(y) && String(y.n) === String(x.n) && !list.some((z) => z !== x && z.id === y.id)));
+  for (const x of list) { const y = pick(x); if (y) { used.add(y); const id = y.id; Object.assign(y, x, { id }); } else ro.push({ ...x }); }
+  t.roster = sortRoster(ro);
+  return t;
+}
+export async function pushTeamToGames(P, which) {
+  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const src = which.opp ? P.opps[which.opp] : { ...P.team, roster: P.roster };
+  if (!src) return 0;
+  const list = (P.schedule || []).filter((g) => (which.opp ? g.oppKey === which.opp : true) && (g.status !== "final" || g.date === today));
+  let n = 0;
+  for (const e of list) {
+    const G = unpack(await read(DOCS.game(e.id)).catch(() => null)); if (!G || !G.t) continue;
+    const us = G.us || "h", side = which.opp ? (us === "h" ? "a" : "h") : us;
+    applyTeam(G.t[side], src); G.v = Date.now();
+    await write(DOCS.game(e.id), pack(G)); n++;
+  }
+  return n;
+}
 export const usSide = (G) => G.us || "h";
 // The clock also lives in its own small doc (hoops-clock-<id>: ms, run, at, q, cv, sent) so a
 // start/stop goes out in one tiny write, and a clock operator's phone can run it.
