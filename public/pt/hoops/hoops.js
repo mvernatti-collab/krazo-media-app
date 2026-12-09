@@ -389,12 +389,12 @@ export const AUTO = {
   foul: { l: "Foul trouble", d: "A player picks up a 4th or 5th foul" },
   tm: { l: "Timeouts", d: "Timeout tag with timeouts left" },
 };
-export const CARDS = { open: "Matchup", stats: "Team stats", lead: "Leaders", half: "Halftime", fin: "Score / final", boxh: "Box score (home)", boxa: "Box score (away)", ad: "Sponsor ad" };
+export const CARDS = { open: "Matchup", stats: "Team stats", lead: "Leaders", half: "Halftime", fin: "Score / final", boxh: "Box score (home)", boxa: "Box score (away)", ad: "Sponsor ad", crew: "Crew credits" };
 export function blankGfx() {
   return {
     v: 0, hold: 10, show: { bug: true, spon: false, lt: false, card: "", size: "compact" }, lt: { title: "", sub: "" }, ad: "",
     auto: { three: "auto", score: "auto", mile: "auto", run: "auto", foul: "ask", tm: "auto" }, pause: false, ann: true,
-    layout: {}, look: {}, fire: { n: 0 },
+    layout: {}, look: {}, fire: { n: 0 }, crew: [],
   };
 }
 // Scorebug placement: built-in default, then the program's saved default (brand.layout,
@@ -431,7 +431,7 @@ export function expireGfx(g, now = Date.now()) {
   if (s.lt && late(s.ltAt, MINE.lt)) { s.lt = false; ch = true; }
   return ch;
 }
-export function fillGfx(g) { const b = blankGfx(); if (!g) return b; return { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, auto: { ...b.auto, ...(g.auto || {}) }, layout: { ...b.layout, ...(g.layout || {}) }, look: g.look || {}, fire: g.fire || { n: 0 } }; }
+export function fillGfx(g) { const b = blankGfx(); if (!g) return b; return { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, auto: { ...b.auto, ...(g.auto || {}) }, layout: { ...b.layout, ...(g.layout || {}) }, look: g.look || {}, fire: g.fire || { n: 0 }, crew: Array.isArray(g.crew) ? g.crew : [] }; }
 
 // Auto-graphic triggers for one new event (given the derived state after it).
 export function triggers(G, D, e, prevList) {

@@ -76,6 +76,10 @@ img.lg{object-fit:contain;display:block}
 .cd .hd{height:88px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 36px;font-size:50px}
 .cd .hd small{font-size:28px;letter-spacing:.14em}
 .cd .ft img{margin-right:16px}
+.c-crew .crw{display:grid;grid-template-columns:repeat(var(--cc,2),minmax(0,1fr));gap:16px 56px;padding:30px 56px 26px}
+.c-crew .crw div{min-width:0;border-left:6px solid var(--acc);padding-left:18px}
+.c-crew .crw span{display:block;font-size:24px;color:var(--sub);letter-spacing:.1em;text-transform:uppercase}
+.c-crew .crw b{display:block;font-weight:400;font-size:44px;line-height:1.1;white-space:nowrap;overflow:hidden}
 .cd .ft{height:60px;display:flex;align-items:center;justify-content:center;font-size:26px;background:var(--lite);letter-spacing:.06em}
 .cd .ft img{height:40px}
 .vs{display:flex;height:430px}
@@ -208,7 +212,7 @@ import { holdMs, fmtShot, nz, DOCS, PROGS, FONT_CSS, listen, write, unpack, deri
 import { follow } from "/pt/hoops/ui.js";
 import { autofit } from "/pt/autofit.js";
 // Long names and lines shrink to fit instead of getting cut off.
-const refit = autofit("#bug .tm .ab, #bug .st, #tag .tx, #thr .t, #thr .s, #lt .t1, #lt .t2, .lead .pr .nm b, table.bx td.nm, .cp-nm b, .cp-nm span, .cp-sc .n, .cp-col b, .cp-col span");
+const refit = autofit("#bug .tm .ab, #bug .st, #tag .tx, #thr .t, #thr .s, #lt .t1, #lt .t2, .lead .pr .nm b, table.bx td.nm, .cp-nm b, .cp-nm span, .cp-sc .n, .cp-col b, .cp-col span, .c-crew .crw b");
 import { mount as dMount, watchDesign, pal as dPal, loadFonts as dFonts } from "/pt/design/design.js";
 const QS = new URLSearchParams(location.search);
 const p = PROGS[QS.get("p")] ? QS.get("p") : "boys";
@@ -473,8 +477,20 @@ function cardHtml(c) {
   if (c === "boxh" || c === "boxa") { const s = c === "boxh" ? "h" : "a"; return `<div class="hd"><span>Box score</span><small>${when}</small></div><div style="padding:10px 24px">${boxTable(s)}</div>`; }
   if (c === "half") return `<div class="hd"><span>Halftime</span><small>${esc(teamOf("h").short)} ${D.h} – ${D.a} ${esc(teamOf("a").short)}</small></div>${scoreRow()}<div class="cmp" style="padding-top:0">${cmpRows(false)}</div><div class="lead">${leadCol("h", 1)}${leadCol("a", 1)}</div>`;
   if (c === "fin") { const w = D.h > D.a ? "h" : D.a > D.h ? "a" : ""; return `<div class="hd"><span>${G.status === "final" ? "Final" : "Score"}</span><small>${esc([G.level, dateTx()].filter(Boolean).join(" · "))}</small></div>${scoreRow()}<div class="win" style="background:${w ? esc(teamOf(w).color) : "var(--lite)"}">${w ? esc(teamOf(w).name) + (G.status === "final" ? " wins" : " leads") : G.status === "final" ? "Tied" : "Tied game"}</div>${qsRow()}<div class="lead">${leadCol("h", 2)}${leadCol("a", 2)}</div>`; }
+  if (c === "crew") {
+    const g = crewGroups(); if (!g.length) return "";
+    return `<div class="hd"><span>Tonight's crew</span><small>KRAZO MEDIA</small></div><div class="crw" style="--cc:${g.length > 8 ? 3 : 2}">${g.map(([r, n]) => `<div><span>${esc(r)}</span><b>${esc(n)}</b></div>`).join("")}</div><div class="ft"><img src="/pt/krazo.png" alt="">Produced by Krazo Media · Ozark High School student media</div>`;
+  }
   if (c === "ad") { const a = ADS.find((x) => x.id === GF.ad) || ADS[0]; if (!a) return ""; return `<div class="tp">Brought to you by</div><div class="im" id="adIm"><span>${esc(a.name)}</span></div><div class="bt"><b>${esc(a.name)}</b>${a.tag ? `<span>${esc(a.tag)}</span>` : ""}</div>`; }
   return "";
+}
+// Crew credits: people grouped by role, the announcers first, in a set order.
+const CREW_ORDER = ["play-by-play", "analyst", "color", "sideline", "host", "producer", "director", "technical director", "switcher", "graphics", "replay", "camera", "audio", "photographer", "videographer", "video board", "social"];
+function crewGroups() {
+  const by = new Map();
+  for (const c of GF.crew || []) { const n = String(c.name || "").trim(); if (!n) continue; const r = String(c.role || "Crew").trim() || "Crew"; if (!by.has(r)) by.set(r, []); by.get(r).push(n); }
+  const rank = (r) => { const i = CREW_ORDER.findIndex((k) => r.toLowerCase().includes(k)); return i < 0 ? 99 : i; };
+  return [...by.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([r, ns]) => [ns.length > 1 && !/s$/i.test(r) ? r + "s" : r, ns.join(" · ")]);
 }
 function cmpHtml(c) {
   const v = view(G, D, SL, Date.now(), 0), when = G.status === "final" ? "Final" : `${qLabel(v.q)} ${fmtClock(v.ms)}`;
@@ -498,6 +514,7 @@ function cmpHtml(c) {
     const s = c === "boxh" ? "h" : "a", top = leaders(G, D, s, 4);
     return label(esc(teamOf(s).short), when) + (top.map(({ pl, L: x }) => `<div class="cp-col"><b>#${esc(pl.n)} ${esc(shortName(pl))}</b><i>${x.pts}</i><span>${x.reb} reb · ${x.as} ast</span></div>`).join("") || `<div class="cp-col"><span>No scoring yet</span></div>`);
   }
+  if (c === "crew") { const g = crewGroups(); if (!g.length) return ""; return label("Krazo<br>crew", "") + g.slice(0, 5).map(([r, n]) => `<div class="cp-col"><b>${esc(n)}</b><span>${esc(r)}</span></div>`).join(""); }
   if (c === "ad") { const a = ADS.find((x) => x.id === GF.ad) || ADS[0]; if (!a) return ""; return label("Sponsor", "") + `<div class="cp-ad" id="cpAd"><span>${esc(a.name)}</span></div><div class="cp-col"><b style="font-size:46px">${esc(a.name)}</b><span>${esc(a.tag || "")}</span></div>`; }
   return "";
 }
@@ -631,7 +648,11 @@ function demoGame() {
   g.ev = [{ i: "d1", k: "adj", s: "h", n: 42, q: 3, at: 0 }, { i: "d2", k: "adj", s: "a", n: 38, q: 3, at: 0 }];
   return g;
 }
-function demoShow() { G = demoGame(); D = derive(G); seen = new Set(["d1", "d2"]); lastSc = { h: null, a: null }; resolveLogos(); }
+function demoShow() {
+  G = demoGame(); D = derive(G); seen = new Set(["d1", "d2"]); lastSc = { h: null, a: null }; resolveLogos();
+  // preview a card in demo mode: overlay.html?demo&card=crew (add &size=compact for the compact one)
+  if (QS.get("card")) { GF.crew = [{ role: "Play-by-play", name: "Matt Vernatti" }, { role: "Analyst", name: "Kendall Richardson" }, { role: "Producer", name: "Ava Thompson" }, { role: "Camera", name: "Jaden Brooks" }, { role: "Camera", name: "Maddie Collins" }, { role: "Graphics", name: "Ty Nguyen" }, { role: "Photographer", name: "Madison Dean" }]; GF.show.card = QS.get("card"); GF.show.size = QS.get("size") || "full"; GF.hold = 0; }
+}
 addEventListener("message", function (e) {
   const m = e.data; if (!DEMO || !m || m.type !== "krazo-look") return;
   P = Object.assign({}, P, { brand: Object.assign({}, P.brand, m.brand || {}) });
