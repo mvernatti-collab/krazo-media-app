@@ -162,6 +162,19 @@ footer a { font: 700 15px var(--cond); text-transform: uppercase; letter-spacing
 .ig .tx p { margin: 0; font-size: 14px; line-height: 1.35; color: #d8d8de; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ig .tx span { font: 700 13px var(--cond); color: var(--mute); text-transform: uppercase; letter-spacing: .08em; }
 #insta .sh h2, .igNav a { white-space: nowrap; }
+/* wide screens: Instagram becomes a right-hand column that scrolls down on its own */
+@media (min-width: 1200px) {
+  main { max-width: 1520px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 28px; align-items: start; }
+  main > * { grid-column: 1; }
+  main > #insta { grid-column: 2; grid-row: 1 / span 40; margin-top: 26px; position: sticky; top: 84px; display: flex; flex-direction: column; max-height: calc(100vh - 104px); background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 14px 0; }
+  main > #insta[hidden] { display: none; }
+  #insta .sh { margin-bottom: 12px; padding: 0 4px; }
+  #insta .sh h2 { font-size: 28px; }
+  #insta .igNav button { display: none; }
+  #insta .igNav a { font-size: 13px; }
+  #insta .ig { flex-direction: column; overflow-x: hidden; overflow-y: auto; scroll-snap-type: y proximity; padding: 0 2px 14px; gap: 14px; overscroll-behavior: contain; }
+  #insta .ig a { flex: 0 0 auto; width: 100%; background: var(--card2); }
+}
 @media (max-width: 800px) { .ig a { flex-basis: 78vw; } .igNav button { display: none; } #insta .sh h2 { font-size: 28px; } .igNav a { font-size: 13px; } }
 
 /* photos (SmugMug) */
