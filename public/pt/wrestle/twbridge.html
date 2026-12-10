@@ -137,7 +137,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
         clearTimeout(kill); t = (t || "").trim();
         D.ok++; dset("dOk", D.ok); dset("dLast", new Date().toLocaleTimeString()); showErr("");
         var pre = fn === "getCurrentTimer" ? "dTimer" : "dMatch";
-        var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { dset(pre, "Not JSON:\n" + t.slice(0, 1500)); throw new Error("controller sent something that isn't data"); }
+        var j = null; try { j = t ? loose(t) : null; } catch (e) { dset(pre, "Couldn't read this answer (" + e.message + "):\n" + t.slice(0, 3000)); throw new Error("controller sent " + (fn === "getCurrentTimer" ? "clock" : "match") + " data the bridge can't read"); }
         dset(pre, t ? JSON.stringify(j, null, 2).slice(0, 4000) : "(empty answer: the controller has no match loaded)");
         if (fn === "getCurrentTimer") D.tAt = Date.now(); else D.mAt = Date.now();
         if (D.first) { D.first = false; log("Got data from the controller."); }
@@ -149,6 +149,18 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
         if (D.bad === 1) log("First read failed: " + m);
         throw new Error(m);
       });
+  }
+  // Trackwrestling's answers aren't always strict JSON (Java can write NaN, Infinity, undefined,
+  // or wrap the data in a callback). Clean those up before giving up.
+  function loose(t) {
+    try { return JSON.parse(t); } catch (e1) {
+      var a = t.search(/[{\[]/), b = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
+      var u = a >= 0 && b > a ? t.slice(a, b + 1) : t;
+      u = u.replace(/([:\[,]\s*)(NaN|-?Infinity|undefined)(?=\s*[,\]}])/g, "$1null")
+           .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ")
+           .replace(/,\s*([}\]])/g, "$1");
+      try { return JSON.parse(u); } catch (e2) { throw new Error(e1.message); }
+    }
   }
   function perLabel(n) {
     n = String(n || "");
@@ -179,7 +191,8 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
       if (!T) { setSt("warn", "No match loaded"); showErr("The controller answered, but it has no match open. Start or load a match in the Trackwrestling controller."); return; }
       var cm = T.currentMatch || {};
       var needMatch = cm.fetchCount !== fetchCount || Date.now() - lastMatchAt > 3000 || !match;
-      var p = needMatch ? get("getCurrentMatchData").then(function (M) { if (M) { match = M; fetchCount = cm.fetchCount; lastMatchAt = Date.now(); } }) : Promise.resolve();
+      // A failed match read must not stop the clock from going out: keep the last match we had.
+      var p = needMatch ? get("getCurrentMatchData").then(function (M) { if (M) { match = M; fetchCount = cm.fetchCount; lastMatchAt = Date.now(); } }, function (e) { lastMatchAt = Date.now(); if (!D.mWarn) { D.mWarn = true; log("Match data: " + e.message + ". Sending the clock without names/scores."); } }) : Promise.resolve();
       return p.then(function () { push(T); });
     }).catch(function (e) {
       fails++;
