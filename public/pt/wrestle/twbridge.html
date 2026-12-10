@@ -137,6 +137,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
         clearTimeout(kill); t = (t || "").trim();
         D.ok++; dset("dOk", D.ok); dset("dLast", new Date().toLocaleTimeString()); showErr("");
         var pre = fn === "getCurrentTimer" ? "dTimer" : "dMatch";
+        if (fn !== "getCurrentTimer") sendRaw(t);
         var j = null; try { j = t ? loose(t) : null; } catch (e) { dset(pre, "Couldn't read this answer (" + e.message + "):\n" + t.slice(0, 3000)); throw new Error("controller sent " + (fn === "getCurrentTimer" ? "clock" : "match") + " data the bridge can't read"); }
         dset(pre, t ? JSON.stringify(j, null, 2).slice(0, 4000) : "(empty answer: the controller has no match loaded)");
         if (fn === "getCurrentTimer") D.tAt = Date.now(); else D.mAt = Date.now();
@@ -161,6 +162,15 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
            .replace(/,\s*([}\]])/g, "$1");
       try { return JSON.parse(u); } catch (e2) { throw new Error(e1.message); }
     }
+  }
+  // Share the controller's raw match answer (when it changes, at most every 5 s) on pt/wrestle-tw-raw,
+  // so whoever is fixing the bridge can see exactly what this controller sends.
+  var rawLast = null, rawAt = 0;
+  function sendRaw(t) {
+    if (t === rawLast || Date.now() - rawAt < 5000) return;
+    rawLast = t; rawAt = Date.now();
+    fetch(FS + "wrestle-tw-raw?key=" + KEY, { method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(enc({ match: String(t).slice(0, 20000), len: String(t).length, at: Date.now(), by: by })) }).catch(function () {});
   }
   function perLabel(n) {
     n = String(n || "");
