@@ -107,6 +107,7 @@ function paintHero() {
   const live = (S.streams || []).find((s) => s.status === "live" && isBroadcast(s));
   const next = upcoming()[0];
   let kick = "", head = "", sub = "", btns = [], board = "", target = null, isLive = false, play = "";
+  heroKey = "";
 
   if (L) {
     isLive = L.G.status !== "pre";
@@ -116,19 +117,22 @@ function paintHero() {
     sub = `${L.G.level || "Varsity"} · ${esc(L.G.t.a.name)} at ${esc(L.G.t.h.name)}`;
     const row = (k) => `<div class="tm"><span class="ph" style="background:${esc(L.G.t[k].color || "#333")}">${esc(L.G.t[k].short || "")}</span><span class="n">${esc(L.G.t[k].name)}</span><span class="s">${L.D[k]}</span></div>`;
     board = row("h") + row("a") + `<div class="st">${L.G.status === "pre" ? "Starting soon" : H.qLabel(L.G.q) + " · " + H.fmtClock(H.clockLeft(L.G.clock))}</div>`;
+    if (match) heroKey = "s:" + match.id;
     const evN = !match && (S.nights || []).find((n) => evStream(n) && n.sport === "Basketball" && n.gender.toLowerCase() === L.p.replace(/x$/, "") && sameDay(new Date(n.date + "T12:00"), now));
     const ev = evN && evStream(evN);
+    if (evN) heroKey = "n:" + nightKey(evN);
     const w = ev ? evWatch(ev) : watchOf(match);
     btns.push(w ? `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch live${ev && evWhere(ev) ? " on " + esc(evWhere(ev)) : ""}</a>` : noLink);
     play = ev ? evEmbed(ev) : embedOf(w);
     btns.push(`<a class="btn" href="/pt/hoops/live.html?p=${L.p}&g=${encodeURIComponent(L.G.id)}">Box score + play by play</a>`);
   } else if (live) {
-    isLive = true; kick = "Live now"; head = title(live); sub = esc(vsLine(live));
+    isLive = true; kick = "Live now"; head = title(live); sub = esc(vsLine(live)); heroKey = "s:" + live.id;
     const w = watchOf(live);
     btns.push(w ? `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch live</a>` : noLink);
     play = embedOf(w);
   } else if (evTodayFirst(next, now)) {
     const n = todaysEventStream(now), x = evStream(n), w = evWatch(x);
+    heroKey = "n:" + nightKey(n);
     const started = n.firstMin == null || now.getHours() * 60 + now.getMinutes() >= n.firstMin - 15;
     isLive = started; kick = started ? "Live now" : "Today";
     head = n.title; sub = `${esc(n.home ? "vs " : "at ")}${esc(n.opp)}${n.first && n.first !== "TBA" ? " · " + esc(n.first) : ""}${evWhere(x) ? " · on " + esc(evWhere(x)) : ""}`;
@@ -137,6 +141,7 @@ function paintHero() {
     play = evEmbed(x);
   } else if (next) {
     const today = sameDay(next.d, now);
+    heroKey = "s:" + next.s.id;
     kick = today ? "Tonight" : "Next broadcast";
     head = title(next.s); sub = `${esc(vsLine(next.s))} · ${today ? "Today" : fmtDay(next.d)}${next.s.time && next.s.time !== "TBA" ? " · " + esc(next.s.time) : ""}`;
     if (next.d.timed && next.d > now) target = next.d;
@@ -156,15 +161,51 @@ function paintHero() {
   const html = btns.join("");
   if ($("heroBtns").innerHTML !== html) $("heroBtns").innerHTML = html;
   setPlayer(play);
-  countTo = target; paintCount();
+  countTo = target; paintMore(now); paintCount();
 }
+
+// Everything else on today's slate (our broadcasts + games with a stream link), each with its own countdown.
+let heroKey = "";
+function paintMore(now) {
+  const items = [];
+  for (const u of upcoming()) {
+    if (!sameDay(u.d, now) || "s:" + u.s.id === heroKey) continue;
+    const w = watchOf(u.s), live = u.s.status === "live";
+    items.push({ at: u.d.timed ? u.d : null, live, kick: live ? "Live now" : u.d.timed ? fmtTime(u.d) : (u.s.time || "Today"), t: title(u.s), o: vsLine(u.s) + " · Live on Krazo",
+      btn: w ? `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch</a>` : "", cal: u.s.id });
+  }
+  for (const n of S.nights || []) {
+    const x = evStream(n); if (!x || "n:" + nightKey(n) === heroKey) continue;
+    const d = new Date(n.date + "T12:00"); if (!sameDay(d, now)) continue;
+    if (n.firstMin != null) d.setHours(Math.floor(n.firstMin / 60), n.firstMin % 60, 0, 0);
+    // skip if one of our broadcasts already covers this game
+    if (upcoming().some((u) => nightFor(u.s, u.d) === n)) continue;
+    const w = evWatch(x);
+    items.push({ at: n.firstMin != null ? d : null, live: false, kick: n.first || "Today", t: n.title, o: `${n.home ? "vs" : "at"} ${n.opp}${evWhere(x) ? " · on " + evWhere(x) : ""}`, btn: `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch</a>`, cal: "" });
+  }
+  items.sort((a, b) => (a.at ? a.at.getTime() : 9e15) - (b.at ? b.at.getTime() : 9e15));
+  const el = $("heroMore");
+  const html = items.length ? `<div class="k" style="grid-column:1/-1;color:var(--mute)">Also today</div>` + items.map((i) => `<div class="mi"><span class="k">${esc(i.kick)}</span><span class="t">${esc(i.t)}</span><span class="o">${esc(i.o)}</span>${i.at && !i.live ? `<span class="c" data-at="${i.at.getTime()}"></span>` : ""}<span class="b">${i.btn}${i.cal ? `<button class="btn" data-cal="${esc(i.cal)}">+ Calendar</button>` : ""}</span></div>`).join("") : "";
+  if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+  el.hidden = !items.length;
+}
+const fmtTime = (d) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 // A game with a stream link today goes in the hero unless one of our own broadcasts comes first today.
 function evTodayFirst(next, now) {
   const n = todaysEventStream(now); if (!n) return false;
   if (!next || !sameDay(next.d, now)) return true;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  // about 2½ hours after tip, hand the hero back to our own broadcast later today
+  if (n.firstMin != null && nowMin > n.firstMin + 150) return false;
   return n.firstMin != null && next.d.timed && n.firstMin <= next.d.getHours() * 60 + next.d.getMinutes();
 }
 function paintCount() {
+  for (const c of document.querySelectorAll("#heroMore [data-at]")) {
+    const ms = +c.dataset.at - Date.now();
+    if (ms <= 0) { c.textContent = "Starting now"; continue; }
+    const h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
+    c.textContent = `Starts in ${h ? h + "h " : ""}${String(m).padStart(h ? 2 : 1, "0")}m ${String(s).padStart(2, "0")}s`;
+  }
   const el = $("count");
   if (!countTo) { el.hidden = true; return; }
   let ms = countTo - Date.now();
