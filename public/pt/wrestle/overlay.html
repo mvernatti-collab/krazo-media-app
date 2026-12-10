@@ -260,6 +260,15 @@ let TW = null, TWB = null, twWas = false, MW = null;
 // Two mats: feed "a" (pt/wrestle-tw) and feed "b" (pt/wrestle-tw-b), one bridge each.
 // G.feat picks which mat is on the big scorebug; the other mat gets the small bug.
 const live = (F) => !!(F && F.on && Date.now() - F.aliveL < 25000);
+// Trackwrestling clock right now. While it runs, the bridge sends at least every 2 s; if updates
+// stop (bridge stalled, controller frozen), the clock runs on for 5 s past the last update and then
+// holds, instead of counting down on its own.
+const TW_HOLD = 5000;
+function twMs(F, now = Date.now()) {
+  if (!F.running) return F.clockMs;
+  const el = Math.min(now - F.atL, Math.max(0, F.aliveL - F.atL) + TW_HOLD);
+  return Math.max(0, F.clockMs - Math.max(0, el));
+}
 function mainFeed() {
   if ((G.src || "auto") === "krazo") return null;
   if ((G.feat || "a") === "b" && live(TWB)) return TWB;
@@ -294,7 +303,7 @@ function otherMat() {
     r: ["h", "a"].map((s) => ({ n: name(s, lu), s: S.m[s], c: bandHex(S.bands[s]), top: S.m.pos === s })) };
 }
 function fromTW(F, lbl) {
-  return { lbl: lbl || F.lbl || F.mat || "", wt: F.wt || "", per: F.period || "", ms: F.clockMs, run: F.running, at: F.atL,
+  return { lbl: lbl || F.lbl || F.mat || "", wt: F.wt || "", per: F.period || "", ms: twMs(F), run: false, at: 0,
     r: [1, 2].map((i) => ({ n: F["n" + i] || "", s: +F["s" + i] || 0, c: bandHex(F["c" + i] || ""), top: /^top$/i.test(F["p" + i] || "") })) };
 }
 const vis = { m2: 0, bug: 0, pop: 0, res: 0, next: 0, dual: 0, lt: 0, brk: 0, open: 0, fin: 0, spon: 0, ts: 0 };
@@ -433,7 +442,7 @@ function wData() {
   const wr = function (s) { const top = tw ? twTop(s) : S.m.pos === s; return { name: tw && twName(s) ? twName(s) : name(s, lu), score: tw ? twScore(s) : S.m[s], color: bandHex(S.bands[s]), top: !!top, topTx: top ? "TOP" : "" }; };
   const lbl = tw && otherMat() ? (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) || "" : "";
   let per, clk;
-  if (tw) { per = MW.period || ""; clk = fmtClock(MW.running ? Math.max(0, MW.clockMs - (Date.now() - MW.atL)) : MW.clockMs); }
+  if (tw) { per = MW.period || ""; clk = fmtClock(twMs(MW)); }
   else { per = periodById(S.m.period).label; const c = liveClock(S, CL); clk = fmtClock(remaining(c, c === S.m ? SK.now() : Date.now())); }
   return { t1: team(F), t2: team(Sd), w1: wr(F), w2: wr(Sd), weight: ((tw && MW.wt ? MW.wt : S.weights[S.idx]) || "") + " LBS", wtNum: String((tw && MW.wt ? MW.wt : S.weights[S.idx]) || ""), match: S.weights.length ? "Match " + (S.idx + 1) + " of " + S.weights.length : "", period: per, clock: clk, label: lbl,
     handle: "A Krazo Media broadcast", card: { title: "", sub: "" }, lt: { tag: "", title: G.lt.title || "", sub: G.lt.sub || "", num: "", color: "", logo: "" } };
@@ -588,7 +597,7 @@ function step() {
   if (twKey !== twWas) { twWas = twKey; paintStatic(); }
   if (tw) {
     $("bPer").textContent = MW.period || "";
-    $("bClk").textContent = fmtClock(MW.running ? Math.max(0, MW.clockMs - (Date.now() - MW.atL)) : MW.clockMs);
+    $("bClk").textContent = fmtClock(twMs(MW));
   } else {
     $("bPer").textContent = periodById(S.m.period).label;
     const clk = liveClock(S, CL);

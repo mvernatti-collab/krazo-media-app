@@ -146,8 +146,23 @@ small{color:#a3a3ad}
     }).catch(function (e) {
       fails++;
       if (fails === 3) { setSt("bad", "Can't reach controller"); log("Can't reach http://" + host() + ":6060 (" + e.message + "). Is the MatsideServer window open? If you clicked inside it, press Esc in that window. Still trying…"); }
-    }).then(function () { if (run) timer = setTimeout(tick, fails >= 3 ? 1000 : 250); });
+    }).then(function () { if (run) timer = later(tick, fails >= 3 ? 1000 : 250); });
   }
+  // Timers in a background or minimized tab get slowed down by Chrome and Edge (down to once a
+  // minute after a few minutes), which froze the bridge while the scorebug kept counting down.
+  // A worker's timers aren't slowed, so the bridge keeps its pace when the window isn't in front.
+  var W = null, wq = {}, wn = 0;
+  try {
+    W = new Worker(URL.createObjectURL(new Blob(["onmessage=function(e){setTimeout(function(){postMessage(e.data[0])},e.data[1])}"], { type: "text/javascript" })));
+    W.onmessage = function (e) { var f = wq[e.data]; delete wq[e.data]; if (f) f(); };
+    W.onerror = function () { var q = wq; W = null; wq = {}; for (var k in q) setTimeout(q[k], 0); };
+  } catch (e) { W = null; }
+  function later(fn, ms) { if (!W) return setTimeout(fn, ms); var id = ++wn; wq[id] = fn; W.postMessage([id, ms]); return id; }
+  function cancel(id) { if (!id) return; delete wq[id]; clearTimeout(id); }
+  // Also ask the browser not to sleep the page (screen-lock style), where supported.
+  var wake = null;
+  function keepAwake() { try { if (navigator.wakeLock && document.visibilityState === "visible") navigator.wakeLock.request("screen").then(function (w) { wake = w; w.addEventListener("release", function () { wake = null; }); }, function () {}); } catch (e) {} }
+  document.addEventListener("visibilitychange", function () { if (run && !wake) keepAwake(); });
   function push(T) {
     var now = Date.now(), c = clockNow(T, now), M = match || {}, A = M.athletes || [];
     var a1 = ath(A[0]), a2 = ath(A[1]);
@@ -161,11 +176,12 @@ small{color:#a3a3ad}
     };
     cur = o; paint(o);
     setSt("ok", c.running ? "Live · clock running" : "Live");
-    // send on any change (and a heartbeat every 8 s) so the graphics follow within a moment
+    // send on any change, plus a heartbeat every 2 s while the clock runs (8 s when stopped),
+    // so the scorebug can tell a running clock from a stalled bridge
     var L = lastSent, drift = 0;
     if (L) { var pred = L.running ? Math.max(0, L.clockMs - (now - L.at)) : L.clockMs; drift = Math.abs(pred - o.clockMs); }
     var changed = !L || L.running !== o.running || drift > 350 || ["lbl", "period", "wt", "bout", "mid", "n1", "n2", "s1", "s2", "t1", "t2", "ts1", "ts2", "c1", "c2", "p1", "p2", "tname"].some(function (k) { return L[k] !== o[k]; });
-    if (changed || now - lastSentAt > 8000) { lastSent = o; lastSentAt = now; save(Object.assign({}, o)); if (changed && L && (L.s1 !== o.s1 || L.s2 !== o.s2)) log("Score " + o.s1 + "-" + o.s2); }
+    if (changed || now - lastSentAt > (o.running ? 2000 : 8000)) { lastSent = o; lastSentAt = now; save(Object.assign({}, o)); if (changed && L && (L.s1 !== o.s1 || L.s2 !== o.s2)) log("Score " + o.s1 + "-" + o.s2); }
   }
   function fmt(ms) { var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
   function paint(o) {
@@ -179,10 +195,10 @@ small{color:#a3a3ad}
     try { localStorage.setItem("krazo-twb-ip", ($("ip").value || "").trim()); localStorage.setItem("krazo-twb-slot", $("slot").value); localStorage.setItem("krazo-twb-lbl", ($("lbl").value || "").trim()); } catch (e) {}
     setDoc(); $("slot").disabled = true;
     run = true; fetchCount = -1; match = null; lastSent = null; setSt("warn", "Connecting…");
-    $("go").style.display = "none"; $("stop").style.display = ""; log("Reading http://" + host() + ":6060"); tick();
+    $("go").style.display = "none"; $("stop").style.display = ""; log("Reading http://" + host() + ":6060"); keepAwake(); tick();
   };
   $("stop").onclick = function () {
-    run = false; clearTimeout(timer); setSt("", "Paused"); $("go").style.display = ""; $("stop").style.display = "none";
+    run = false; cancel(timer); if (wake) { try { wake.release(); } catch (e) {} wake = null; } setSt("", "Paused"); $("go").style.display = ""; $("stop").style.display = "none";
     save({ on: false }); $("slot").disabled = false; log("Paused: the scorebug goes back to the Krazo scorer.");
   };
   window.addEventListener("beforeunload", function () { if (run) navigator.sendBeacon && fetch(FS + DOC + "?key=" + KEY, { method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc({ on: false, by: by, sent: Date.now(), v: Date.now(), alive: Date.now() })) }); });
