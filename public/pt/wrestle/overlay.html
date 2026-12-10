@@ -622,6 +622,14 @@ applyLayout();
 setInterval(step, 33);
 
 let twResSeen = null, twLast = null;
+// How far behind the bridge each Trackwrestling update arrives here (and how: live or polling),
+// reported on the status heartbeat so the graphics page can show it.
+const TWLAG = []; let twVia = "";
+function twSeen(F, via) {
+  twVia = via || twVia; const lag = Date.now() - F.atL;
+  if (lag >= 0 && lag < 15000) { TWLAG.push(lag); if (TWLAG.length > 20) TWLAG.shift(); }
+  if (dbg) dbg.textContent = "TW lag " + lag + " ms via " + twVia;
+}
 // The graphics page fires a match result built from Trackwrestling: G.twRes = { id, i (1 or 2), type, time, score }.
 function twResult() {
   const R = G.twRes; if (!R || !R.id) return;
@@ -671,10 +679,11 @@ if (QS.has("demo")) {
   listen(DOC, (d) => { if (d) SK.see(d.sent); onState(unpack(d)); }, (st) => { link = st; }, 1000, { backup: true });
   listen(GFX, (d) => { const g = unpack(d); if (g) setG(g); }, () => {}, 1000, { backup: true });
   listen(CLOCK, (d) => { if (!d || !d.v) return; SKC.see(d.by, d.sent); if (CL && d.v <= CL.v) return; CL = { ...localize(d, SKC), bout: d.bout }; }, () => {}, 1000, { backup: true });
-  listen("wrestle-tw", (d) => {
+  listen("wrestle-tw", (d, via) => {
     if (!d || !d.v) return; SKC.see(d.by, d.sent); if (TW && d.v < TW.v) return;
     const shift = Date.now() - SKC.now(d.by); // this computer minus the bridge's
     TW = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
+    twSeen(TW, via);
     if (twOn()) { paintStatic(); twPops(TW); }
   }, () => {}, 500, { backup: true });
   listen("wrestle-tw-b", (d) => {
@@ -685,7 +694,7 @@ if (QS.has("demo")) {
   }, () => {}, 500, { backup: true });
 
   listen("wrestle-sponsors", (d) => { const x = unpack(d); SP = (x && x.list) || []; spIdx = -1; }, () => {}, 5000);
-  const beat = () => write("wrestle-status", { alive: Date.now(), v: S.v }).catch(() => {});
+  const beat = () => { const ls = TWLAG.slice().sort((a, b) => a - b); write("wrestle-status", { alive: Date.now(), v: S.v, twLag: ls.length ? ls[Math.floor(ls.length / 2)] : null, twVia }).catch(() => {}); };
   if (!QS.has("preview")) { setTimeout(beat, 1500); setInterval(beat, 5000); } // previews never claim to be the PT overlay
 }
 </script>
