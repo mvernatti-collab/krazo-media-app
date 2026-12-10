@@ -30,7 +30,7 @@ function ytId(u) {
 const nightKey = (n) => n.date + "|" + n.title;
 const evStream = (n) => { const x = n && (S.pub.eventStreams || {})[nightKey(n)]; return x && (safeUrl(x.url) || safeUrl(x.embed)) ? x : null; };
 const evWatch = (x) => safeUrl(x.url) || safeUrl(x.embed);
-const evEmbed = (x) => { const id = ytId(x.embed || x.url); return id ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1` : safeUrl(x.embed); };
+const evEmbed = (x) => { const id = ytId(x.embed || x.url); return id ? `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1` : safeUrl(x.embed); };
 const evWhere = (x) => x.label || (ytId(x.url || x.embed) ? "YouTube" : /hudl/i.test(x.url || x.embed) ? "Hudl" : /nfhs/i.test(x.url || x.embed) ? "NFHS Network" : "");
 function todaysEventStream(now = new Date()) {
   const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -79,14 +79,14 @@ document.addEventListener("click", (e) => {
 // YouTube links can play right on the page; anything else (Hudl, etc.) opens in a new tab.
 function embedOf(u) {
   const id = ytId(u);
-  return id ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1` : "";
+  return id ? `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1` : "";
 }
 function setPlayer(src) {
   const el = $("player");
   if (!src) { if (!el.hidden) { el.hidden = true; el.innerHTML = ""; } return; }
   if (el.dataset.src === src && !el.hidden) return; // don't restart the video every second
   el.dataset.src = src; el.hidden = false;
-  el.innerHTML = `<iframe src="${esc(src)}" title="Live stream" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  el.innerHTML = `<iframe src="${esc(src)}" title="Live stream" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
 }
 const noLink = `<span class="btn" style="opacity:.6;cursor:default">Stream link posted at game time</span>`;
 
