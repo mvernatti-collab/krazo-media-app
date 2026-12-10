@@ -270,7 +270,9 @@ function paintSchedule() {
 // ---------- instagram (Behold JSON feed set in Admin → Public site) ----------
 let igFor = null;
 function loadInsta() {
-  const feed = String(S.pub.instagramFeed || "").trim();
+  // The Feedframer key sometimes lands in the Instagram *follow link* box; accept it there too.
+  const soc = String((S.pub.socials || {}).instagram || "").trim();
+  const feed = String(S.pub.instagramFeed || "").trim() || (/^[A-Fa-f0-9]{32,128}$/.test(soc) ? soc : "");
   if (!feed || feed === igFor) return; igFor = feed;
   fetch("/api/instagram?feed=" + encodeURIComponent(feed)).then((r) => (r.ok ? r.json() : null)).then((j) => {
     const posts = (j && j.posts) || []; if (!posts.length) return;
