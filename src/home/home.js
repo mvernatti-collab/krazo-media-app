@@ -25,6 +25,17 @@ function ytId(u) {
   const m = String(u || "").match(/(?:youtu\.be\/|v=|\/live\/|\/shorts\/|\/embed\/)([\w-]{11})/);
   return m ? m[1] : "";
 }
+// Streams other people run (a tournament's YouTube, NFHS, a host school's Hudl), saved per game in
+// Admin → Public site → Game stream links. Keyed by "YYYY-MM-DD|Boys Basketball".
+const nightKey = (n) => n.date + "|" + n.title;
+const evStream = (n) => { const x = n && (S.pub.eventStreams || {})[nightKey(n)]; return x && (safeUrl(x.url) || safeUrl(x.embed)) ? x : null; };
+const evWatch = (x) => safeUrl(x.url) || safeUrl(x.embed);
+const evEmbed = (x) => { const id = ytId(x.embed || x.url); return id ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1` : safeUrl(x.embed); };
+const evWhere = (x) => x.label || (ytId(x.url || x.embed) ? "YouTube" : /hudl/i.test(x.url || x.embed) ? "Hudl" : /nfhs/i.test(x.url || x.embed) ? "NFHS Network" : "");
+function todaysEventStream(now = new Date()) {
+  const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return (S.nights || []).filter((n) => n.date === ymd && evStream(n)).sort((a, b) => (a.firstMin ?? 9999) - (b.firstMin ?? 9999))[0] || null;
+}
 function upcoming() {
   const now = new Date(), from = dayStart(now);
   return (S.streams || [])
@@ -105,15 +116,25 @@ function paintHero() {
     sub = `${L.G.level || "Varsity"} · ${esc(L.G.t.a.name)} at ${esc(L.G.t.h.name)}`;
     const row = (k) => `<div class="tm"><span class="ph" style="background:${esc(L.G.t[k].color || "#333")}">${esc(L.G.t[k].short || "")}</span><span class="n">${esc(L.G.t[k].name)}</span><span class="s">${L.D[k]}</span></div>`;
     board = row("h") + row("a") + `<div class="st">${L.G.status === "pre" ? "Starting soon" : H.qLabel(L.G.q) + " · " + H.fmtClock(H.clockLeft(L.G.clock))}</div>`;
-    const w = watchOf(match);
-    btns.push(w ? `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch live</a>` : noLink);
-    play = embedOf(w);
+    const evN = !match && (S.nights || []).find((n) => evStream(n) && n.sport === "Basketball" && n.gender.toLowerCase() === L.p.replace(/x$/, "") && sameDay(new Date(n.date + "T12:00"), now));
+    const ev = evN && evStream(evN);
+    const w = ev ? evWatch(ev) : watchOf(match);
+    btns.push(w ? `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch live${ev && evWhere(ev) ? " on " + esc(evWhere(ev)) : ""}</a>` : noLink);
+    play = ev ? evEmbed(ev) : embedOf(w);
     btns.push(`<a class="btn" href="/pt/hoops/live.html?p=${L.p}&g=${encodeURIComponent(L.G.id)}">Box score + play by play</a>`);
   } else if (live) {
     isLive = true; kick = "Live now"; head = title(live); sub = esc(vsLine(live));
     const w = watchOf(live);
     btns.push(w ? `<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch live</a>` : noLink);
     play = embedOf(w);
+  } else if (evTodayFirst(next, now)) {
+    const n = todaysEventStream(now), x = evStream(n), w = evWatch(x);
+    const started = n.firstMin == null || now.getHours() * 60 + now.getMinutes() >= n.firstMin - 15;
+    isLive = started; kick = started ? "Live now" : "Today";
+    head = n.title; sub = `${esc(n.home ? "vs " : "at ")}${esc(n.opp)}${n.first && n.first !== "TBA" ? " · " + esc(n.first) : ""}${evWhere(x) ? " · on " + esc(evWhere(x)) : ""}`;
+    if (!started && n.firstMin != null) { const t = new Date(now); t.setHours(Math.floor(n.firstMin / 60), n.firstMin % 60, 0, 0); target = t; }
+    btns.push(`<a class="btn red" href="${esc(w)}"${ext(w)}>▶ Watch${evWhere(x) ? " on " + esc(evWhere(x)) : ""}</a>`);
+    play = evEmbed(x);
   } else if (next) {
     const today = sameDay(next.d, now);
     kick = today ? "Tonight" : "Next broadcast";
@@ -136,6 +157,12 @@ function paintHero() {
   if ($("heroBtns").innerHTML !== html) $("heroBtns").innerHTML = html;
   setPlayer(play);
   countTo = target; paintCount();
+}
+// A game with a stream link today goes in the hero unless one of our own broadcasts comes first today.
+function evTodayFirst(next, now) {
+  const n = todaysEventStream(now); if (!n) return false;
+  if (!next || !sameDay(next.d, now)) return true;
+  return n.firstMin != null && next.d.timed && n.firstMin <= next.d.getHours() * 60 + next.d.getMinutes();
 }
 function paintCount() {
   const el = $("count");
@@ -185,7 +212,7 @@ function paintSchedule() {
     (sports.length > 1 ? ["All", ...sports].map((k) => `<button data-f="${esc(k)}" class="${k === S.filter ? "on" : ""}">${esc(k === "All" ? "All sports" : k)}</button>`).join("") : "");
   const list = all.filter((r) => S.filter === "All" || r.title === S.filter).slice(0, 40);
   $("sched").innerHTML = list.map(({ n, s, d, title: tt }) => {
-    const today = sameDay(d, now), w = s ? watchOf(s) : "";
+    const today = sameDay(d, now), ev = !s && evStream(n), w = s ? watchOf(s) : ev ? evWatch(ev) : "";
     const home = n ? n.home : !s || s.site !== "Away";
     const opp = n ? `${home ? "vs" : "at"} ${n.opp}` : vsLine(s);
     const lv = n && n.levels.length ? n.levels.map((l) => LV[l] || l).join(" · ") : "";
@@ -193,8 +220,8 @@ function paintSchedule() {
     const id = s ? s.id : "n:" + n.date + ":" + n.title;
     return `<div class="ev${s ? " bc" : ""}">
       <div class="d"><i>${d.toLocaleDateString("en-US", { weekday: "short" })}</i><b>${d.getDate()}</b><s>${d.toLocaleDateString("en-US", { month: "short" })}</s></div>
-      <div class="o"><b>${esc(tt)}</b><span>${esc(opp)}</span><span class="when">${lv ? `<em>${esc(lv)}</em> · ` : ""}${esc(when)}</span><span class="tags">${today ? '<span class="tag today">Today</span>' : ""}<span class="tag">${home ? "Home" : "Away"}</span>${s ? '<span class="tag krazo">Live on Krazo</span>' : ""}</span></div>
-      <div class="a">${today && w ? `<a class="red" href="${esc(w)}"${ext(w)}>Watch</a>` : ""}<button data-cal="${esc(id)}" title="Add to calendar">+ Calendar</button></div>
+      <div class="o"><b>${esc(tt)}</b><span>${esc(opp)}</span><span class="when">${lv ? `<em>${esc(lv)}</em> · ` : ""}${esc(when)}</span><span class="tags">${today ? '<span class="tag today">Today</span>' : ""}<span class="tag">${home ? "Home" : "Away"}</span>${s ? '<span class="tag krazo">Live on Krazo</span>' : ev ? `<span class="tag krazo">Streamed${evWhere(ev) ? " on " + esc(evWhere(ev)) : ""}</span>` : ""}</span></div>
+      <div class="a">${(today || ev) && w ? `<a class="red" href="${esc(w)}"${ext(w)}>Watch</a>` : ""}<button data-cal="${esc(id)}" title="Add to calendar">+ Calendar</button></div>
     </div>`;
   }).join("") || `<div class="empty" style="border:0">${S.show === "krazo" ? "No upcoming broadcasts on the schedule yet." : "Nothing on the schedule for these choices."}</div>`;
 }
@@ -271,7 +298,7 @@ try {
 
 // ---------- data ----------
 fetch("/api/schedule?days=75").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-  .then((j) => { S.nights = j.nights || []; paintSchedule(); })
+  .then((j) => { S.nights = j.nights || []; paintAll(); })
   .catch(() => { S.nights = []; S.show = "krazo"; paintSchedule(); });
 // ?demo shows sample games, for checking the layout without live data.
 if (new URLSearchParams(location.search).has("demo")) {
@@ -283,7 +310,7 @@ if (new URLSearchParams(location.search).has("demo")) {
     { id: "d4", sportKey: "Basketball (Boys)", opponent: "vs Kickapoo", site: "Home", date: m(-3), time: "7:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
     { id: "d5", sportKey: "Basketball (Girls)", opponent: "vs Greenwood", site: "Home", date: m(-6), time: "6:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
   ];
-  S.pub = { watchUrl: "https://example.com/watch", replaysUrl: "https://youtube.com", announcement: "", socials: { instagram: "https://instagram.com", x: "https://x.com" } };
+  S.pub = { watchUrl: "https://example.com/watch", replaysUrl: "https://youtube.com", announcement: "", eventStreams: { [new Date().toLocaleDateString("en-CA") + "|Girls Basketball"]: { url: "", embed: "https://www.youtube.com/embed/qgvSfyg-FBU", label: "" } }, socials: { instagram: "https://instagram.com", x: "https://x.com" } };
   setTimeout(paintAll, 0);
 } else {
 onSnapshot(collection(db, "streams"), (snap) => { S.streams = snap.docs.map((d) => ({ id: d.id, ...d.data() })); paintAll(); },
