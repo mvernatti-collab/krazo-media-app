@@ -139,7 +139,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
         var pre = fn === "getCurrentTimer" ? "dTimer" : "dMatch";
         if (fn !== "getCurrentTimer") sendRaw(t);
         var j = null; try { j = t ? loose(t) : null; } catch (e) { dset(pre, "Couldn't read this answer (" + e.message + "):\n" + t.slice(0, 3000)); throw new Error("controller sent " + (fn === "getCurrentTimer" ? "clock" : "match") + " data the bridge can't read"); }
-        dset(pre, t ? JSON.stringify(j, null, 2).slice(0, 4000) : "(empty answer: the controller has no match loaded)");
+        dset(pre, t ? JSON.stringify(j, function (k, v) { return k === "timers" ? "[" + (v || []).length + " timers]" : v; }, 2).slice(0, 4000) : "(empty answer: the controller has no match loaded)");
         if (fn === "getCurrentTimer") D.tAt = Date.now(); else D.mAt = Date.now();
         if (D.first) { D.first = false; log("Got data from the controller."); }
         return j;
@@ -154,6 +154,8 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
   // Trackwrestling's answers aren't always strict JSON (Java can write NaN, Infinity, undefined,
   // or wrap the data in a callback). Clean those up before giving up.
   function loose(t) {
+    // The matside controller sends match data URL-encoded (%7B%22matchId…), so decode that first.
+    if (/^\s*%7B|^\s*%5B/i.test(t)) { try { t = decodeURIComponent(t.replace(/\+/g, " ")); } catch (e) {} }
     try { return JSON.parse(t); } catch (e1) {
       var a = t.search(/[{\[]/), b = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
       var u = a >= 0 && b > a ? t.slice(a, b + 1) : t;
@@ -180,9 +182,13 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
     if (/sudden|sv|overtime|ot/i.test(n)) return "SV";
     return n.slice(0, 6).toUpperCase();
   }
+  // The controller sends position as a number: 1 = top, 2 = bottom, 0 = neutral.
+  function posName(p) { var n = String(p == null ? "" : p).toLowerCase(); return n === "1" ? "top" : n === "2" ? "bottom" : n === "0" ? "neutral" : n; }
   function ath(a) {
     a = a || {}; var t = a.team || {};
-    return { n: a.name || ((a.firstName || "") + " " + (a.lastName || "")).trim(), t: t.name || "", ab: t.abbr || "", s: +a.score || 0, c: (a.color || "").toLowerCase(), ts: t.score == null ? "" : String(t.score), pos: String(a.position || "") };
+    var nm = ((a.firstName || "") + " " + (a.lastName || "")).trim() || a.name || "";
+    if (/^unknown$/i.test(nm)) nm = "";
+    return { n: nm, t: /^unattached$/i.test(t.name || "") ? "" : t.name || "", ab: t.abbr || "", s: +a.score || 0, c: (a.color || "").toLowerCase(), ts: t.score == null ? "" : String(t.score), pos: posName(a.position) };
   }
   // Seconds left on the matside clock right now: the same math Trackwrestling's own local
   // screen uses (time at the last update, minus the time since it, while running).
