@@ -29,6 +29,14 @@ li{margin:4px 0}
 code{background:#24242b;padding:1px 6px;border-radius:6px}
 .log{font:12px ui-monospace,Menlo,monospace;color:#a3a3ad;max-height:120px;overflow:auto;white-space:pre-wrap}
 small{color:#a3a3ad}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}
+.stats div{background:#0f0f13;border:1px solid #2b2b32;border-radius:10px;padding:8px 10px}
+.stats i{display:block;font-style:normal;font-size:11px;color:#a3a3ad;text-transform:uppercase;letter-spacing:.06em}
+.stats b{font-size:18px}
+.err{background:#3a1215;border:1px solid #DC2626;border-radius:10px;padding:8px 10px;font-size:14px;margin-bottom:8px}
+summary{cursor:pointer;font-weight:700;margin:6px 0}
+pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px solid #2b2b32;border-radius:10px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin:6px 0 0}
+@media (max-width:640px){.stats{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
 <body>
@@ -56,6 +64,17 @@ small{color:#a3a3ad}
     <div class="row" style="justify-content:space-between;margin-top:10px"><small id="sent">Nothing sent yet</small><small id="lag"></small></div>
   </div>
 
+  <div class="card" id="diag">
+    <div class="row" style="justify-content:space-between"><b>What's coming through</b><small id="dTick">Not started</small></div>
+    <div class="stats">
+      <div><i>Reads</i><b id="dReads">0</b></div><div><i>Answered</i><b id="dOk">0</b></div><div><i>Failed</i><b id="dBad">0</b></div>
+      <div><i>Last answer</i><b id="dLast">—</b></div><div><i>Sent to scorebug</i><b id="dSent">0</b></div>
+    </div>
+    <div class="err" id="dErr" hidden></div>
+    <details open><summary>Clock data from the controller <small id="dTAge"></small></summary><pre id="dTimer">Nothing yet</pre></details>
+    <details><summary>Match data from the controller <small id="dMAge"></small></summary><pre id="dMatch">Nothing yet</pre></details>
+  </div>
+
   <div class="card">
     <b>Setup (once per event)</b>
     <ol>
@@ -79,6 +98,10 @@ small{color:#a3a3ad}
   var by = "twb-" + Math.random().toString(36).slice(2, 8);
   var ip = "", run = false, timer = null, match = null, fetchCount = -1, lastMatchAt = 0;
   var lastSent = null, lastSentAt = 0, okAt = 0, fails = 0, cur = null;
+  var D = { reads: 0, ok: 0, bad: 0, sent: 0, tAt: 0, mAt: 0, first: true };
+  function dset(id, v) { $(id).textContent = v; }
+  function ago(t) { if (!t) return ""; var s = Math.round((Date.now() - t) / 1000); return s < 1 ? "just now" : s + " s ago"; }
+  function showErr(m) { var e = $("dErr"); e.hidden = !m; e.textContent = m || ""; }
   try { ip = localStorage.getItem("krazo-twb-ip") || ""; $("slot").value = localStorage.getItem("krazo-twb-slot") || "a"; $("lbl").value = localStorage.getItem("krazo-twb-lbl") || ""; } catch (e) {}
   var qs = new URLSearchParams(location.search); if (qs.get("mat")) $("slot").value = qs.get("mat") === "b" ? "b" : "a"; if (qs.get("label")) $("lbl").value = qs.get("label");
   $("ip").value = ip; setDoc();
@@ -98,7 +121,7 @@ small{color:#a3a3ad}
   function save(o) {
     o.by = by; o.sent = Date.now(); o.v = Date.now(); o.alive = Date.now();
     return fetch(FS + DOC + "?key=" + KEY, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc(o)) })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); $("sent").textContent = "Sent " + new Date().toLocaleTimeString(); })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); $("sent").textContent = "Sent " + new Date().toLocaleTimeString(); D.sent++; dset("dSent", D.sent); })
       .catch(function (e) { $("sent").textContent = "Couldn't send: " + e.message; });
   }
   // Trackwrestling's MatsideServer never answers a request that hits an error, and the browser
@@ -107,10 +130,25 @@ small{color:#a3a3ad}
   function get(fn) {
     var ac = window.AbortController ? new AbortController() : null;
     var kill = setTimeout(function () { if (ac) ac.abort(); }, 1500);
+    D.reads++; dset("dReads", D.reads);
     return fetch("http://" + host() + ":6060/tw?function=" + fn + "&r=" + Date.now(), { cache: "no-store", signal: ac ? ac.signal : undefined })
       .then(function (r) { return r.text(); })
-      .then(function (t) { clearTimeout(kill); t = (t || "").trim(); return t ? JSON.parse(t) : null; },
-            function (e) { clearTimeout(kill); throw (e && e.name === "AbortError") ? new Error("no answer in 1.5 s") : e; });
+      .then(function (t) {
+        clearTimeout(kill); t = (t || "").trim();
+        D.ok++; dset("dOk", D.ok); dset("dLast", new Date().toLocaleTimeString()); showErr("");
+        var pre = fn === "getCurrentTimer" ? "dTimer" : "dMatch";
+        var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { dset(pre, "Not JSON:\n" + t.slice(0, 1500)); throw new Error("controller sent something that isn't data"); }
+        dset(pre, t ? JSON.stringify(j, null, 2).slice(0, 4000) : "(empty answer: the controller has no match loaded)");
+        if (fn === "getCurrentTimer") D.tAt = Date.now(); else D.mAt = Date.now();
+        if (D.first) { D.first = false; log("Got data from the controller."); }
+        return j;
+      }, function (e) {
+        clearTimeout(kill); D.bad++; dset("dBad", D.bad);
+        var m = (e && e.name === "AbortError") ? "no answer in 1.5 s" : (e && e.message) || "failed";
+        showErr("Last read failed: " + m + (/fetch|network/i.test(m) ? ". The browser couldn't reach " + host() + ":6060. Is MatsideServer running? If the browser asked about local network access, choose Allow." : ""));
+        if (D.bad === 1) log("First read failed: " + m);
+        throw new Error(m);
+      });
   }
   function perLabel(n) {
     n = String(n || "");
@@ -138,7 +176,7 @@ small{color:#a3a3ad}
     get("getCurrentTimer").then(function (T) {
       if (fails >= 3) log("Controller is answering again.");
       okAt = Date.now(); fails = 0; $("lag").textContent = "Controller answered in " + (okAt - t0) + " ms";
-      if (!T) { setSt("warn", "No match loaded"); return; }
+      if (!T) { setSt("warn", "No match loaded"); showErr("The controller answered, but it has no match open. Start or load a match in the Trackwrestling controller."); return; }
       var cm = T.currentMatch || {};
       var needMatch = cm.fetchCount !== fetchCount || Date.now() - lastMatchAt > 3000 || !match;
       var p = needMatch ? get("getCurrentMatchData").then(function (M) { if (M) { match = M; fetchCount = cm.fetchCount; lastMatchAt = Date.now(); } }) : Promise.resolve();
@@ -157,7 +195,13 @@ small{color:#a3a3ad}
     W.onmessage = function (e) { var f = wq[e.data]; delete wq[e.data]; if (f) f(); };
     W.onerror = function () { var q = wq; W = null; wq = {}; for (var k in q) setTimeout(q[k], 0); };
   } catch (e) { W = null; }
-  function later(fn, ms) { if (!W) return setTimeout(fn, ms); var id = ++wn; wq[id] = fn; W.postMessage([id, ms]); return id; }
+  // If the worker ever doesn't answer (blocked by a browser setting), a normal timer runs the step anyway.
+  function later(fn, ms) {
+    if (!W) return setTimeout(fn, ms);
+    var id = ++wn, done = false, fb = null;
+    var go = function () { if (done) return; done = true; delete wq[id]; clearTimeout(fb); fn(); };
+    wq[id] = go; fb = setTimeout(go, ms + 1500); W.postMessage([id, ms]); return id;
+  }
   function cancel(id) { if (!id) return; delete wq[id]; clearTimeout(id); }
   // Also ask the browser not to sleep the page (screen-lock style), where supported.
   var wake = null;
@@ -190,11 +234,11 @@ small{color:#a3a3ad}
     $("per").textContent = (o.pname || "") + (o.tname && o.tname !== "Clock" ? " · " + o.tname : "");
     $("wt").textContent = [o.wt && o.wt + " lbs", o.bout && "Bout " + o.bout, o.mat].filter(Boolean).join(" · ");
   }
-  setInterval(function () { if (cur) { var ms = cur.running ? Math.max(0, cur.clockMs - (Date.now() - cur.at)) : cur.clockMs; $("clk").textContent = fmt(ms); } }, 100);
+  setInterval(function () { dset("dTAge", D.tAt ? "· " + ago(D.tAt) : ""); dset("dMAge", D.mAt ? "· " + ago(D.mAt) : ""); dset("dTick", run ? (D.tAt && Date.now() - D.tAt < 3000 ? "Data flowing" : "Waiting for data…") : "Not running"); if (cur) { var ms = cur.running ? Math.max(0, cur.clockMs - (Date.now() - cur.at)) : cur.clockMs; $("clk").textContent = fmt(ms); } }, 100);
   $("go").onclick = function () {
     try { localStorage.setItem("krazo-twb-ip", ($("ip").value || "").trim()); localStorage.setItem("krazo-twb-slot", $("slot").value); localStorage.setItem("krazo-twb-lbl", ($("lbl").value || "").trim()); } catch (e) {}
     setDoc(); $("slot").disabled = true;
-    run = true; fetchCount = -1; match = null; lastSent = null; setSt("warn", "Connecting…");
+    run = true; D.first = true; fetchCount = -1; match = null; lastSent = null; setSt("warn", "Connecting…");
     $("go").style.display = "none"; $("stop").style.display = ""; log("Reading http://" + host() + ":6060"); keepAwake(); tick();
   };
   $("stop").onclick = function () {
