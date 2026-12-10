@@ -13,7 +13,7 @@ const FIELDS = [
   ["watchUrl", "Main stream link", "Leave blank to use krazomedia.com/watch (our Hudl TV player). Each game can still have its own link."],
   ["replaysUrl", "All replays link", "Your YouTube channel or playlist"],
   ["announcement", "Banner message", "Optional line across the top, e.g. a schedule change"],
-  ["instagramFeed", "Instagram feed (Behold)", "Paste your Behold JSON feed URL (feeds.behold.so/…) to show the latest @ozarkmotigers posts on the home page. Leave blank to hide."],
+  ["instagramFeed", "Instagram feed", "Paste your Feedframer API key (Feedframer dashboard) — or a Behold feed URL — to show the latest @ozarkmotigers posts on the home page. Leave blank to hide."],
 ];
 const SOCIALS = [["instagram", "Instagram"], ["x", "X"], ["facebook", "Facebook"], ["tiktok", "TikTok"], ["youtube", "YouTube"]];
 
