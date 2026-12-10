@@ -60,6 +60,14 @@ section { margin-top: 44px; }
 .board .st { font: 700 15px var(--cond); color: var(--mute); text-transform: uppercase; letter-spacing: .08em; padding-top: 4px; }
 
 .player { margin-top: 20px; aspect-ratio: 16/9; width: 100%; border-radius: 14px; overflow: hidden; background: #000; border: 1px solid var(--line); }
+.more { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.more .mi { background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.more .k { font: 700 12px var(--cond); letter-spacing: .14em; text-transform: uppercase; color: var(--red); }
+.more .t { font: 400 26px/1.05 var(--disp); text-transform: uppercase; }
+.more .o { color: var(--mute); font-size: 14px; }
+.more .c { font: 400 22px/1 var(--disp); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.more .b { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.more .b a, .more .b button { font-size: 13px; padding: 7px 12px; }
 .player iframe { width: 100%; height: 100%; border: 0; display: block; }
 
 /* quick tiles */
