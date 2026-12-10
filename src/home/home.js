@@ -277,10 +277,25 @@ function loadInsta() {
   fetch("/api/instagram?feed=" + encodeURIComponent(feed)).then((r) => (r.ok ? r.json() : null)).then((j) => {
     const posts = (j && j.posts) || []; if (!posts.length) return;
     if (j.username) $("instaAll").textContent = "@" + j.username + " →";
-    $("igGrid").innerHTML = posts.slice(0, 6).map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.caption)}" style="background-image:url('${esc(p.img)}')">${p.type === "VIDEO" ? "<i>▶</i>" : p.type === "CAROUSEL_ALBUM" ? "<i>❐</i>" : ""}</a>`).join("");
+    const when = (t) => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+    const cap = (c) => String(c || "").split(/\n/).map((l) => l.trim()).filter((l) => l && !/^#/.test(l)).join(" · ");
+    $("igGrid").innerHTML = posts.slice(0, 12).map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener">
+      <div class="im" style="background-image:url(&quot;${esc(p.img)}&quot;)">${p.type === "VIDEO" ? "<i>▶ Reel</i>" : p.type === "CAROUSEL_ALBUM" ? "<i>❐</i>" : ""}</div>
+      <div class="tx"><p>${esc(cap(p.caption))}</p><span>${esc(when(p.at))}</span></div></a>`).join("");
     $("insta").hidden = false;
+    igArrows();
   }).catch(() => {});
 }
+
+function igArrows() {
+  const g = $("igGrid");
+  $("igPrev").disabled = g.scrollLeft < 4;
+  $("igNext").disabled = g.scrollLeft + g.clientWidth >= g.scrollWidth - 4;
+}
+$("igGrid").addEventListener("scroll", igArrows, { passive: true });
+addEventListener("resize", igArrows);
+for (const [id, dir] of [["igPrev", -1], ["igNext", 1]])
+  $(id).addEventListener("click", () => { const g = $("igGrid"); g.scrollBy({ left: dir * g.clientWidth * 0.9 }); });
 
 // ---------- photos (SmugMug, via /api/photos) ----------
 function paintPhotos(j) {

@@ -147,11 +147,22 @@ footer a { font: 700 15px var(--cond); text-transform: uppercase; letter-spacing
   .hero .paw { width: 240px; }
 }
 
-/* instagram (Behold feed via /api/instagram) */
-.ig { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-.ig a { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--card) center/cover no-repeat; display: block; }
-.ig a i { position: absolute; right: 8px; top: 8px; font-style: normal; font-size: 13px; background: rgba(0,0,0,.6); border-radius: 6px; padding: 2px 6px; }
-@media (max-width: 800px) { .ig { grid-template-columns: repeat(3, 1fr); } }
+/* instagram (side-scrolling cards under the hero) */
+#insta { margin-top: 30px; }
+.igNav { display: flex; align-items: center; gap: 8px; }
+.igNav button { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--fg); font: 700 24px/1 var(--cond); cursor: pointer; }
+.igNav button:hover { background: var(--red); border-color: var(--red); }
+.igNav button:disabled { opacity: .3; cursor: default; background: var(--card); border-color: var(--line); }
+.ig { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding-bottom: 8px; scrollbar-width: thin; }
+.ig a { flex: 0 0 340px; scroll-snap-align: start; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.ig a:hover { border-color: var(--red); }
+.ig .im { position: relative; aspect-ratio: 4 / 5; background: var(--card2) center/cover no-repeat; }
+.ig .im i { position: absolute; right: 10px; top: 10px; font-style: normal; font-size: 14px; background: rgba(0,0,0,.65); border-radius: 7px; padding: 3px 8px; }
+.ig .tx { padding: 12px 14px 14px; display: grid; gap: 6px; }
+.ig .tx p { margin: 0; font-size: 14px; line-height: 1.35; color: #d8d8de; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ig .tx span { font: 700 13px var(--cond); color: var(--mute); text-transform: uppercase; letter-spacing: .08em; }
+#insta .sh h2, .igNav a { white-space: nowrap; }
+@media (max-width: 800px) { .ig a { flex-basis: 78vw; } .igNav button { display: none; } #insta .sh h2 { font-size: 28px; } .igNav a { font-size: 13px; } }
 
 /* photos (SmugMug) */
 .strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin-bottom: 14px; }
