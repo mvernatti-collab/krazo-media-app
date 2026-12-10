@@ -267,6 +267,19 @@ function paintSchedule() {
   }).join("") || `<div class="empty" style="border:0">${S.show === "krazo" ? "No upcoming broadcasts on the schedule yet." : "Nothing on the schedule for these choices."}</div>`;
 }
 
+// ---------- instagram (Behold JSON feed set in Admin → Public site) ----------
+let igFor = null;
+function loadInsta() {
+  const feed = String(S.pub.instagramFeed || "").trim();
+  if (!feed || feed === igFor) return; igFor = feed;
+  fetch("/api/instagram?feed=" + encodeURIComponent(feed)).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    const posts = (j && j.posts) || []; if (!posts.length) return;
+    if (j.username) $("instaAll").textContent = "@" + j.username + " →";
+    $("igGrid").innerHTML = posts.slice(0, 6).map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.caption)}" style="background-image:url('${esc(p.img)}')">${p.type === "VIDEO" ? "<i>▶</i>" : p.type === "CAROUSEL_ALBUM" ? "<i>❐</i>" : ""}</a>`).join("");
+    $("insta").hidden = false;
+  }).catch(() => {});
+}
+
 // ---------- photos (SmugMug, via /api/photos) ----------
 function paintPhotos(j) {
   const gals = (j && j.galleries) || [], ph = (j && j.photos) || [];
@@ -329,7 +342,7 @@ function paintFollow() {
   $("banner").hidden = !ann; $("banner").textContent = ann;
 }
 
-function paintAll() { paintHero(); paintSchedule(); paintReplays(); paintFollow(); }
+function paintAll() { paintHero(); paintSchedule(); paintReplays(); paintFollow(); loadInsta(); }
 
 // Already signed in on this device? Point the header at the crew area instead.
 try {
@@ -351,7 +364,7 @@ if (new URLSearchParams(location.search).has("demo")) {
     { id: "d4", sportKey: "Basketball (Boys)", opponent: "vs Kickapoo", site: "Home", date: m(-3), time: "7:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
     { id: "d5", sportKey: "Basketball (Girls)", opponent: "vs Greenwood", site: "Home", date: m(-6), time: "6:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
   ];
-  S.pub = { watchUrl: "https://example.com/watch", replaysUrl: "https://youtube.com", announcement: "", eventStreams: { [new Date().toLocaleDateString("en-CA") + "|Girls Basketball"]: { url: "", embed: "https://www.youtube.com/embed/qgvSfyg-FBU", label: "" } }, socials: { instagram: "https://instagram.com", x: "https://x.com" } };
+  S.pub = { watchUrl: "https://example.com/watch", replaysUrl: "https://youtube.com", announcement: "", instagramFeed: "demoFeed1234", eventStreams: { [new Date().toLocaleDateString("en-CA") + "|Girls Basketball"]: { url: "", embed: "https://www.youtube.com/embed/qgvSfyg-FBU", label: "" } }, socials: { instagram: "https://instagram.com", x: "https://x.com" } };
   setTimeout(paintAll, 0);
 } else {
 onSnapshot(collection(db, "streams"), (snap) => { S.streams = snap.docs.map((d) => ({ id: d.id, ...d.data() })); paintAll(); },
