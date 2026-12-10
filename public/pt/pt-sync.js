@@ -119,9 +119,18 @@ export async function listen(id, cb0, onState = () => {}, pollMs = 1000, opts = 
     } catch (e) { startPolling(); }
     // Watchdog: if the live connection never delivers, fall back to polling.
     setTimeout(() => { if (!gotSnap && !stopped) startPolling(); }, 6000);
+    // Backup poll in case the live connection silently stalls (seen in Production Truck's renderer).
+    // Every REST read counts against the Firestore daily read quota, and several overlays each
+    // polling 5 docs twice a second used it up in one afternoon. So while the live connection is
+    // delivering, the backup only checks every 15 s; it speeds up to pollMs only if live never connects.
     if (opts.backup) setTimeout(() => {
       if (polling || stopped) return;
-      const tick = async () => { try { const d = await restGet(id); const key = JSON.stringify(d); if (key !== last) { last = key; cb(d, "poll"); } } catch (e) {} };
+      let lastPoll = 0;
+      const tick = async () => {
+        if (gotSnap && Date.now() - lastPoll < 15000) return;
+        lastPoll = Date.now();
+        try { const d = await restGet(id); const key = JSON.stringify(d); if (key !== last) { last = key; cb(d, "poll"); } } catch (e) {}
+      };
       polling = setInterval(tick, pollMs);
     }, 1500);
   } else {
