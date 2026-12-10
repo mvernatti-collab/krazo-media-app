@@ -70,6 +70,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
       <div><i>Reads</i><b id="dReads">0</b></div><div><i>Answered</i><b id="dOk">0</b></div><div><i>Failed</i><b id="dBad">0</b></div>
       <div><i>Last answer</i><b id="dLast">—</b></div><div><i>Sent to scorebug</i><b id="dSent">0</b></div>
     </div>
+    <small id="dLag">Start or stop the clock to measure the delay</small>
     <div class="err" id="dErr" hidden></div>
     <details open><summary>Clock data from the controller <small id="dTAge"></small></summary><pre id="dTimer">Nothing yet</pre></details>
     <details><summary>Match data from the controller <small id="dMAge"></small></summary><pre id="dMatch">Nothing yet</pre></details>
@@ -121,7 +122,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
   function save(o) {
     o.by = by; o.sent = Date.now(); o.v = Date.now(); o.alive = Date.now();
     return fetch(FS + DOC + "?key=" + KEY, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc(o)) })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); $("sent").textContent = "Sent " + new Date().toLocaleTimeString(); D.sent++; dset("dSent", D.sent); })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); $("sent").textContent = "Sent " + new Date().toLocaleTimeString() + " (" + (Date.now() - o.sent) + " ms to save)"; D.sent++; dset("dSent", D.sent); })
       .catch(function (e) { $("sent").textContent = "Couldn't send: " + e.message; });
   }
   // Trackwrestling's MatsideServer never answers a request that hits an error, and the browser
@@ -213,7 +214,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
     }).catch(function (e) {
       fails++;
       if (fails === 3) { setSt("bad", "Can't reach controller"); log("Can't reach http://" + host() + ":6060 (" + e.message + "). Is the MatsideServer window open? If you clicked inside it, press Esc in that window. Still trying…"); }
-    }).then(function () { if (run) timer = later(tick, fails >= 3 ? 1000 : 250); });
+    }).then(function () { if (run) timer = later(tick, fails >= 3 ? 1000 : 100); });
   }
   // Timers in a background or minimized tab get slowed down by Chrome and Edge (down to once a
   // minute after a few minutes), which froze the bridge while the scorebug kept counting down.
@@ -247,6 +248,11 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
       n2: a2.n, t2: a2.t, ab2: a2.ab, s2: a2.s, c2: a2.c, ts2: a2.ts, p2: a2.pos,
       ride: Math.round((+((T.ridingTimer || {}).currentTime) || 0) * 1000), rpos: String((T.ridingTimer || {}).w1Position || ""),
     };
+    // How late did we see the clock start/stop? lastTickMillis is when the controller changed it.
+    if (lastSent && lastSent.running !== o.running && T.lastTickMillis) {
+      var late = now - (+T.lastTickMillis);
+      if (late >= 0 && late < 10000) { D.lag = late; dset("dLag", (o.running ? "Start" : "Stop") + " seen " + late + " ms after the controller"); }
+    }
     cur = o; paint(o);
     setSt("ok", c.running ? "Live · clock running" : "Live");
     // send on any change, plus a heartbeat every 2 s while the clock runs (8 s when stopped),

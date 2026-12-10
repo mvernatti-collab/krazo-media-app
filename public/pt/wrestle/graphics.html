@@ -79,6 +79,7 @@ input{width:100%}
       <div class="seg" id="twSrc"><button data-src="auto">Auto</button><button data-src="krazo">Our scorer</button><button data-src="tw">Trackwrestling</button></div>
       <span class="pill" id="twSt">Trackwrestling off</span><a href="/pt/wrestle/twbridge.html" target="_blank" style="color:inherit;font-size:13px">Open the bridge ↗</a></div>
     <div class="sub" id="twNow" style="margin-top:6px;font-size:13px"></div>
+    <div class="sub" id="twLag" style="margin-top:4px;font-size:13px;color:var(--mute)"></div>
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><div class="lbl" style="margin:0">Two mats · big scorebug shows</div>
       <div class="seg" id="twFeat"><button data-feat="a">Mat A</button><button data-feat="b">Mat B</button></div>
       <div class="seg" id="twM2"><button data-m2="auto">Small bug for the other mat</button><button data-m2="off">Off</button></div></div>
@@ -303,7 +304,7 @@ addEventListener("resize", fit); fit();
 listen(DOC, (d) => { if (d) SK.see(d.sent); const s = unpack(d); if (s && (s.v || 0) >= (S.v || 0)) { S = s; paint(); } }, (st) => { const p = $("pLink"); p.className = "pill " + (st === "live" ? "ok" : st === "polling" ? "warn" : "bad"); p.textContent = st === "live" ? "Live link" : st === "polling" ? "Backup link" : "No connection"; }, 1000, { backup: true });
 listen(GFX, (d) => { const g = unpack(d); if (!g || (G.v && g.v && g.v < G.v)) return; const b = blankGfx(); G = { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, open: { ...b.open, ...(g.open || {}) }, layout: { ...b.layout, ...(g.layout || {}) } }; paint(); paintLayout(); DPK.then((k) => k.set(G.design)); }, () => {}, 2000);
 let lastBeat = 0, prevAlive;
-listen("wrestle-status", (d) => { if (!d) return; if (prevAlive !== undefined && d.alive !== prevAlive) lastBeat = performance.now(); prevAlive = d.alive; }, () => {}, 3000);
+listen("wrestle-status", (d) => { if (!d) return; if (d.twLag != null) { $("twLag").textContent = "Scorebug runs about " + d.twLag + " ms behind the bridge" + (d.twVia === "poll" ? " (polling: the overlay's computer can't use the live connection)" : ""); } if (prevAlive !== undefined && d.alive !== prevAlive) lastBeat = performance.now(); prevAlive = d.alive; }, () => {}, 3000);
 setInterval(() => { const ok = lastBeat && performance.now() - lastBeat < 15000; const p = $("pOver"); p.className = "pill " + (ok ? "ok" : "bad"); p.textContent = ok ? "Overlay online" : "Overlay offline"; }, 1000);
 let FULL = [];
 const refresh = async () => { FULL = await loadDuals().catch(() => []); STATS = buildStats(FULL); paint(); };
