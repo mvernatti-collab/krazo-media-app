@@ -62,6 +62,18 @@ input{width:100%}
   <div class="card full"><div class="now H" id="now">Waiting for the scorer…</div></div>
   <div class="card full"><div class="row" style="align-items:center;gap:10px;margin-bottom:6px"><div class="lbl" style="margin:0;flex:1">Design</div><a href="/pt/design/index.html" target="_blank" style="color:inherit;font-size:13px">Design studio ↗</a></div><div id="dpick"><span class="sub">Loading designs…</span></div></div>
 
+  <div class="card" id="trCard" hidden>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><div class="lbl" style="margin:0">Match result · from Trackwrestling</div><span class="sub" id="trNow" style="font-size:13px"></span></div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:8px;align-items:center">
+      <span style="font-size:13px;color:var(--mute)">Winner</span><div class="seg" id="trW"><button data-i="1">—</button><button data-i="2">—</button></div>
+      <div class="seg" id="trT"><button data-t="DEC">Dec</button><button data-t="MD">Major</button><button data-t="TF">Tech fall</button><button data-t="FALL">Fall</button><button data-t="FOR">Forfeit</button></div>
+    </div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:8px;align-items:center">
+      <label style="font-size:13px">Score <input id="trSc" style="width:80px"></label><label style="font-size:13px">Fall time <input id="trTm" style="width:80px" placeholder="1:42"></label>
+      <button class="live" id="trGo">Show result</button>
+      <label style="font-size:13px;margin-left:auto"><input type="checkbox" id="trPops" style="width:auto"> Point pop-ups from Trackwrestling</label>
+    </div>
+  </div>
   <div class="card" id="twCard">
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><div class="lbl" style="margin:0">Scorebug clock + score from</div>
       <div class="seg" id="twSrc"><button data-src="auto">Auto</button><button data-src="krazo">Our scorer</button><button data-src="tw">Trackwrestling</button></div>
@@ -174,6 +186,39 @@ function paintTw() {
 listen("wrestle-tw", (d) => { if (!d) return; TWD = { ...d, seen: d.on ? Date.now() : 0 }; paintTw(); }, () => {}, 2000);
 listen("wrestle-tw-b", (d) => { if (!d) return; TWDB = { ...d, seen: d.on ? Date.now() : 0 }; paintTw(); }, () => {}, 2000);
 setInterval(paintTw, 3000);
+// ---- match result fired from Trackwrestling's data ----
+const TR = { i: 0, t: "DEC", sc: "", tm: "", dirtySc: false, dirtyTm: false };
+function trFeed() { const F = (G.feat || "a") === "b" ? TWDB : TWD; return F && F.on && Date.now() - F.seen < 25000 && (G.src || "auto") !== "krazo" ? F : null; }
+function trElapsed(F) {
+  // fall time: elapsed match time from the period and clock (2-minute periods)
+  const m = String(F.period || "").match(/^P(\d)$/), left = Math.ceil((+F.clockMs || 0) / 1000);
+  const sec = m ? (m[1] - 1) * 120 + Math.max(0, 120 - left) : Math.max(0, left);
+  return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+}
+function paintTr() {
+  const F = trFeed(); $("trCard").hidden = !F; if (!F) return;
+  const s1 = +F.s1 || 0, s2 = +F.s2 || 0, nm = (i) => F["n" + i] || (F["c" + i] ? F["c" + i][0].toUpperCase() + F["c" + i].slice(1) : i === 1 ? "Wrestler 1" : "Wrestler 2");
+  if (!TR.i) TR.i = s2 > s1 ? 2 : 1;
+  $("trNow").textContent = `${nm(1)} ${s1} – ${s2} ${nm(2)} · ${F.period || ""}${F.wt ? " · " + F.wt + " lbs" : ""}`;
+  document.querySelectorAll("#trW [data-i]").forEach((b) => { b.textContent = nm(+b.dataset.i); b.classList.toggle("on", +b.dataset.i === TR.i); });
+  document.querySelectorAll("#trT [data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === TR.t));
+  const hi = Math.max(s1, s2), lo = Math.min(s1, s2), w = TR.i === 1 ? s1 : s2, l = TR.i === 1 ? s2 : s1;
+  if (!TR.dirtySc && document.activeElement !== $("trSc")) $("trSc").value = w >= l ? w + "-" + l : hi + "-" + lo;
+  if (!TR.dirtyTm && document.activeElement !== $("trTm")) $("trTm").value = trElapsed(F);
+  $("trTm").parentElement.style.display = TR.t === "FALL" ? "" : "none";
+  $("trSc").parentElement.style.display = TR.t === "FALL" || TR.t === "FOR" ? "none" : "";
+  $("trPops").checked = G.twPops !== false;
+}
+$("trW").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) { TR.i = +b.dataset.i; TR.dirtySc = false; paintTr(); } };
+$("trT").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) { TR.t = b.dataset.t; paintTr(); } };
+$("trSc").oninput = () => { TR.dirtySc = true; }; $("trTm").oninput = () => { TR.dirtyTm = true; };
+$("trPops").onchange = () => setShow(() => { G.twPops = $("trPops").checked; });
+$("trGo").onclick = () => {
+  if (!trFeed()) return alert("Trackwrestling isn't on the scorebug right now.");
+  setShow(() => { G.twRes = { id: Date.now(), i: TR.i, type: TR.t, score: TR.t === "FALL" || TR.t === "FOR" ? "" : $("trSc").value.trim(), time: TR.t === "FALL" ? $("trTm").value.trim() : "", mat: G.feat || "a" }; });
+  TR.dirtySc = TR.dirtyTm = false; TR.i = 0;
+};
+setInterval(paintTr, 1000);
 $("gNext").onclick = () => { G.rec = { wt: wt(), h: rec("h"), a: rec("a") }; setShow((g) => toggleCard(g, "next")); };
 $("gDual").onclick = () => setShow((g) => toggleCard(g, "dual"));
 $("gOpen").onclick = () => { G.open = { h: dualRecord(FULL, S.home.name, S.dualId), a: dualRecord(FULL, S.away.name, S.dualId) }; setShow((g) => toggleCard(g, "open")); };

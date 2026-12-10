@@ -285,6 +285,14 @@ function twIdx(s, F) {
   return s === "h" ? home : 3 - home;
 }
 const twName = (s) => MW["n" + twIdx(s)] || "";
+// With Trackwrestling running, everything on the scorebug comes from it except each team's
+// logo and color, which come from our team setup. These read the Trackwrestling side for s.
+const twTeam = (s) => MW["t" + twIdx(s)] || "";
+const twBand = (s) => MW["c" + twIdx(s)] || "";
+const twTs = (s) => { const v = MW["ts" + twIdx(s)]; return v === "" || v == null ? "" : v; };
+const sideName = (s, lu) => (twOn() ? twName(s) : name(s, lu));
+const sideTeam = (s) => (twOn() ? twTeam(s) || teamOf(s).name : teamOf(s).name);
+const sideBand = (s) => bandHex(twOn() ? twBand(s) : S.bands[s]);
 const twScore = (s) => +MW["s" + twIdx(s)] || 0;
 const twTop = (s) => /^top$/i.test(MW["p" + twIdx(s)] || "");
 // The small bug: the mat that isn't on the big scorebug, as { lbl, wt, per, ms, run, at, r: [{ n, s, c, top }] }
@@ -309,6 +317,8 @@ function fromTW(F, lbl) {
 const vis = { m2: 0, bug: 0, pop: 0, res: 0, next: 0, dual: 0, lt: 0, brk: 0, open: 0, fin: 0, spon: 0, ts: 0 };
 const T = { pop: 0, mv: 0, st: 0, resA: 0, resB: 0, tsA: 0, tsB: 0 };   // animation timers (Date.now ms)
 let tsFrom = { h: 0, a: 0 }, tsWin = null;
+// team score to show: Trackwrestling's while it runs, otherwise ours
+function tsTarget() { return twOn() ? { h: +twTs("h") || 0, a: +twTs("a") || 0 } : S.team; }
 const L = { h: "", a: "", hc: "", ac: "" }; let logoKey = "";
 let SP = [], spIdx = -1;
 
@@ -347,15 +357,15 @@ function paintStatic() {
   $("bWt").textContent = (twOn() && otherMat() && (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) ? (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) + " · " : "") + (twOn() && MW.wt ? MW.wt : S.weights[S.idx] || "") + " LBS";
   for (const s of ["h", "a"]) {
     const r = $(s === "h" ? "rowH" : "rowA"), t = teamOf(s);
-    r.children[0].style.background = bandHex(S.bands[s]);
+    r.children[0].style.background = sideBand(s);
     r.children[1].style.background = t.color; r.children[1].style.color = ink(t.color);
     r.children[1].innerHTML = L[s] ? `<img class="lg" src="${L[s]}" alt="">` : esc(t.short);
     const tw = twOn();
-    r.children[2].innerHTML = esc(tw && twName(s) ? twName(s) : name(s, lu)) + ((tw ? twTop(s) : S.m.pos === s) ? ' <span class="top">TOP</span>' : "");
+    r.children[2].innerHTML = esc(tw ? twName(s) || twTeam(s) || teamOf(s).name : name(s, lu)) + ((tw ? twTop(s) : S.m.pos === s) ? ' <span class="top">TOP</span>' : "");
     r.children[3].textContent = tw ? twScore(s) : S.m[s];
   }
   // in a dual run on Trackwrestling, its team scores win; otherwise ours
-  const tts = (x) => (twOn() && MW["ts" + twIdx(x)] !== "" && MW["ts" + twIdx(x)] != null ? MW["ts" + twIdx(x)] : S.team[x]);
+  const tts = (x) => (twOn() ? twTs(x) || 0 : S.team[x]);
   $("fH").innerHTML = `<span class="sq" style="background:${S.home.color}"></span>${esc(S.home.short)} ${tts("h")}`;
   $("fA").innerHTML = `<span class="sq" style="background:${S.away.color}"></span>${esc(S.away.short)} ${tts("a")}`;
   // up next
@@ -374,15 +384,16 @@ function paintStatic() {
   $("dTot").innerHTML = `${L[F] ? `<img class="lg" src="${L[F]}" alt="">` : ""}${esc(teamOf(F).name)} ${S.team[F]} <span style="color:#777">–</span> ${S.team[Sd]} ${esc(teamOf(Sd).name)}${L[Sd] ? `<img class="lg" src="${L[Sd]}" alt="">` : ""}`;
   // period break
   const per = periodById(S.m.period);
-  $("kT").textContent = per.id.length === 1 ? "End of period " + per.id : "End of " + per.label;
-  $("kWt").textContent = (S.weights[S.idx] || "") + " LBS";
+  const twk = twOn(), twp = twk ? String(MW.pname || MW.period || "") : "";
+  $("kT").textContent = twk ? "End of " + (twp.toLowerCase() || "period") : per.id.length === 1 ? "End of period " + per.id : "End of " + per.label;
+  $("kWt").textContent = ((twk ? MW.wt : S.weights[S.idx]) || "") + " LBS";
   for (const s of ["h", "a"]) {
     const el = $(s === "h" ? "kH" : "kA");
-    el.children[0].style.background = bandHex(S.bands[s]); setImg(el.children[1], L[s]);
-    el.children[2].children[0].textContent = name(s, lu); el.children[2].children[1].textContent = teamOf(s).name;
-    el.children[3].textContent = S.m[s];
+    el.children[0].style.background = sideBand(s); setImg(el.children[1], L[s]);
+    el.children[2].children[0].textContent = sideName(s, lu) || sideTeam(s); el.children[2].children[1].textContent = sideTeam(s);
+    el.children[3].textContent = twk ? twScore(s) : S.m[s];
   }
-  $("kF").textContent = `Dual: ${S.home.short} ${S.team.h} – ${S.team.a} ${S.away.short}`;
+  { const tT = tsTarget(); $("kF").textContent = `Dual: ${S.home.short} ${tT.h} – ${tT.a} ${S.away.short}`; }
   // opening + final
   for (const [id, src, s] of [["oLh", L.hc, "h"], ["oLa", L.ac, "a"], ["fLh", L.hc, "h"], ["fLa", L.ac, "a"]]) {
     setImg($(id), src); const ph = $(id + "P");
@@ -437,9 +448,9 @@ function buildDesign() {
 function wData() {
   const lu = S.lineup[S.weights[S.idx]] || {}, tw = twOn();
   const F = S.flip ? "a" : "h", Sd = F === "h" ? "a" : "h";
-  const tts = function (x) { return tw && MW["ts" + twIdx(x)] !== "" && MW["ts" + twIdx(x)] != null ? MW["ts" + twIdx(x)] : S.team[x]; };
-  const team = function (s) { const t = teamOf(s); return { name: t.name || "", short: t.short || "", color: t.color || "#444", logo: L[s] || "", score: tts(s) }; };
-  const wr = function (s) { const top = tw ? twTop(s) : S.m.pos === s; return { name: tw && twName(s) ? twName(s) : name(s, lu), score: tw ? twScore(s) : S.m[s], color: bandHex(S.bands[s]), top: !!top, topTx: top ? "TOP" : "" }; };
+  const tts = function (x) { return tw ? twTs(x) || 0 : S.team[x]; };
+  const team = function (s) { const t = teamOf(s); return { name: sideTeam(s) || "", short: t.short || "", color: t.color || "#444", logo: L[s] || "", score: tts(s) }; };
+  const wr = function (s) { const top = tw ? twTop(s) : S.m.pos === s; return { name: tw ? twName(s) : name(s, lu), score: tw ? twScore(s) : S.m[s], color: sideBand(s), top: !!top, topTx: top ? "TOP" : "" }; };
   const lbl = tw && otherMat() ? (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) || "" : "";
   let per, clk;
   if (tw) { per = MW.period || ""; clk = fmtClock(twMs(MW)); }
@@ -473,32 +484,32 @@ function showPop(p) {
   const t = teamOf(p.side), now = Date.now();
   if (BIG[p.k]) {
     const lu = S.lineup[p.wt] || {};
-    $("mv").children[1].style.background = bandHex(S.bands[p.side]);
+    $("mv").children[1].style.background = p.tw ? bandHex(p.band) : bandHex(S.bands[p.side]);
     setImg($("mvL"), L[p.side]);
-    $("mvT").textContent = BIG[p.k]; $("mvS").textContent = `${name(p.side, lu)} · ${t.name}`;
+    $("mvT").textContent = BIG[p.k]; $("mvS").textContent = p.tw ? [p.n, p.tn || t.name].filter(Boolean).join(" · ") : `${name(p.side, lu)} · ${t.name}`;
     $("mvP").textContent = "+" + p.pts;
     const lx = L[p.side] ? 0 : -130; $("mvT").style.left = 170 + lx + "px"; $("mvS").style.left = 174 + lx + "px";
     T.mv = now; T.pop = 0; vis.pop = 0;
   } else {
-    $("pop").children[0].style.background = bandHex(S.bands[p.side]);
+    $("pop").children[0].style.background = p.tw ? bandHex(p.band) : bandHex(S.bands[p.side]);
     $("pop").children[1].textContent = p.text + " · " + t.short;
     $("pop").children[2].textContent = p.pts ? "+" + p.pts : "!";
     $("pop").children[2].style.background = p.pts ? "#ED1C24" : "#24242b";
-    if (DL.pop) DL.pop.update({ pop: { text: p.text + " · " + t.short, value: p.pts ? "+" + p.pts : "", color: bandHex(S.bands[p.side]) } });
+    if (DL.pop) DL.pop.update({ pop: { text: p.text + " · " + t.short, value: p.pts ? "+" + p.pts : "", color: p.tw ? bandHex(p.band) : bandHex(S.bands[p.side]) } });
     vis.pop = 0; T.pop = now + 3200; T.mv = 0;
   }
 }
 function showRes(r) {
   const now = Date.now(), big = r.type === "FALL" || r.type === "TF";
-  const wn = (r.w === "h" ? r.hn : r.an) || teamOf(r.w).name;
+  const wn = (r.w === "h" ? r.hn : r.an) || r.tn || teamOf(r.w).name;
   $("rTp").textContent = "+" + r.tp;
   $("rTy").textContent = RESULTS[r.type].label + (r.type === "FALL" ? " · " + r.time : r.score ? " · " + r.score : "") + " · " + r.wt + " lbs";
   $("rWn").textContent = wn;
-  $("rSub").textContent = `${teamOf(r.w).name} · +${r.tp} team points`;
+  $("rSub").textContent = `${r.tn || teamOf(r.w).name} · +${r.tp} team points`;
   setImg($("rL"), L[r.w]);
   if (big) {
     $("stT").textContent = r.type === "FALL" ? "Fall!" : "Tech fall!";
-    $("stS").textContent = `${wn} · ${r.type === "FALL" ? r.time : r.score} · +${r.tp} ${teamOf(r.w).name}`;
+    $("stS").textContent = `${wn} · ${r.type === "FALL" ? r.time : r.score} · +${r.tp} ${r.tn || teamOf(r.w).name}`;
     $("st").children[0].style.background = teamOf(r.w).color || "#ED1C24"; $("st").children[0].style.color = ink(teamOf(r.w).color || "#ED1C24");
     setImg($("stL"), L[r.w]);
     const lx = L[r.w] ? 0 : -250; $("stT").style.left = 330 + lx + "px"; $("stS").style.left = 340 + lx + "px";
@@ -506,7 +517,7 @@ function showRes(r) {
   }
   const start = now + (big ? 3300 : 0);
   T.resA = start; T.resB = start + 8000;
-  tsFrom = { h: S.team.h - (r.w === "h" ? r.tp : 0), a: S.team.a - (r.w === "a" ? r.tp : 0) };
+  tsFrom = r.ts ? { ...r.ts } : { h: S.team.h - (r.w === "h" ? r.tp : 0), a: S.team.a - (r.w === "a" ? r.tp : 0) };
   tsWin = r.w; T.tsA = start + 300; T.tsB = start + 7600;
   vis.res = 0; vis.ts = 0;
 }
@@ -580,8 +591,9 @@ function step() {
   // dual score count-up
   if (vis.ts > 0) {
     const k = ease((now - T.tsA - 700) / 900);
-    $("tsSh").textContent = Math.round(tsFrom.h + (S.team.h - tsFrom.h) * k);
-    $("tsSa").textContent = Math.round(tsFrom.a + (S.team.a - tsFrom.a) * k);
+    const tT = tsTarget();
+    $("tsSh").textContent = Math.round(tsFrom.h + (tT.h - tsFrom.h) * k);
+    $("tsSa").textContent = Math.round(tsFrom.a + (tT.a - tsFrom.a) * k);
     const flash = now - T.tsA > 700 && now - T.tsA < 2200;
     $("tsSh").style.background = flash && tsWin === "h" ? "#ED1C24" : "transparent";
     $("tsSa").style.background = flash && tsWin === "a" ? "#ED1C24" : "transparent";
@@ -609,7 +621,40 @@ applyLayout();
 (function raf() { step(); requestAnimationFrame(raf); })();
 setInterval(step, 33);
 
-function setG(g) { if (G.v && g.v && g.v < G.v) return; const b = blankGfx(); G = { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, open: { ...b.open, ...(g.open || {}) }, layout: { ...b.layout, ...(g.layout || {}) } }; applyLayout(); paintStatic(); followDesign(); paintDesign(); }
+let twResSeen = null, twLast = null;
+// The graphics page fires a match result built from Trackwrestling: G.twRes = { id, i (1 or 2), type, time, score }.
+function twResult() {
+  const R = G.twRes; if (!R || !R.id) return;
+  if (twResSeen === null) { twResSeen = R.id; return; } // don't replay an old one when the overlay loads
+  if (R.id === twResSeen) return; twResSeen = R.id;
+  const F = (R.mat === "b" ? TWB : TW) || MW; if (!F || !RESULTS[R.type]) return;
+  const i = +R.i === 2 ? 2 : 1, w = twIdx("h", F) === i ? "h" : "a";
+  const n = F["n" + i] || "", tn = F["t" + i] || "";
+  const tsv = (s) => { const v = F["ts" + twIdx(s, F)]; return v === "" || v == null ? 0 : +v; };
+  showRes({ w, type: R.type, tp: RESULTS[R.type].tp, time: R.time || "", score: R.score || "", wt: F.wt || "", hn: w === "h" ? n : "", an: w === "a" ? n : "", tn, ts: { h: tsv("h"), a: tsv("a") } });
+}
+// Point pop-ups straight from Trackwrestling: watch the scores and label the change.
+function twPops(F) {
+  const key = F === TWB ? "b" : "a";
+  if (!twOn() || MW !== F || G.twPops === false) { twLast = null; return; }
+  const cur = { key, mid: F.mid + "|" + F.bout + "|" + F.n1 + "|" + F.n2, s1: +F.s1 || 0, s2: +F.s2 || 0, p1: F.p1 || "", p2: F.p2 || "" };
+  const L0 = twLast; twLast = cur;
+  if (!L0 || L0.key !== key || L0.mid !== cur.mid) return;
+  for (const i of [1, 2]) {
+    const d = cur["s" + i] - L0["s" + i]; if (d <= 0 || d > 5) continue;
+    const was = L0["p" + i], now = cur["p" + i], o = 3 - i, wasO = L0["p" + o];
+    let k = "", text = "Point";
+    if (d === 3 && (was === "neutral" || wasO === "neutral" || !was) && now === "top") { k = "TD"; text = "Takedown"; }
+    else if (d === 2 && was === "bottom" && now === "top") { k = "R"; text = "Reversal"; }
+    else if (d === 1 && was === "bottom" && now !== "bottom") text = "Escape";
+    else if (d >= 2 && was === "top" && now === "top") { k = "NF" + Math.min(4, d); text = "Near fall"; }
+    else if (d === 1) text = "Point";
+    else text = "+" + d;
+    const side = twIdx("h", F) === i ? "h" : "a";
+    showPop({ side, k, pts: d, wt: F.wt || "", text: text.toUpperCase(), tw: true, n: F["n" + i] || "", tn: F["t" + i] || "", band: F["c" + i] || "" });
+  }
+}
+function setG(g) { if (G.v && g.v && g.v < G.v) return; const b = blankGfx(); G = { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, open: { ...b.open, ...(g.open || {}) }, layout: { ...b.layout, ...(g.layout || {}) } }; applyLayout(); paintStatic(); followDesign(); paintDesign(); twResult(); }
 if (QS.has("demo")) {
   // ?demo=<card list> previews with sample data, e.g. ?demo=open or ?demo=td or ?demo=fall
   const d = defaultState();
@@ -630,13 +675,13 @@ if (QS.has("demo")) {
     if (!d || !d.v) return; SKC.see(d.by, d.sent); if (TW && d.v < TW.v) return;
     const shift = Date.now() - SKC.now(d.by); // this computer minus the bridge's
     TW = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
-    if (twOn()) paintStatic();
+    if (twOn()) { paintStatic(); twPops(TW); }
   }, () => {}, 500, { backup: true });
   listen("wrestle-tw-b", (d) => {
     if (!d || !d.v) return; SKC.see(d.by, d.sent); if (TWB && d.v < TWB.v) return;
     const shift = Date.now() - SKC.now(d.by);
     TWB = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
-    if (twOn()) paintStatic();
+    if (twOn()) { paintStatic(); twPops(TWB); }
   }, () => {}, 500, { backup: true });
 
   listen("wrestle-sponsors", (d) => { const x = unpack(d); SP = (x && x.list) || []; spIdx = -1; }, () => {}, 5000);
