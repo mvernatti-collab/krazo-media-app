@@ -96,14 +96,22 @@ function matchRoster(roster, players) {
 }
 
 // Build the preview: what will be saved where. Nothing is written until save(plan).
-export async function planImport(p, R, usIdx) {
+// pick: a schedule game id to fill in, "new" to add a new game, or empty to find it automatically.
+export async function planImport(p, R, usIdx, pick = "") {
   const P = await loadProg(p);
   if (usIdx < 0) throw new Error("Pick which team is ours.");
   const them = R.teams[1 - usIdx], usHome = usIdx === 1;
   // find the schedule game: same date and an opponent whose name matches
   const oppHit = Object.entries(P.opps).find(([k, o]) => { const a = normName(o.name), b = normName(them.name); return a && b && (b.includes(a) || a.includes(b)); });
-  let entry = P.schedule.find((x) => x.date === R.date && oppHit && x.oppKey === oppHit[0]) || P.schedule.find((x) => x.date === R.date && normName(them.name).includes(normName(x.opp)));
-  const oppKey = entry ? entry.oppKey : oppHit ? oppHit[0] : slug(them.name);
+  const word = (s) => normName(String(s || "").split(/\s+/)[0]);
+  let entry = pick === "new" ? null : pick ? P.schedule.find((x) => x.id === pick) || null
+    : P.schedule.find((x) => x.date === R.date && oppHit && x.oppKey === oppHit[0])
+      || P.schedule.find((x) => x.date === R.date && normName(them.name).includes(normName(x.opp)))
+      // names written differently (e.g. "Harrison High School" vs "Harrison (AR)"): same date and first word
+      || P.schedule.find((x) => x.date === R.date && word(x.opp) && word(x.opp) === word(them.name))
+      // only one game that day: it's that one
+      || (P.schedule.filter((x) => x.date === R.date).length === 1 ? P.schedule.find((x) => x.date === R.date) : null);
+  const oppKey = entry && entry.oppKey ? entry.oppKey : oppHit ? oppHit[0] : slug(them.name);
   const opp = P.opps[oppKey] || { name: them.name, short: them.name.replace(/[^A-Za-z ]/g, "").split(/\s+/).map((w) => w[0]).join("").slice(0, 4).toUpperCase() || "OPP", mascot: "", color: "#1F4FA0", logo: "", roster: [] };
   const usM = matchRoster(P.roster, R.teams[usIdx].players || []);
   const thM = matchRoster(opp.roster || [], them.players || []);
