@@ -47,7 +47,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
   <div class="card">
     <div class="row">
       <label>Matside computer <input id="ip" placeholder="localhost" spellcheck="false"></label>
-      <label>Feed <select id="slot" style="font:inherit;padding:10px;border-radius:10px;background:#0f0f13;color:inherit;border:1px solid #3a3a44"><option value="a">Mat A (main)</option><option value="b">Mat B (second mat)</option></select></label>
+      <label>Feed <select id="slot" style="font:inherit;padding:10px;border-radius:10px;background:#0f0f13;color:inherit;border:1px solid #3a3a44"><option value="a">Mat A</option><option value="b">Mat B</option><option value="c">Mat C</option><option value="d">Mat D</option></select></label>
       <label>Label <input id="lbl" placeholder="Boys, Girls, Mat 2…" style="min-width:140px"></label>
       <button class="red" id="go">Start</button><button id="stop" style="display:none">Pause</button>
       <span class="pill" id="st">Off</span>
@@ -94,7 +94,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
   var FS = "https://firestore.googleapis.com/v1/projects/krazo-media-app/databases/(default)/documents/pt/";
   var KEY = "AIzaSyCz0pCY92VlNOWlKiCYlXc7Qd98QSTXaU8";
   var DOC = "wrestle-tw";
-  function setDoc() { DOC = document.getElementById("slot").value === "b" ? "wrestle-tw-b" : "wrestle-tw"; }
+  function setDoc() { var m = document.getElementById("slot").value; DOC = m === "a" || !m ? "wrestle-tw" : "wrestle-tw-" + m; }
   var $ = function (id) { return document.getElementById(id); };
   var by = "twb-" + Math.random().toString(36).slice(2, 8);
   var ip = "", run = false, timer = null, match = null, fetchCount = -1, lastMatchAt = 0;
@@ -104,7 +104,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
   function ago(t) { if (!t) return ""; var s = Math.round((Date.now() - t) / 1000); return s < 1 ? "just now" : s + " s ago"; }
   function showErr(m) { var e = $("dErr"); e.hidden = !m; e.textContent = m || ""; }
   try { ip = localStorage.getItem("krazo-twb-ip") || ""; $("slot").value = localStorage.getItem("krazo-twb-slot") || "a"; $("lbl").value = localStorage.getItem("krazo-twb-lbl") || ""; } catch (e) {}
-  var qs = new URLSearchParams(location.search); if (qs.get("mat")) $("slot").value = qs.get("mat") === "b" ? "b" : "a"; if (qs.get("label")) $("lbl").value = qs.get("label");
+  var qs = new URLSearchParams(location.search); if (qs.get("mat")) $("slot").value = /^[abcd]$/.test(qs.get("mat")) ? qs.get("mat") : "a"; if (qs.get("label")) $("lbl").value = qs.get("label");
   $("ip").value = ip; setDoc();
   function log(t) { var l = $("log"); l.textContent = new Date().toLocaleTimeString() + "  " + t + "\n" + l.textContent.slice(0, 3000); }
   function setSt(c, t) { var s = $("st"); s.className = "pill " + c; s.textContent = t; }

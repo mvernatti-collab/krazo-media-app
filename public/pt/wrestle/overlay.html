@@ -257,6 +257,11 @@ const SKC = makeSkews(); let CL = null; // shared clock record (scorer or clock 
 // Trackwrestling bridge (pt/wrestle-tw): when it's running, the scorebug takes the matside
 // controller's clock, period, scores and names. G.src: "auto" (default), "krazo" or "tw".
 let TW = null, TWB = null, twWas = false, MW = null;
+// Mats A–D, one Trackwrestling bridge each. ?mat=b locks this overlay to one mat (a second stream).
+const FEEDS = { a: null, b: null, c: null, d: null };
+const LOCK = /^[abcd]$/.test(QS.get("mat") || "") ? QS.get("mat") : "";
+const matKey = (F) => Object.keys(FEEDS).find((k) => FEEDS[k] && FEEDS[k] === F) || "a";
+const matLabel = (F) => (F ? G["lbl" + matKey(F).toUpperCase()] || F.lbl || "" : "");
 // Two mats: feed "a" (pt/wrestle-tw) and feed "b" (pt/wrestle-tw-b), one bridge each.
 // G.feat picks which mat is on the big scorebug; the other mat gets the small bug.
 const live = (F) => !!(F && F.on && Date.now() - F.aliveL < 25000);
@@ -271,18 +276,21 @@ function twMs(F, now = Date.now()) {
 }
 function mainFeed() {
   if ((G.src || "auto") === "krazo") return null;
-  if ((G.feat || "a") === "b" && live(TWB)) return TWB;
-  return live(TW) ? TW : null;
+  if (LOCK) return live(FEEDS[LOCK]) ? FEEDS[LOCK] : null;
+  const k = G.feat || "a";
+  if (live(FEEDS[k])) return FEEDS[k];
+  return ["a", "b", "c", "d"].map((x) => FEEDS[x]).find(live) || null;
 }
 function twOn() { MW = mainFeed(); return !!MW; }
 // which Trackwrestling athlete (1 or 2) is our home side: ankle band color, then team name, then 1
+// (the team name wins: lineups and band colors change all night, our team's name doesn't)
 function twIdx(s, F) {
   F = F || MW || TW;
+  const hit = (t) => { const x = String(t || "").toLowerCase(), n = String(S.home.name || "").toLowerCase(); return !!(n && x && (x.includes(n) || n.includes(x))); };
+  if (hit(F.t1) !== hit(F.t2)) { const home = hit(F.t1) ? 1 : 2; return s === "h" ? home : 3 - home; }
   const c1 = F.c1 || "", band = S.bands && S.bands[s];
   if (band && (band === c1 || band === (F.c2 || ""))) return band === c1 ? 1 : 2;
-  const hit = (t) => { const x = String(t || "").toLowerCase(), n = String(S.home.name || "").toLowerCase(); return !!(n && x && (x.includes(n) || n.includes(x))); };
-  const home = hit(F.t2) && !hit(F.t1) ? 2 : 1;
-  return s === "h" ? home : 3 - home;
+  return s === "h" ? 1 : 2;
 }
 const twName = (s) => MW["n" + twIdx(s)] || "";
 // With Trackwrestling running, everything on the scorebug comes from it except each team's
@@ -297,15 +305,15 @@ const twScore = (s) => +MW["s" + twIdx(s)] || 0;
 const twTop = (s) => /^top$/i.test(MW["p" + twIdx(s)] || "");
 // The small bug: the mat that isn't on the big scorebug, as { lbl, wt, per, ms, run, at, r: [{ n, s, c, top }] }
 function otherMat() {
-  if (G.mat2 === "off") return null;
-  const feat = G.feat || "a", useTW = (G.src || "auto") !== "krazo";
-  if (feat === "a") {
-    if (!useTW || !live(TWB) || mainFeed() === TWB) return null;
-    return fromTW(TWB, G.lblB);
+  if (G.mat2 === "off" || LOCK) return null;
+  const useTW = (G.src || "auto") !== "krazo", main = mainFeed();
+  if (useTW) {
+    const want = /^[abcd]$/.test(G.mat2 || "") ? [G.mat2] : ["a", "b", "c", "d"];
+    const F = want.map((k) => FEEDS[k]).find((x) => live(x) && x !== main);
+    if (F) return fromTW(F, matLabel(F));
   }
-  // mat B is featured: the small bug shows mat A (its bridge, or our scorer)
-  if (mainFeed() !== TWB) return null;
-  if (useTW && live(TW)) return fromTW(TW, G.lblA);
+  // a Trackwrestling mat is featured but mat A runs on our scorer: the small bug shows mat A
+  if (!main || main === FEEDS.a || (useTW && live(FEEDS.a))) return null;
   const lu = S.lineup[S.weights[S.idx]] || {}, clk = liveClock(S, CL);
   return { lbl: G.lblA || "", wt: S.weights[S.idx] || "", per: periodById(S.m.period).label, ms: remaining(clk, clk === S.m ? SK.now() : Date.now()), run: false, at: 0,
     r: ["h", "a"].map((s) => ({ n: name(s, lu), s: S.m[s], c: bandHex(S.bands[s]), top: S.m.pos === s })) };
@@ -323,7 +331,25 @@ const L = { h: "", a: "", hc: "", ac: "" }; let logoKey = "";
 let SP = [], spIdx = -1;
 
 const esc = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-const teamOf = (s) => (s === "h" ? S.home : S.away);
+// Saved teams (pt/wrestle-teams), so Trackwrestling's team names can be matched to a logo and color.
+let TEAMS = {};
+const tnorm = (x) => String(x || "").toLowerCase().replace(/high school|hs\b|\(.*?\)/g, "").replace(/[^a-z]/g, "");
+function findTeam(nm) {
+  const n = tnorm(nm); if (!n) return null;
+  for (const t of [S.home, S.away]) if (t && tnorm(t.name) && (tnorm(t.name) === n)) return t;
+  const vals = Object.values(TEAMS);
+  return vals.find((t) => tnorm(t.name) === n) || vals.find((t) => tnorm(t.name) && (n.startsWith(tnorm(t.name)) || tnorm(t.name).startsWith(n))) ||
+    [S.home, S.away].find((t) => t && tnorm(t.name) && (n.startsWith(tnorm(t.name)) || tnorm(t.name).startsWith(n))) || null;
+}
+// With Trackwrestling on: the team for side s comes from its team name (matched to saved teams);
+// an unknown team gets its name and a neutral color. Otherwise our scorer's teams.
+const teamOf = (s) => {
+  if (!MW) return s === "h" ? S.home : S.away;
+  const nm = MW["t" + twIdx(s)] || "", t = findTeam(nm);
+  if (t) return t;
+  if (!nm) return s === "h" ? S.home : S.away;
+  return { name: nm, short: nm.replace(/[^A-Za-z ]/g, "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 3).toUpperCase() || nm.slice(0, 3).toUpperCase(), color: "#3a3a44" };
+};
 const name = (s, n) => (n || {})[s] || teamOf(s).name;
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
@@ -331,9 +357,11 @@ const back = (x) => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.pow
 const setImg = (el, src) => { if (el.getAttribute("src") !== src) { if (src) el.setAttribute("src", src); else el.removeAttribute("src"); } el.style.display = src ? "block" : "none"; };
 
 async function resolveLogos() {
-  const k = JSON.stringify([S.home.name, S.home.logo, S.away.name, S.away.logo]);
+  twOn();
+  const H = teamOf("h"), A = teamOf("a");
+  const k = JSON.stringify([H.name, H.logo, A.name, A.logo]);
   if (k === logoKey) return; logoKey = k;
-  [L.h, L.a, L.hc, L.ac] = await Promise.all([logoSrc(S.home), logoSrc(S.away), crestSrc(S.home), crestSrc(S.away)]);
+  [L.h, L.a, L.hc, L.ac] = await Promise.all([logoSrc(H), logoSrc(A), crestSrc(H), crestSrc(A)]);
   paintStatic();
 }
 
@@ -354,7 +382,7 @@ function paintStatic() {
   tsO.forEach((id, i) => { if (id) $(id).style.order = i; });
   $("tsSh").parentElement.querySelector(".dash").style.order = 3;
   $(S.flip ? "tsNa" : "tsNh").style.justifyContent = "flex-start"; $(S.flip ? "tsNh" : "tsNa").style.justifyContent = "flex-end";
-  $("bWt").textContent = (twOn() && otherMat() && (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) ? (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) + " · " : "") + (twOn() && MW.wt ? MW.wt : S.weights[S.idx] || "") + " LBS";
+  $("bWt").textContent = (twOn() && (LOCK || otherMat()) && matLabel(MW) ? matLabel(MW) + " · " : "") + (twOn() && MW.wt ? MW.wt : S.weights[S.idx] || "") + " LBS";
   for (const s of ["h", "a"]) {
     const r = $(s === "h" ? "rowH" : "rowA"), t = teamOf(s);
     r.children[0].style.background = sideBand(s);
@@ -366,8 +394,9 @@ function paintStatic() {
   }
   // in a dual run on Trackwrestling, its team scores win; otherwise ours
   const tts = (x) => (twOn() ? twTs(x) || 0 : S.team[x]);
-  $("fH").innerHTML = `<span class="sq" style="background:${S.home.color}"></span>${esc(S.home.short)} ${tts("h")}`;
-  $("fA").innerHTML = `<span class="sq" style="background:${S.away.color}"></span>${esc(S.away.short)} ${tts("a")}`;
+  { const H = teamOf("h"), A = teamOf("a");
+    $("fH").innerHTML = `<span class="sq" style="background:${H.color}"></span>${esc(H.short)} ${tts("h")}`;
+    $("fA").innerHTML = `<span class="sq" style="background:${A.color}"></span>${esc(A.short)} ${tts("a")}`; }
   // up next
   $("nWt").textContent = (S.weights[S.idx] || "") + " LBS";
   const rc = G.rec && G.rec.wt === S.weights[S.idx] ? G.rec : { h: "", a: "" };
@@ -451,7 +480,7 @@ function wData() {
   const tts = function (x) { return tw ? twTs(x) || 0 : S.team[x]; };
   const team = function (s) { const t = teamOf(s); return { name: sideTeam(s) || "", short: t.short || "", color: t.color || "#444", logo: L[s] || "", score: tts(s) }; };
   const wr = function (s) { const top = tw ? twTop(s) : S.m.pos === s; return { name: tw ? twName(s) : name(s, lu), score: tw ? twScore(s) : S.m[s], color: sideBand(s), top: !!top, topTx: top ? "TOP" : "" }; };
-  const lbl = tw && otherMat() ? (MW === TWB ? G.lblB || MW.lbl : G.lblA || MW.lbl) || "" : "";
+  const lbl = tw && (LOCK || otherMat()) ? matLabel(MW) : "";
   let per, clk;
   if (tw) { per = MW.period || ""; clk = fmtClock(twMs(MW)); }
   else { per = periodById(S.m.period).label; const c = liveClock(S, CL); clk = fmtClock(remaining(c, c === S.m ? SK.now() : Date.now())); }
@@ -605,7 +634,7 @@ function step() {
     const y = SP.length < 2 ? 0 : t < 350 ? (1 - ease(t / 350)) * 120 : t > cyc - 350 ? -ease((t - cyc + 350) / 350) * 120 : 0;
     $("spIn").style.transform = `translateY(${y}px)`;
   }
-  const tw = twOn(), twKey = tw ? (MW === TWB ? "b" : "a") : "";
+  const tw = twOn(), twKey = tw ? matKey(MW) : "";
   if (twKey !== twWas) { twWas = twKey; paintStatic(); }
   if (tw) {
     $("bPer").textContent = MW.period || "";
@@ -635,7 +664,8 @@ function twResult() {
   const R = G.twRes; if (!R || !R.id) return;
   if (twResSeen === null) { twResSeen = R.id; return; } // don't replay an old one when the overlay loads
   if (R.id === twResSeen) return; twResSeen = R.id;
-  const F = (R.mat === "b" ? TWB : TW) || MW; if (!F || !RESULTS[R.type]) return;
+  if (LOCK && R.mat && R.mat !== LOCK) return; // a result for another mat's stream
+  const F = FEEDS[R.mat || "a"] || MW; if (!F || !RESULTS[R.type]) return;
   const i = +R.i === 2 ? 2 : 1, w = twIdx("h", F) === i ? "h" : "a";
   const n = F["n" + i] || "", tn = F["t" + i] || "";
   const tsv = (s) => { const v = F["ts" + twIdx(s, F)]; return v === "" || v == null ? 0 : +v; };
@@ -643,7 +673,7 @@ function twResult() {
 }
 // Point pop-ups straight from Trackwrestling: watch the scores and label the change.
 function twPops(F) {
-  const key = F === TWB ? "b" : "a";
+  const key = matKey(F);
   if (!twOn() || MW !== F || G.twPops === false) { twLast = null; return; }
   const cur = { key, mid: F.mid + "|" + F.bout + "|" + F.n1 + "|" + F.n2, s1: +F.s1 || 0, s2: +F.s2 || 0, p1: F.p1 || "", p2: F.p2 || "" };
   const L0 = twLast; twLast = cur;
@@ -679,18 +709,14 @@ if (QS.has("demo")) {
   listen(DOC, (d) => { if (d) SK.see(d.sent); onState(unpack(d)); }, (st) => { link = st; }, 1000, { backup: true });
   listen(GFX, (d) => { const g = unpack(d); if (g) setG(g); }, () => {}, 1000, { backup: true });
   listen(CLOCK, (d) => { if (!d || !d.v) return; SKC.see(d.by, d.sent); if (CL && d.v <= CL.v) return; CL = { ...localize(d, SKC), bout: d.bout }; }, () => {}, 1000, { backup: true });
-  listen("wrestle-tw", (d, via) => {
-    if (!d || !d.v) return; SKC.see(d.by, d.sent); if (TW && d.v < TW.v) return;
+  listen("wrestle-teams", (d) => { const x = unpack(d); TEAMS = (x && x.teams) || {}; logoKey = ""; resolveLogos(); }, () => {}, 5000);
+  for (const k of ["a", "b", "c", "d"]) listen(k === "a" ? "wrestle-tw" : "wrestle-tw-" + k, (d, via) => {
+    if (!d || !d.v) return; SKC.see(d.by, d.sent); if (FEEDS[k] && d.v < FEEDS[k].v) return;
     const shift = Date.now() - SKC.now(d.by); // this computer minus the bridge's
-    TW = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
-    twSeen(TW, via);
-    if (twOn()) { paintStatic(); twPops(TW); }
-  }, () => {}, 500, { backup: true });
-  listen("wrestle-tw-b", (d) => {
-    if (!d || !d.v) return; SKC.see(d.by, d.sent); if (TWB && d.v < TWB.v) return;
-    const shift = Date.now() - SKC.now(d.by);
-    TWB = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
-    if (twOn()) { paintStatic(); twPops(TWB); }
+    const F = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
+    FEEDS[k] = F; if (k === "a") TW = F; if (k === "b") TWB = F;
+    if (F === mainFeed()) twSeen(F, via);
+    if (twOn()) { resolveLogos(); paintStatic(); twPops(F); }
   }, () => {}, 500, { backup: true });
 
   listen("wrestle-sponsors", (d) => { const x = unpack(d); SP = (x && x.list) || []; spIdx = -1; }, () => {}, 5000);
