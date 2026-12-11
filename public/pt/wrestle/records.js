@@ -34,8 +34,11 @@ export function buildStats(duals) {
       const tname = (x) => (x === "h" ? b.ht || r.home.name : b.ot || r.away.name);
       const team = tname(s), o = s === "h" ? "a" : "h";
       const k = rkey(team, name);
-      if (!map.has(k)) map.set(k, { name, team, wts: {}, W: 0, L: 0, FALL: 0, TF: 0, MD: 0, DEC: 0, FOR: 0, TD: 0, E: 0, R: 0, NF: 0, NFp: 0, pf: 0, pa: 0, stall: 0, pen: 0, tp: 0, m: [] });
+      if (!map.has(k)) map.set(k, { name, team, places: [], wts: {}, W: 0, L: 0, FALL: 0, TF: 0, MD: 0, DEC: 0, FOR: 0, TD: 0, E: 0, R: 0, NF: 0, NFp: 0, pf: 0, pa: 0, stall: 0, pen: 0, tp: 0, m: [] });
       const st = map.get(k), won = b.w === s;
+      // tournament placement (place match result; aplace = the other side when both are ours)
+      const pl = r.kind === "tourney" ? (s === "h" ? b.place : b.aplace) : 0;
+      if (pl) st.places.push({ place: pl, event: r.title || "Tournament", date: r.date || "", level: r.level || "V" });
       st.wts[b.wt] = (st.wts[b.wt] || 0) + 1;
       if (won) { st.W++; st.tp += b.tp; if (st[b.type] !== undefined) st[b.type]++; } else st.L++;
       st.pf += b[s] || 0; st.pa += b[o] || 0;
@@ -50,9 +53,20 @@ export function buildStats(duals) {
       st.m.push({ dual: r.id, bi, side: s, date: r.date, opp: (s === "h" ? b.an : b.hn) || "Open", oppTeam: tname(o), wt: b.wt, won, type: b.type, score: b.score, time: b.time, ...(b.round ? { round: b.round } : {}), ...(r.kind === "tourney" ? { event: r.title || "" } : {}) });
     }
   });
-  for (const x of map.values()) { x.wt = Object.entries(x.wts).sort((a, b) => b[1] - a[1])[0][0]; x.rec = `${x.W}-${x.L}`; }
+  for (const x of map.values()) {
+    const best = new Map(); for (const p of x.places) { const k = p.event + "|" + p.date; if (!best.has(k) || p.place < best.get(k).place) best.set(k, p); }
+    x.places = [...best.values()].sort((a, b) => b.date.localeCompare(a.date));
+    x.wt = Object.entries(x.wts).sort((a, b) => b[1] - a[1])[0][0]; x.rec = `${x.W}-${x.L}`; }
   return map;
 }
+
+const ORD = (n) => n + (["th", "st", "nd", "rd"][n % 100 >= 11 && n % 100 <= 13 ? 0 : n % 10 <= 3 ? n % 10 : 0]);
+// Tournament placements this season, newest first: ["1st · Nixa Wrestling Extravaganza", …]
+export function placesOf(stats, team, name, n = 3) {
+  const x = name && stats.get(rkey(team, name));
+  return x && x.places ? x.places.slice(0, n).map((p) => `${ORD(p.place)} · ${p.event}`) : [];
+}
+export const medalOf = (t) => /^1st/.test(t) ? "🥇" : /^2nd/.test(t) ? "🥈" : /^3rd/.test(t) ? "🥉" : "🏅";
 
 // Record string for a wrestler, or "" when we have nothing on them.
 export function recOf(stats, team, name) { const x = name && stats.get(rkey(team, name)); return x ? x.rec : ""; }

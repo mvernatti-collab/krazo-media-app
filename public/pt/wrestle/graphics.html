@@ -150,7 +150,7 @@ import { DOC, RESULTS, periodById, remaining, fmtClock, unpack, pack, defaultSta
 const SK = makeSkew(), SKC = makeSkews(); let CL = null;
 listen(CLOCK, (d) => { if (!d || !d.v) return; SKC.see(d.by, d.sent); if (CL && d.v <= CL.v) return; CL = { ...localize(d, SKC), bout: d.bout }; }, () => {}, 1000, { backup: true });
 
-import { GFX, blankGfx, loadDuals, buildStats, recOf, toggleCard, dualRecord, shrinkImage } from "/pt/wrestle/records.js";
+import { GFX, blankGfx, loadDuals, buildStats, recOf, placesOf, toggleCard, dualRecord, shrinkImage } from "/pt/wrestle/records.js";
 import { gate } from "/pt/wrestle/gate.js";
 import { designPicker } from "/pt/design/picker.js";
 await gate("gfx", "Graphics director");
@@ -161,6 +161,7 @@ let S = defaultState(), G = blankGfx(), STATS = new Map();
 const wt = () => S.weights[S.idx];
 const lu = () => S.lineup[wt()] || { h: "", a: "" };
 const rec = (s) => recOf(STATS, (s === "h" ? S.home : S.away).name, lu()[s]);
+const plc = (s, n = 2) => placesOf(STATS, (s === "h" ? S.home : S.away).name, lu()[s], n);
 
 function send() { G.v = Date.now(); paint(); write(GFX, pack(G)).catch(() => alert("Couldn't send. Check connection.")); }
 function setShow(fn) { fn(G.show); send(); }
@@ -232,7 +233,7 @@ $("trGo").onclick = () => {
   TR.dirtySc = TR.dirtyTm = false; TR.i = 0;
 };
 setInterval(paintTr, 1000);
-$("gNext").onclick = () => { G.rec = { wt: wt(), h: rec("h"), a: rec("a") }; setShow((g) => toggleCard(g, "next")); };
+$("gNext").onclick = () => { G.rec = { wt: wt(), h: rec("h"), a: rec("a"), ph: plc("h"), pa: plc("a") }; setShow((g) => toggleCard(g, "next")); };
 $("gDual").onclick = () => setShow((g) => toggleCard(g, "dual"));
 $("gOpen").onclick = () => { G.open = { h: dualRecord(FULL, S.home.name, S.dualId), a: dualRecord(FULL, S.away.name, S.dualId) }; setShow((g) => toggleCard(g, "open")); };
 $("gBrk").onclick = () => setShow((g) => toggleCard(g, "brk"));
@@ -285,7 +286,7 @@ function paint() {
     <small>Dual: ${esc(S.home.name)} ${S.team.h} – ${S.team.a} ${esc(S.away.name)} · bout ${S.idx + 1} of ${S.weights.length}</small>`;
   // one-tap lower thirds built from live data
   const items = [];
-  for (const s of ["h", "a"]) { const t = s === "h" ? S.home : S.away; if (n[s]) items.push([n[s], `${t.name} · ${wt()} lbs${rec(s) ? " · " + rec(s) : ""}`]); }
+  for (const s of ["h", "a"]) { const t = s === "h" ? S.home : S.away; if (n[s]) { items.push([n[s], `${t.name} · ${wt()} lbs${rec(s) ? " · " + rec(s) : ""}`]); for (const p of plc(s, 2)) items.push([n[s], p.replace(" · ", " place · ")]); } }
   items.push([`${S.home.name} ${S.team.h} – ${S.team.a} ${S.away.name}`, `Dual score after ${S.bouts.length} bout${S.bouts.length === 1 ? "" : "s"}`]);
   const last = S.bouts[S.bouts.length - 1];
   if (last) { const w = last.w === "h" ? last.hn || S.home.name : last.an || S.away.name; items.push([`${w} wins`, `${RESULTS[last.type].label}${last.type === "FALL" ? " · " + last.time : last.score ? " · " + last.score : ""} · ${last.wt} lbs · +${last.tp} ${(last.w === "h" ? S.home : S.away).short}`]); }

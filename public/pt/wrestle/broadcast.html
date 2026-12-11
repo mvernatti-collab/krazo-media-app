@@ -87,7 +87,7 @@ tr.cur td{background:#20202a}
 import { listen } from "/pt/pt-sync.js";
 import { DOC, RESULTS, periodById, remaining, fmtClock, unpack, defaultState, derive, bandHex, bandName, makeSkew, CLOCK, makeSkews, localize, liveClock } from "/pt/wrestle/core.js";
 const SK = makeSkew(), SKC = makeSkews(); let CL = null;
-import { loadDuals, buildStats, rkey } from "/pt/wrestle/records.js";
+import { loadDuals, buildStats, rkey, medalOf } from "/pt/wrestle/records.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let S = defaultState(), STATS = new Map();
@@ -112,7 +112,7 @@ function wHtml(s) {
   const pens = [p.stall ? `${p.stall} stall${p.stall > 1 ? "s" : ""}` : "", p.pen ? `${p.pen} penalt${p.pen > 1 ? "ies" : "y"}` : "", p.caut ? `${p.caut} caution${p.caut > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
   return `<div class="role ${role[1]}">${role[0]}</div><div class="nm H">${esc(name || "Open")}</div>
     <div class="tm"><span style="color:${bandHex(S.bands[s])}">■</span> ${esc(team(s).name)} · ${bandName(S.bands[s])}</div>
-    <div class="rec H">${x ? x.rec : "—"}</div><div class="facts">${facts(x)}</div>
+    <div class="rec H">${x ? x.rec : "—"}</div><div class="facts">${facts(x)}</div>${x && x.places && x.places.length ? `<div class="facts" style="color:#ffd76b;font-weight:700">${x.places.slice(0, 3).map((p) => { const t = p.place + (["th", "st", "nd", "rd"][p.place % 10 > 3 || [11, 12, 13].includes(p.place % 100) ? 0 : p.place % 10]) + " · " + p.event; return medalOf(t) + " " + esc(t); }).join("<br>")}</div>` : ""}
     <div class="sc H">${S.m[s]}</div><div class="pen">${pens}</div>`;
 }
 function paint() {
@@ -137,7 +137,8 @@ function paint() {
   // on deck: next two weights
   const nx = [1, 2].map((k) => W[(S.idx + k) % W.length]).filter((w, i, a) => w !== cur && a.indexOf(w) === i && !done[w]);
   $("up").innerHTML = nx.map((w) => { const l = S.lineup[w] || {}; const xh = st("h", l.h), xa = st("a", l.a);
-    return `<div><b>${esc(w)}</b><span>${esc(l.h || "Open")}<small>${esc(S.home.short)}${xh ? " · " + xh.rec : ""}</small></span><span>${esc(l.a || "Open")}<small>${esc(S.away.short)}${xa ? " · " + xa.rec : ""}</small></span></div>`; }).join("") || '<div style="display:block;color:#777">Last bout of the dual</div>';
+    const pb = (x) => x && x.places && x.places[0] ? ` · ${x.places[0].place === 1 ? "🥇 champ" : "🏅 placer"}` : "";
+    return `<div><b>${esc(w)}</b><span>${esc(l.h || "Open")}<small>${esc(S.home.short)}${xh ? " · " + xh.rec : ""}${pb(xh)}</small></span><span>${esc(l.a || "Open")}<small>${esc(S.away.short)}${xa ? " · " + xa.rec : ""}${pb(xa)}</small></span></div>`; }).join("") || '<div style="display:block;color:#777">Last bout of the dual</div>';
   $("res").innerHTML = W.map((w) => { const b = done[w], l = S.lineup[w] || {};
     return `<tr class="${w === cur ? "cur" : ""}"><td class="wt">${esc(w)}</td><td class="${b && b.w === "h" ? "win" : ""}">${esc(l.h || "Open")}</td><td class="${b && b.w === "a" ? "win" : ""}">${esc(l.a || "Open")}</td><td class="r">${b ? esc(resTxt(b)) + " · +" + b.tp + " " + esc(team(b.w).short) : ""}</td></tr>`; }).join("");
   tick();
