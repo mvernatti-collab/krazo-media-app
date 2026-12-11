@@ -3,16 +3,18 @@
 // wrestler they belong to, left to right in the order they happened; the result text sits on the
 // winner's row; team points sit under the team columns. An * before the weight marks an exhibition. pages: [[{s,x,y,w}]] (pdf.js text runs).
 const RES = { "fall": "FALL", "tf": "TF", "md": "MD", "dec": "DEC", "for.": "FOR", "for": "FOR", "inj.": "DEF", "inj": "DEF", "def.": "DEF", "dq": "DQ", "dq.": "DQ", "bye": "FOR" };
-const MOVE = /^(Td3|Td2|T3|T2|E1|R2|R3|N2|N3|N4|N5|SW|S1|S2|P1|P2|Ca|C1)$/i;
+const MOVE = /^(Td3|Td2|T3|T2|E1|R2|R3|N2|N3|N4|N5|SW|S1|S2|P1|P2|Ca|C1|[+-]\d)$/i;
 export function parseDualSheet(pages) {
   const items = pages.flatMap((p, pi) => p.map((i) => ({ ...i, y: i.y - pi * 2000 })));
   const title = (items.find((i) => /\svs\.?\s/i.test(i.s) && i.x < 60) || {}).s || "";
   const tm = title.match(/^(.+?)\s+vs\.?\s+(.+)$/i);
   const head = items.filter((i) => i.s === "Result" || /^[A-Z][A-Z .'-]+$/.test(i.s));
-  const hdrY = (items.find((i) => i.s === "Result") || {}).y;
-  const teamCols = items.filter((i) => hdrY != null && Math.abs(i.y - hdrY) < 3 && i.x > (items.find((x) => x.s === "Result").x + 20)).sort((a, b) => a.x - b.x);
+  // header row: "Weight Wrestlers Period 1 … Result OZARK JOPLIN" (tournament match sheets stop at Period 3)
+  const resH = items.find((i) => i.s === "Result"), wrH = items.find((i) => i.s === "Wrestlers");
+  const hdrY = resH ? resH.y : wrH ? wrH.y : null;
+  const teamCols = resH ? items.filter((i) => Math.abs(i.y - hdrY) < 3 && i.x > resH.x + 20).sort((a, b) => a.x - b.x) : [];
   const colX = teamCols.map((i) => i.x); // [usX, themX] (team points are left-aligned under the team names)
-  const resX = (items.find((i) => i.s === "Result") || { x: 500 }).x;
+  const resX = resH ? resH.x : 1e9;
   const p1x = (items.find((i) => /^Period 1$/.test(i.s)) || { x: 100 }).x;
   const p2x = (items.find((i) => /^Period 2$/.test(i.s)) || { x: 1e9 }).x, p3x = (items.find((i) => /^Period 3$/.test(i.s)) || { x: 1e9 }).x;
   const c1x = (items.find((i) => /^Choice 1$/.test(i.s)) || { x: p2x }).x;
@@ -54,7 +56,7 @@ export function parseDualSheet(pages) {
       const c = i.s.toUpperCase();
       const k = /^TD?/.test(c) ? "TD" : c === "E1" ? "E" : /^R/.test(c) ? "R" : /^N(\d)/.test(c) ? "NF" + Math.min(4, Math.max(2, +c[1])) : c === "SW" ? "STALL" : /^C/.test(c) ? "CAUT" : "ADJ";
       const p = perOf(i.x);
-      return k === "ADJ" ? { k, s, n: +c.replace(/\D/g, "") || 1, p, src: c } : { k, s, p, src: c };
+      return k === "ADJ" ? { k, s, n: /^-/.test(c) ? -(+c.replace(/\D/g, "") || 1) : +c.replace(/\D/g, "") || 1, p, src: c } : { k, s, p, src: c };
     });
     const hn = nm.length >= 2 ? nm[0].n : sides[0] === 0 ? (nm[0] || {}).n || "" : "";
     const an = nm.length >= 2 ? nm[1].n : sides[0] === 1 ? (nm[0] || {}).n || "" : "";
@@ -66,3 +68,34 @@ export function parseDualSheet(pages) {
   if (!tsv && tsLine) { const v = items.filter((i) => Math.abs(i.y - tsLine.y) < 3 && /^\d+$/.test(i.s)).sort((a, b) => a.x - b.x).map((i) => +i.s); if (v.length >= 2) tsv = v; }
   return { us: tm ? tm[1].trim() : (teamCols[0] || {}).s || "", them: tm ? tm[2].trim() : (teamCols[1] || {}).s || "", team: tsv ? { h: tsv[0], a: tsv[1] } : null, bouts };
 }
+
+
+// Trackwrestling "Event Matches" (a team's results at a tournament):
+//   "106 lbs. Semifinals - Josh Laney (Ozark) over Lance LaPlant (Seckman) (Dec 6-1) Yes Yes"
+//   "106 lbs. Champ. Round 1 - Josh Laney (Ozark) received a bye No Yes"
+// → { team, event, matches: [{ wt, round, w1, t1, w2, t2, res, bye }] } (w1 is the winner)
+export function parseEventMatches(pages) {
+  const rows = (items) => { const R = []; for (const i of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) { const r = R.find((r) => Math.abs(r.y - i.y) <= 3); if (r) r.push(i); else { const n = [i]; n.y = i.y; R.push(n); } } for (const r of R) r.sort((a, b) => a.x - b.x); return R; };
+  const lines = pages.flatMap((p) => rows(p).map((r) => r.map((i) => i.s).join(" ").replace(/[\u0000-\u001f\u007f-\u009f\ue000-\uf8ff]/g, " ").replace(/\s+/g, " ").trim()));
+  const team = ((lines.find((l) => /^Team:/i.test(l)) || "").match(/^Team:\s*(.+)$/i) || [])[1] || "";
+  const event = lines.find((l) => l && !/^(Team:|Weight\b|Click here|\d+\s*lbs\.)/i.test(l) && !/\bover\b|received a bye/.test(l) && l.length > 8) || "";
+  const matches = [];
+  for (const l of lines) {
+    const m = l.match(/^(\d{2,3})\s*lbs\.\s+(.+?)\s+-\s+(.+?)\s+\(([^)]+)\)\s+(over|received a bye)\s*(.*)$/i);
+    if (!m) continue;
+    const [, wt, round, w1, t1, kind, rest] = m;
+    if (/bye/i.test(kind)) { matches.push({ wt, round, w1, t1, bye: true }); continue; }
+    const o = rest.match(/^(.+?)\s+\(([^)]+)\)\s+\(([^)]+)\)/);
+    if (!o) continue;
+    matches.push({ wt, round, w1, t1, w2: o[1], t2: o[2], res: o[3] });
+  }
+  return { team, event, matches };
+}
+// "Dec 6-1" / "Fall 1:05" / "MD 21-9" / "TF 25-8 5:02" / "M. For." / "For." / "Inj. 2:10" / "DQ" / "SV-1 3-1" / "TB-1 2-1"
+export function resultOf(t) {
+  const s = String(t || "").trim(), sc = (s.replace(/\d+:\d{2}/g, "").replace(/\b(SV|TB|UTB)-\d\b/gi, "").match(/(\d+)\s*-\s*(\d+)/) || []).slice(1).join("-"), tm = (s.match(/(\d+:\d{2})/) || [])[1] || "";
+  const type = /^fall/i.test(s) ? "FALL" : /^tf/i.test(s) ? "TF" : /^md/i.test(s) ? "MD" : /for\.?/i.test(s) ? "FOR" : /^(inj|def)/i.test(s) ? "DEF" : /^dq/i.test(s) ? "DQ" : /^(dec|sv|tb|ut)/i.test(s) ? "DEC" : "";
+  return { type, score: type === "FALL" || type === "FOR" ? "" : sc, time: type === "FALL" || type === "TF" || type === "DEF" ? tm : "" };
+}
+// placement from a place match: "1st Place Match" → winner 1, loser 2
+export function placeOf(round, won) { const m = String(round || "").match(/(\d+)(st|nd|rd|th)\s+place/i); return m ? +m[1] + (won ? 0 : 1) : 0; }
