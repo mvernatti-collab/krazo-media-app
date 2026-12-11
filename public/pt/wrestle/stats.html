@@ -136,7 +136,7 @@ function draw() {
   $("kpi").innerHTML = (t ? `<div><b>${dw}-${dl}</b><span>${esc(t)} dual record</span></div>` : `<div><b>${ds.length}</b><span>Duals</span></div>`) +
     `<div><b>${sum("W")}-${sum("L")}</b><span>Bout record</span></div><div><b>${sum("FALL")}</b><span>Pins</span></div><div><b>${sum("TD")}</b><span>Takedowns</span></div><div><b>${sum("NF")}</b><span>Near falls</span></div>`;
   $("dTbl").innerHTML = `<tr><th class="l">Date</th><th class="l">Dual</th><th>Score</th><th>Bouts</th></tr>` + ds.map((d) =>
-    `<tr class="click" data-dual="${d.id}"><td class="l">${esc(d.date)}</td><td class="l">${d.kind === "tourney" ? "🏆 " + esc(d.title || d.away.name) : esc(d.home.name) + " vs " + esc(d.away.name)}</td><td>${d.kind === "tourney" ? (() => { const w = d.bouts.filter((b) => b.w === "h").length, l = d.bouts.filter((b) => b.w === "a").length; return w + "-" + l; })() : d.team.h + "–" + d.team.a}</td><td>${(d.bouts || []).length}</td></tr>`).join("") || `<tr><td class="l">No duals saved yet.</td></tr>`;
+    `<tr class="click" data-dual="${d.id}"><td class="l">${esc(d.date)}</td><td class="l">${d.kind === "tourney" ? "🏆 " + esc(d.title || d.away.name) : esc(d.home.name) + " vs " + esc(d.away.name)}</td><td>${d.kind === "tourney" ? (() => { const w = d.bouts.filter((b) => b.w === "h" && !b.own).length, l = d.bouts.filter((b) => b.w === "a" && !b.own).length; return w + "-" + l; })() : d.team.h + "–" + d.team.a}</td><td>${(d.bouts || []).length}</td></tr>`).join("") || `<tr><td class="l">No duals saved yet.</td></tr>`;
 }
 $("wTbl").addEventListener("click", (e) => {
   const th = e.target.closest("th"); if (th) { const k = th.dataset.k; if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = ["name", "team", "wt"].includes(k) ? 1 : -1; } return draw(); }
@@ -309,7 +309,7 @@ $("twFile").onchange = async (e) => {
   const got = [];
   for (const f of fs) { try { got.push({ f, pages: await pdfItems(f) }); } catch (err) { alert(f.name + ": " + (err.message || err)); } }
   const textOf = (p) => p.flat().map((i) => i.s).join(" ");
-  const events = got.filter((g) => /received a bye|\)\s+over\s/.test(textOf(g.pages)) && /lbs\./.test(textOf(g.pages)));
+  const events = got.filter((g) => /received a bye|\)\s+over\s/.test(textOf(g.pages)) && /^\s*Team:|\blbs\.|\bRound \d+ -/.test(textOf(g.pages)));
   const sheets = got.filter((g) => !events.includes(g)).map((g) => ({ ...g, R: parseDualSheet(g.pages), result: g.pages.flat().some((i) => i.s === "Result") }));
   const duals = sheets.filter((x) => x.result && x.R.bouts.length), moveSheets = sheets.filter((x) => !x.result && x.R.bouts.length);
   for (const g of events) {
@@ -349,7 +349,7 @@ function tFromRecord(d) {
 }
 function editTourney(M) {
   const d = $("ed");
-  const placeTxt = () => { const p = {}; for (const b of M.bouts) { const pl = placeOf(b.round, b.w === "us"); if (pl) p[b.us] = pl; } return Object.entries(p).sort((a, b) => a[1] - b[1]).map(([n, pl]) => `${esc(n)} ${pl}${["th", "st", "nd", "rd"][pl % 10 > 3 || [11, 12, 13].includes(pl % 100) ? 0 : pl % 10]}`).join(" · "); };
+  const placeTxt = () => { const p = {}, best = (n, pl) => { if (pl && n && (!p[n] || pl < p[n])) p[n] = pl; }; for (const b of M.bouts) { best(b.us, placeOf(b.round, b.w === "us")); if (own(b.ot, M.us)) best(b.them, placeOf(b.round, b.w === "them")); } return Object.entries(p).sort((a, b) => a[1] - b[1]).map(([n, pl]) => `${esc(n)} ${pl}${["th", "st", "nd", "rd"][pl % 10 > 3 || [11, 12, 13].includes(pl % 100) ? 0 : pl % 10]}`).join(" · "); };
   const row = (b, i) => `<tr data-i="${i}" class="${b.w ? "" : "nores"}">
     <td><input data-f="wt" value="${esc(b.wt)}" size="3"></td><td><input data-f="round" value="${esc(b.round)}" size="12"></td>
     <td><input data-f="us" value="${esc(b.us)}" size="15"></td><td><input data-f="them" value="${esc(b.them)}" size="15"></td><td><input data-f="ot" value="${esc(b.ot)}" size="12"></td>
@@ -358,14 +358,14 @@ function editTourney(M) {
     <td><input data-f="score" value="${esc(b.score)}" size="5"></td><td><input data-f="time" value="${esc(b.time)}" size="4"></td>
     <td style="color:var(--mute);font-size:12px">${b.ev.filter((e) => !["STALL", "CAUT", "ADJ"].includes(e.k)).length} moves</td><td><button data-del="${i}">✕</button></td></tr>`;
   const paint = () => {
-    const w = M.bouts.filter((b) => b.w === "us").length, l = M.bouts.filter((b) => b.w === "them").length;
+    const tb = M.bouts.filter((b) => !own(b.ot, M.us)), w = tb.filter((b) => b.w === "us").length, l = tb.filter((b) => b.w === "them").length, nOwn = M.bouts.length - tb.length;
     d.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><b class="H" style="font-size:24px">${M.id ? "Fix tournament" : "Import tournament"}</b><span class="sp"></span><button id="edX">Cancel</button><button id="edOk" style="background:#ED1C24;border-color:#ED1C24">Save</button></div>
       <div class="fl">
         <label>Tournament<input id="tTitle" value="${esc(M.title)}" size="30"></label>
         <label>Date<input type="date" id="tDate" value="${esc(M.date)}"></label>
         <label>Program<select id="tDiv"><option value="boys" ${M.division === "boys" ? "selected" : ""}>Boys</option><option value="girls" ${M.division === "girls" ? "selected" : ""}>Girls</option></select></label>
         <label>Level<select id="tLvl"><option value="V" ${M.level === "V" ? "selected" : ""}>Varsity</option><option value="JV" ${M.level === "JV" ? "selected" : ""}>JV</option></select></label>
-        <div style="font-size:14px">${esc(M.us)} went <b>${w}-${l}</b> · ${M.bouts.length} matches${M.moves === false ? ' · <span style="color:#ffcf6b">no match sheet, so no move counts (add the tournament match sheet PDF to get them)</span>' : ""}<br><span style="color:var(--mute);font-size:12px">${placeTxt() || "No place matches"} · byes aren't counted</span></div>
+        <div style="font-size:14px">${esc(M.us)} went <b>${w}-${l}</b> · ${M.bouts.length} matches${nOwn ? ` (${nOwn} between two of our own wrestlers, not counted in the team W-L)` : ""}${M.moves === false ? ' · <span style="color:#ffcf6b">no match sheet, so no move counts (add the tournament match sheet PDF to get them)</span>' : ""}<br><span style="color:var(--mute);font-size:12px">${placeTxt() || "No place matches"} · byes aren't counted</span></div>
       </div>
       <div style="overflow:auto;max-height:60vh"><table><tr><th>Wt</th><th>Round</th><th>${esc(M.us)}</th><th>Opponent</th><th>School</th><th>Result</th><th>Type</th><th>Score</th><th>Time</th><th></th><th></th></tr>${M.bouts.map(row).join("")}</table></div>
       <div id="edErr" style="color:#ff9a9a;margin-top:8px"></div>`;
@@ -380,9 +380,12 @@ function editTourney(M) {
 }
 // Ozark placers at a tournament: best place per wrestler, as [{ n, wt, place }]
 function placesOf(bouts) {
-  const m = new Map(); for (const b of bouts) if (b.place && b.hn) { const x = m.get(b.hn); if (!x || b.place < x.place) m.set(b.hn, { n: b.hn, wt: b.wt, place: b.place }); }
+  const m = new Map(), add = (n, wt, place) => { if (!place || !n) return; const x = m.get(n); if (!x || place < x.place) m.set(n, { n, wt, place }); };
+  for (const b of bouts) { add(b.hn, b.wt, b.place); add(b.an, b.wt, b.aplace); }
   return [...m.values()].sort((a, b) => a.place - b.place || (+a.wt || 0) - (+b.wt || 0));
 }
+// a tournament match between two of our own wrestlers (pool brackets): both records, not the team W-L
+const own = (ot, us) => !!ot && String(ot).trim().toLowerCase() === String(us || "").trim().toLowerCase();
 async function saveTourney(M) {
   if (!M.date) throw new Error("Pick the date");
   const usT = await teamObj(M.us, "#ED1C24");
@@ -391,14 +394,14 @@ async function saveTourney(M) {
     const ev = b.ev.map((e) => ({ ...e, s: e.s === "us" ? "h" : "a" })), D = derive(ev), w = b.w === "us" ? "h" : b.w === "them" ? "a" : "";
     let h = D.h, a = D.a; const m = String(b.score || "").match(/(\d+)\s*-\s*(\d+)/);
     if (m && w) { if (w === "h") { h = +m[1]; a = +m[2]; } else { a = +m[1]; h = +m[2]; } }
-    const place = placeOf(b.round, w === "h");
-    return { wt: b.wt, round: b.round, w, type: w ? b.type : "", tp: 0, score: b.score, time: b.time, hn: b.us, an: b.them, ot: b.ot, h, a, ev, ...(place ? { place } : {}) };
+    const place = placeOf(b.round, w === "h"), mine = own(b.ot, M.us), aplace = mine ? placeOf(b.round, w === "a") : 0;
+    return { wt: b.wt, round: b.round, w, type: w ? b.type : "", tp: 0, score: b.score, time: b.time, hn: b.us, an: b.them, ot: b.ot, h, a, ev, ...(place ? { place } : {}), ...(mine ? { own: true } : {}), ...(aplace ? { aplace } : {}) };
   });
   const r = { ...(M.orig || {}), id, kind: "tourney", title: M.title, date: M.date, division: M.division, level: M.level, src: "trackwrestling", home: usT, away: { name: M.title, short: "TRN", color: "#3a3a44" }, team: { h: 0, a: 0 }, bouts, final: true, finalAt: Date.now(), v: Date.now() };
   await write("wrestle-dual-" + id, pack(r));
   let idx = null; try { idx = unpack(await read("wrestle-duals")); } catch {}
   let list = ((idx && idx.list) || []).filter((x) => x && x.id && x.id !== id);
-  list.unshift({ id, date: r.date, home: r.home.name, away: r.title, hs: 0, as: 0, n: bouts.length, final: true, division: r.division, level: r.level, kind: "tourney", w: bouts.filter((b) => b.w === "h").length, l: bouts.filter((b) => b.w === "a").length, champs: bouts.filter((b) => b.place === 1).length, places: placesOf(bouts) });
+  list.unshift({ id, date: r.date, home: r.home.name, away: r.title, hs: 0, as: 0, n: bouts.length, final: true, division: r.division, level: r.level, kind: "tourney", w: bouts.filter((b) => b.w === "h" && !b.own).length, l: bouts.filter((b) => b.w === "a" && !b.own).length, champs: bouts.filter((b) => b.place === 1).length, places: placesOf(bouts) });
   list.sort((x, y) => (y.date || "").localeCompare(x.date || ""));
   await write("wrestle-duals", pack({ v: Date.now(), list }));
 }

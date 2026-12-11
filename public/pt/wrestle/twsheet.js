@@ -25,7 +25,7 @@ export function parseDualSheet(pages) {
   const names = body.filter((i) => Math.abs(i.x - nameX) < 6 && i.s && !/^Team Score/i.test(i.s));
   // bout starts: items at the weight column (weight, *, *120)
   const wX = (items.find((i) => i.s === "Weight") || { x: 12 }).x;
-  const starts = body.filter((i) => Math.abs(i.x - wX) < 6 && /^\*?\s*\d{2,3}$|^\*$/.test(i.s)).sort((a, b) => b.y - a.y);
+  const starts = body.filter((i) => Math.abs(i.x - wX) < 6 && /^\*?\s*\d{2,3}[A-Z]?$|^\*$/i.test(i.s)).sort((a, b) => b.y - a.y);
   const tsLine = body.find((i) => /^Team Score/i.test(i.s));
   const bouts = [];
   starts.forEach((st, k) => {
@@ -36,7 +36,7 @@ export function parseDualSheet(pages) {
     const nm = rows.map((r) => ({ y: r.y, n: r.s.replace(/\s+(Bye|For\.?)$/i, "").trim(), tag: (r.s.match(/\s(Bye|For\.?)$/i) || [])[1] }));
     const B = items.filter(inB);
     const exh = /^\*/.test(st.s);
-    const wt = st.s.replace(/\D/g, "");
+    const wt = st.s.replace(/[^\dA-Z]/gi, "").toUpperCase(); // "144A": JV brackets split one weight into pools
     const rowOf = (y) => { let b = 0, d = 1e9; nm.forEach((r, i) => { const dd = Math.abs(r.y - 2 - y); if (dd < d) { d = dd; b = i; } }); return b; };
     const moves = B.filter((i) => i.x >= p1x - 4 && i.x < resX - 4 && MOVE.test(i.s)).sort((a, b) => a.x - b.x || b.y - a.y);
     const res = B.find((i) => Math.abs(i.x - resX) < 8 && i.s);
@@ -81,15 +81,22 @@ export function parseEventMatches(pages) {
   const event = lines.find((l) => l && !/^(Team:|Weight\b|Click here|\d+\s*lbs\.)/i.test(l) && !/\bover\b|received a bye/.test(l) && l.length > 8) || "";
   const matches = [];
   for (const l of lines) {
-    const m = l.match(/^(\d{2,3})\s*lbs\.\s+(.+?)\s+-\s+(.+?)\s+\(([^)]+)\)\s+(over|received a bye)\s*(.*)$/i);
+    // "106 lbs. Semifinals - …" or, on JV/pool events, "144A Round 1 - …" and sometimes no round at all
+    const m = l.match(/^(\d{2,3}[A-Z]?)\s*(?:lbs\.)?\s+(?:(.+?)\s+-\s+)?([^()]+?)\s+\(([^)]+)\)\s+(over|received a bye)\s*(.*)$/i);
     if (!m) continue;
-    const [, wt, round, w1, t1, kind, rest] = m;
+    const [, wtRaw, round = "", w1, t1, kind, rest] = m, wt = wtRaw.toUpperCase();
     if (/bye/i.test(kind)) { matches.push({ wt, round, w1, t1, bye: true }); continue; }
     const o = rest.match(/^(.+?)\s+\(([^)]+)\)\s+\(([^)]+)\)/);
     if (!o) continue;
     matches.push({ wt, round, w1, t1, w2: o[1], t2: o[2], res: o[3] });
   }
-  return { team, event, matches };
+  // A match between two of our own wrestlers is listed under both of them: keep it once.
+  const seen = new Set(), out = [], low = (x) => String(x || "").toLowerCase();
+  for (const x of matches) {
+    const k = [x.wt, low(x.round), low(x.w1), low(x.w2), low(x.res), x.bye ? 1 : 0].join("|");
+    if (!seen.has(k)) { seen.add(k); out.push(x); }
+  }
+  return { team, event, matches: out };
 }
 // "Dec 6-1" / "Fall 1:05" / "MD 21-9" / "TF 25-8 5:02" / "M. For." / "For." / "Inj. 2:10" / "DQ" / "SV-1 3-1" / "TB-1 2-1"
 export function resultOf(t) {
