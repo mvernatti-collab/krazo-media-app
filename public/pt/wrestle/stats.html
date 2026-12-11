@@ -393,7 +393,7 @@ async function saveTourney(M) {
   await write("wrestle-dual-" + id, pack(r));
   let idx = null; try { idx = unpack(await read("wrestle-duals")); } catch {}
   let list = ((idx && idx.list) || []).filter((x) => x && x.id && x.id !== id);
-  list.unshift({ id, date: r.date, home: r.home.name, away: r.title, hs: 0, as: 0, n: bouts.length, final: true, division: r.division, level: r.level, kind: "tourney" });
+  list.unshift({ id, date: r.date, home: r.home.name, away: r.title, hs: 0, as: 0, n: bouts.length, final: true, division: r.division, level: r.level, kind: "tourney", w: bouts.filter((b) => b.w === "h").length, l: bouts.filter((b) => b.w === "a").length, champs: bouts.filter((b) => b.place === 1).length });
   list.sort((x, y) => (y.date || "").localeCompare(x.date || ""));
   await write("wrestle-duals", pack({ v: Date.now(), list }));
 }

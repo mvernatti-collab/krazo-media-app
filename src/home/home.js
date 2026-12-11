@@ -2,7 +2,7 @@
 // (livestream events from the crew Schedule), the public settings, and live
 // basketball games from the scoring suite.
 import { initializeApp } from "firebase/app";
-import { getFirestore, collection, doc, onSnapshot } from "firebase/firestore";
+import { getFirestore, collection, doc, onSnapshot, getDoc } from "firebase/firestore";
 import { firebaseConfig } from "../firebaseConfig";
 import { streamDate, sportName, isBroadcast } from "../crew/dates";
 
@@ -337,23 +337,51 @@ function paintReplays() {
 }
 
 // ---------- scores ----------
+// Wrestling results (duals and tournaments) from the saved-duals list. Read once per visit.
+async function loadWrestling() {
+  try {
+    const un = (snap) => { const d = snap.exists() ? snap.data() : null; try { return d && d.json ? JSON.parse(d.json) : null; } catch { return null; } };
+    const idx = un(await getDoc(doc(db, "pt", "wrestle-duals")));
+    const list = ((idx && idx.list) || []).filter((d) => d && d.id && d.final && !d.test && !String(d.id).startsWith("test-")).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 8);
+    // older tournament entries don't carry Ozark's W-L in the list: read those few
+    await Promise.all(list.filter((d) => d.kind === "tourney" && d.w == null).map(async (d) => {
+      const r = un(await getDoc(doc(db, "pt", "wrestle-dual-" + d.id)));
+      if (r) { d.w = r.bouts.filter((b) => b.w === "h").length; d.l = r.bouts.filter((b) => b.w === "a").length; d.champs = r.bouts.filter((b) => b.place === 1).length; }
+    }));
+    S.wr = list;
+  } catch { S.wr = []; }
+  paintScores();
+}
+function wrestlingCards() {
+  return (S.wr || []).map((d) => {
+    const day = d.date ? new Date(d.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+    const label = `${d.division === "girls" ? "Girls" : "Boys"} Wrestling · ${d.level === "JV" ? "JV" : "Varsity"} · ${day}`;
+    if (d.kind === "tourney") return { date: d.date || "", html: `<a class="sc" href="/pt/wrestle/stats.html"><div class="lv"><span>${esc(label)}</span><span class="w">🏆</span></div>
+      <div class="ln"><span>${esc(d.away || "Tournament")}</span><b></b></div><div class="ln"><span>Ozark${d.champs ? ` · ${d.champs} champion${d.champs > 1 ? "s" : ""}` : ""}</span><b>${d.w ?? ""}-${d.l ?? ""}</b></div></a>` };
+    const usH = !/ozark/i.test(d.away || "") || /ozark/i.test(d.home || ""), us = usH ? d.hs : d.as, them = usH ? d.as : d.hs, opp = usH ? d.away : d.home;
+    const res = us > them ? "W" : us < them ? "L" : "T";
+    return { date: d.date || "", html: `<a class="sc" href="/pt/wrestle/stats.html"><div class="lv"><span>${esc(label)}</span><span class="${res === "W" ? "w" : "l"}">${res}</span></div>
+      <div class="ln"><span>Ozark</span><b>${esc(us)}</b></div><div class="ln"><span>${esc(opp)}</span><b>${esc(them)}</b></div></a>` };
+  });
+}
 async function paintScores() {
-  const H = S.H; if (!H) return;
+  const H = S.H;
   const cards = [];
-  const L = liveHoops();
+  const L = H ? liveHoops() : null;
   if (L) cards.push(`<a class="sc" href="/pt/hoops/live.html?p=${L.p}&g=${encodeURIComponent(L.G.id)}"><div class="lv"><span>${esc(L.label)} · ${esc(L.G.level || "Varsity")}</span><span class="on">${L.G.status === "pre" ? "Soon" : "Live"}</span></div>
     <div class="ln"><span>${esc(L.G.t.h.name)}</span><b>${L.D.h}</b></div><div class="ln"><span>${esc(L.G.t.a.name)}</span><b>${L.D.a}</b></div></a>`);
   const fin = [];
-  for (const [p, x] of Object.entries(S.hoops)) {
+  if (H) for (const [p, x] of Object.entries(S.hoops)) {
     const P = x && x.P; if (!P) continue;
     for (const g of P.schedule || []) if (g.status === "final" && !g.test) fin.push({ p, g, label: H.PROGS[p].label });
   }
-  fin.sort((a, b) => (b.g.date + b.g.time).localeCompare(a.g.date + a.g.time));
-  for (const { p, g, label } of fin.slice(0, L ? 5 : 6)) {
+  // basketball and wrestling finals together, newest first
+  const all = fin.map(({ p, g, label }) => {
     const d = g.date ? new Date(g.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
-    cards.push(`<a class="sc" href="/pt/hoops/live.html?p=${p}&g=${encodeURIComponent(g.id)}"><div class="lv"><span>${esc(label)} · ${esc(g.level || "Varsity")} · ${esc(d)}</span><span class="${g.res === "W" ? "w" : "l"}">${esc(g.res || "Final")}</span></div>
-      <div class="ln"><span>Ozark</span><b>${esc(g.us)}</b></div><div class="ln"><span>${esc(g.opp)}</span><b>${esc(g.them)}</b></div></a>`);
-  }
+    return { date: (g.date || "") + (g.time || ""), html: `<a class="sc" href="/pt/hoops/live.html?p=${p}&g=${encodeURIComponent(g.id)}"><div class="lv"><span>${esc(label)} · ${esc(g.level || "Varsity")} · ${esc(d)}</span><span class="${g.res === "W" ? "w" : "l"}">${esc(g.res || "Final")}</span></div>
+      <div class="ln"><span>Ozark</span><b>${esc(g.us)}</b></div><div class="ln"><span>${esc(g.opp)}</span><b>${esc(g.them)}</b></div></a>` };
+  }).concat(wrestlingCards()).sort((a, b) => b.date.localeCompare(a.date));
+  for (const c of all.slice(0, L ? 7 : 8)) cards.push(c.html);
   $("scoreList").innerHTML = cards.join("") || `<div class="empty">Scores show up here once games start.</div>`;
 }
 
@@ -391,8 +419,10 @@ if (new URLSearchParams(location.search).has("demo")) {
     { id: "d5", sportKey: "Basketball (Girls)", opponent: "vs Greenwood", site: "Home", date: m(-6), time: "6:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
   ];
   S.pub = { watchUrl: "https://example.com/watch", replaysUrl: "https://youtube.com", announcement: "", instagramFeed: "demoFeed1234", eventStreams: { [new Date().toLocaleDateString("en-CA") + "|Girls Basketball"]: { url: "", embed: "https://www.youtube.com/embed/qgvSfyg-FBU", label: "" }, ["2026-12-01|Boys Basketball"]: { url: "https://www.youtube.com/live/qgvSfyg-FBU", embed: "", label: "YouTube", opp: "Harrison", home: false } }, socials: { instagram: "https://instagram.com", x: "https://x.com" } };
-  setTimeout(paintAll, 0);
+  S.wr = [{ id: "w1", date: "2026-12-10", division: "boys", level: "V", home: "Ozark", away: "Joplin", hs: 69, as: 12, final: true }, { id: "w2", date: "2026-12-06", division: "boys", level: "V", kind: "tourney", home: "Ozark", away: "Ted Hickey Boys Invite", w: 36, l: 21, champs: 2, final: true }];
+  setTimeout(() => { paintAll(); paintScores(); }, 0);
 } else {
+  loadWrestling();
 onSnapshot(collection(db, "streams"), (snap) => { S.streams = snap.docs.map((d) => ({ id: d.id, ...d.data() })); paintAll(); },
   () => { S.streams = []; paintAll(); });
 onSnapshot(doc(db, "settings", "app"), (d) => { S.pub = (d.exists() && d.data().public) || {}; paintAll(); }, () => {});
