@@ -86,6 +86,8 @@ section { margin-top: 44px; }
 .sc .ln { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 4px; }
 .sc .ln span { font: 400 22px var(--disp); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sc .ln b { font: 400 30px var(--disp); font-weight: 400; }
+.sc .pl { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 700; }
+.sc .pl em { font-style: normal; color: var(--mute); font-weight: 400; } .sc .pl .more { color: var(--mute); font-weight: 400; }
 
 /* schedule */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
