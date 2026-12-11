@@ -361,13 +361,21 @@ async function prImportR(R) {
     R.needThem = false;
   }
   const d = $("dlg");
+  let pick = "";
   const draw = async () => {
-    const plan = await M.planImport(p, R, usIdx), them = R.teams[1 - usIdx], us = R.teams[usIdx];
+    const plan = await M.planImport(p, R, usIdx, pick), them = R.teams[1 - usIdx], us = R.teams[usIdx];
+    // schedule games to connect this file to, closest date first
+    const dd = (x) => Math.abs(new Date(x.date + "T12:00") - new Date((R.date || x.date) + "T12:00"));
+    const games = [...plan.P.schedule].filter((x) => x.date).sort((a, b) => dd(a) - dd(b) || a.date.localeCompare(b.date)).slice(0, 40);
+    const cur = plan.entry ? plan.entry.id : "new";
     const live = plan.existing && (plan.existing.ev || []).length && !["pressrow", "hudl"].includes(plan.existing.src);
     d.innerHTML = `<div class="H" style="font-size:24px">Import from ${R.src === "hudl" ? "Hudl" : "Press Row"}</div>
       <div class="card" style="margin:10px 0"><b style="font-size:18px">${esc(R.teams[0].name)} ${R.teams[0].score} · ${esc(R.teams[1].name)} ${R.teams[1].score}</b>
         <div class="muted">${esc(R.date || "no date")} · ${R.teams[1].name ? esc(R.teams[1].name) + " at home" : ""}${R.src === "hudl" ? (R.teams[0].q ? " · quarter scores" : "") + " · +/-, minutes, deflections, charges" : " · " + R.plays.length + " scoring plays"}</div></div>
       <div class="row"><span class="muted">Our team:</span>${R.teams.map((t, i) => `<label style="margin-right:12px"><input type="radio" name="prUs" value="${i}" ${i === usIdx ? "checked" : ""}> ${esc(t.name)}</label>`).join("")}</div>
+      <label class="f" style="margin-top:8px">Game on your schedule<select id="prGame">
+        ${games.map((x) => `<option value="${esc(x.id)}" ${x.id === cur ? "selected" : ""}>${esc(x.date)} · ${x.site === "A" ? "at" : "vs"} ${esc(x.opp)}${x.level && x.level !== "Varsity" ? " · " + esc(x.level) : ""}${x.status === "final" ? " · has stats" : ""}</option>`).join("")}
+        <option value="new" ${cur === "new" ? "selected" : ""}>➕ Add as a new game</option></select></label>
       <ul style="margin:10px 0 0 18px;padding:0;line-height:1.6">
         <li>${plan.entry ? `Fills in the <b>${esc(plan.entry.opp)}</b> game on ${esc(plan.entry.date)} from your schedule.` : `Adds a new game: ${usIdx === 1 ? "vs" : "at"} <b>${esc(them.name)}</b>, ${esc(R.date)}.`}</li>
         <li>${us.players ? us.players.length : 0} of our players${plan.usM.added.length ? `. <b>New to the roster:</b> ${plan.usM.added.map((x) => "#" + esc(x.n) + " " + esc(x.f + " " + x.l)).join(", ")}` : ", all matched to the roster"}.</li>
@@ -377,6 +385,7 @@ async function prImportR(R) {
       <div class="row" style="margin-top:10px"><div class="sp"></div><button class="ghost" id="prX">Cancel</button><button class="red" id="prOk">Import</button></div>`;
     if (!d.open) d.showModal();
     d.querySelectorAll('[name="prUs"]').forEach((r) => (r.onchange = () => { usIdx = +r.value; draw(); }));
+    $("prGame").onchange = () => { pick = $("prGame").value; draw(); };
     $("prX").onclick = () => d.close();
     $("prOk").onclick = async (e) => {
       busy(e.target, true);
