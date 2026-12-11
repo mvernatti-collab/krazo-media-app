@@ -203,7 +203,7 @@ export const EVK = {
 // A typed-in stat line, cleaned up: points from the makes (unless only points were known),
 // rebounds from offense + defense (a lone total counts as defensive).
 export function boxLine(x) {
-  const L = blankLine(); for (const k of Object.keys(L)) L[k] = Math.max(0, Math.round(+x[k] || 0));
+  const L = blankLine(); for (const k of Object.keys(L)) L[k] = k === "pm" ? Math.round(+x[k] || 0) : Math.max(0, Math.round(+x[k] || 0));
   if (!L.or && !L.dr && L.reb) L.dr = L.reb; L.reb = L.or + L.dr;
   L.fga = Math.max(L.fga, L.fgm); L.tpa = Math.max(L.tpa, L.tpm); L.fta = Math.max(L.fta, L.ftm); L.fgm = Math.max(L.fgm, L.tpm); L.fga = Math.max(L.fga, L.tpa);
   const made = 2 * (L.fgm - L.tpm) + 3 * L.tpm + L.ftm; if (made || L.fgm || L.ftm) L.pts = made;
@@ -242,7 +242,8 @@ export function parseBoxPaste(text, roster) {
   return { lines, miss };
 }
 export const lineEmpty = (L) => !Object.values(L).some((v) => v);
-export const blankLine = () => ({ pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, or: 0, dr: 0, reb: 0, as: 0, st: 0, bk: 0, to: 0, pf: 0, tf: 0 });
+// min, pm (+/-), defl (deflections) and chg (charges taken) come from Hudl imports; live scoring leaves them 0.
+export const blankLine = () => ({ pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, or: 0, dr: 0, reb: 0, as: 0, st: 0, bk: 0, to: 0, pf: 0, tf: 0, min: 0, pm: 0, defl: 0, chg: 0 });
 function addTo(L, e) {
   switch (e.k) {
     case "2": L.fgm++; L.fga++; L.pts += 2; break; case "3": L.fgm++; L.fga++; L.tpm++; L.tpa++; L.pts += 3; break;

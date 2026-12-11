@@ -42,13 +42,19 @@ import { $, QS, urlProg, toast, HEAD } from "/pt/hoops/ui.js";
 const p = urlProg();
 $("hd").innerHTML = HEAD("Season stats · " + PROGS[p].short, p, "", "stats");
 let P = null, GAMES = [], S = null, mode = "avg", sortK = "pts", lvl = "Varsity";
-const COLS = [["gp", "GP"], ["pts", "PTS"], ["reb", "REB"], ["or", "OREB"], ["as", "AST"], ["st", "STL"], ["bk", "BLK"], ["to", "TO"], ["pf", "PF"], ["fg", "FG%"], ["tp", "3P%"], ["tpm", "3PM"], ["ft", "FT%"]];
-const val = (x, k) => k === "fg" ? (x.fga ? x.fgm / x.fga : -1) : k === "tp" ? (x.tpa ? x.tpm / x.tpa : -1) : k === "ft" ? (x.fta ? x.ftm / x.fta : -1) : k === "gp" ? x.gp : mode === "avg" && x.gp ? x[k] / x.gp : x[k];
-const show = (x, k) => k === "fg" ? pct(x.fgm, x.fga) : k === "tp" ? pct(x.tpm, x.tpa) : k === "ft" ? pct(x.ftm, x.fta) : k === "gp" ? x.gp : mode === "avg" ? per(x, k) : x[k];
+const BASE = [["gp", "GP"], ["pts", "PTS"], ["reb", "REB"], ["or", "OREB"], ["as", "AST"], ["st", "STL"], ["bk", "BLK"], ["to", "TO"], ["pf", "PF"], ["fg", "FG%"], ["efg", "eFG%"], ["tp", "3P%"], ["tpm", "3PM"], ["ft", "FT%"]];
+// Hudl imports add these; they only show once any game has them
+const EXTRA = [["min", "MIN"], ["pm", "+/-"], ["defl", "DEFL"], ["chg", "CHG"], ["ato", "A/TO"]];
+let COLS = BASE;
+const val = (x, k) => k === "efg" ? (x.fga ? (x.fgm + 0.5 * x.tpm) / x.fga : -1) : k === "ato" ? (x.to ? x.as / x.to : x.as ? 99 : -1) : k === "fg" ? (x.fga ? x.fgm / x.fga : -1) : k === "tp" ? (x.tpa ? x.tpm / x.tpa : -1) : k === "ft" ? (x.fta ? x.ftm / x.fta : -1) : k === "gp" ? x.gp : mode === "avg" && x.gp ? x[k] / x.gp : x[k];
+const show = (x, k) => k === "efg" ? pct(x.fgm + 0.5 * x.tpm, x.fga) : k === "ato" ? (x.to ? (x.as / x.to).toFixed(1) : x.as ? "—" : "—") : k === "pm" ? (mode === "avg" && x.gp ? sign(x.pm / x.gp, 1) : sign(x.pm, 0)) : k === "fg" ? pct(x.fgm, x.fga) : k === "tp" ? pct(x.tpm, x.tpa) : k === "ft" ? pct(x.ftm, x.fta) : k === "gp" ? x.gp : mode === "avg" ? per(x, k) : x[k];
 
+const sign = (v, d) => (v > 0 ? "+" : "") + (+v).toFixed(d);
 function build() {
   const games = GAMES.filter((g) => (g.level || "Varsity") === lvl);
   S = seasonStats(P, games);
+  const has = (k) => S.players.some((x) => x[k]);
+  COLS = [...BASE, ...EXTRA.filter(([k]) => k === "ato" || has(k))];
   const g = S.gp || 1;
   $("kp").innerHTML = `<div><b>${S.W}-${S.L}</b><span>Record</span></div><div><b>${(S.pf / g).toFixed(1)}</b><span>Points per game</span></div><div><b>${(S.pa / g).toFixed(1)}</b><span>Allowed per game</span></div><div><b>${pct(S.team.fgm, S.team.fga)}</b><span>Field goal %</span></div><div><b>${pct(S.team.tpm, S.team.tpa)}</b><span>3-point %</span></div><div><b>${(S.team.reb / g).toFixed(1)}</b><span>Rebounds per game</span></div>`;
   paintPlayers(); paintGames(games); paintTeam();
@@ -75,11 +81,11 @@ function paintTeam() {
 }
 function playerLog(id) {
   const x = S.players.find((y) => y.pl.id === id); if (!x) return;
-  const d = $("dlg");
+  const d = $("dlg"), hx = x.log.some((g) => g.L.min || g.L.pm || g.L.defl);
   d.innerHTML = `<div class="row"><div class="H" style="font-size:26px;flex:1">#${esc(x.pl.n)} ${esc(playerName(x.pl))}</div><button class="ghost" id="x">Close</button></div>
     <p class="sub">${esc([x.pl.pos, x.pl.yr, x.pl.ht].filter(Boolean).join(" · "))} · ${x.gp} games · ${per(x, "pts")} ppg · ${per(x, "reb")} rpg · ${per(x, "as")} apg</p>
-    <div class="scroll"><table class="t"><tr><th>Date</th><th>Opponent</th><th>Result</th><th class="n">PTS</th><th class="n">FG</th><th class="n">3PT</th><th class="n">FT</th><th class="n">REB</th><th class="n">AST</th><th class="n">STL</th><th class="n">PF</th></tr>
-    ${x.log.map((g) => `<tr><td>${esc(g.date)}</td><td>${esc(g.opp)}</td><td>${esc(g.res)}</td><td class="n"><b>${g.L.pts}</b></td><td class="n">${g.L.fgm}-${g.L.fga}</td><td class="n">${g.L.tpm}-${g.L.tpa}</td><td class="n">${g.L.ftm}-${g.L.fta}</td><td class="n">${g.L.reb}</td><td class="n">${g.L.as}</td><td class="n">${g.L.st}</td><td class="n">${g.L.pf}</td></tr>`).join("")}</table></div>`;
+    <div class="scroll"><table class="t"><tr><th>Date</th><th>Opponent</th><th>Result</th><th class="n">PTS</th><th class="n">FG</th><th class="n">3PT</th><th class="n">FT</th><th class="n">REB</th><th class="n">AST</th><th class="n">STL</th><th class="n">PF</th>${hx ? '<th class="n">MIN</th><th class="n">+/-</th><th class="n">DEFL</th>' : ""}</tr>
+    ${x.log.map((g) => `<tr><td>${esc(g.date)}</td><td>${esc(g.opp)}</td><td>${esc(g.res)}</td><td class="n"><b>${g.L.pts}</b></td><td class="n">${g.L.fgm}-${g.L.fga}</td><td class="n">${g.L.tpm}-${g.L.tpa}</td><td class="n">${g.L.ftm}-${g.L.fta}</td><td class="n">${g.L.reb}</td><td class="n">${g.L.as}</td><td class="n">${g.L.st}</td><td class="n">${g.L.pf}</td>${hx ? `<td class="n">${g.L.min || ""}</td><td class="n">${g.L.min || g.L.pm ? sign(g.L.pm, 0) : ""}</td><td class="n">${g.L.defl || ""}</td>` : ""}</tr>`).join("")}</table></div>`;
   d.showModal(); $("x").onclick = () => d.close();
 }
 function boxView(id) {

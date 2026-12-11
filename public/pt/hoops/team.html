@@ -64,8 +64,8 @@
         <label class="f" style="flex:1 1 160px">Event (optional)<input id="gTitle" placeholder="e.g. Ozark Holiday Classic"></label>
         <button id="gAdd" class="red" style="align-self:flex-end">Add game</button>
       </div><datalist id="oppList"></datalist></div>
-    <div class="card row" style="align-items:center"><div style="flex:1"><b>Game scored somewhere else?</b><div class="muted" style="font-size:13px">Bring in a Press Row export (CSV or text box score): both teams' stats, quarter scores and the scoring order. Or use 📝 Enter stats on a game to type or paste a box score.</div></div>
-      <label class="btn" style="cursor:pointer">⬆ Import Press Row file<input type="file" id="prFile" accept=".csv,.txt,text/csv,text/plain" style="display:none"></label><button class="ghost" id="prPaste">Paste it</button></div>
+    <div class="card row" style="align-items:center"><div style="flex:1"><b>Game scored somewhere else?</b><div class="muted" style="font-size:13px">Bring in a <b>Hudl</b> box score (the PDF Box Score Report is best: both teams, quarters, +/-, minutes, deflections) or its CSV/TXT export, or a Press Row export (CSV or text box score). You can pick several files from the same game at once. Or use 📝 Enter stats on a game to type or paste a box score.</div></div>
+      <label class="btn" style="cursor:pointer">⬆ Import Hudl / Press Row<input type="file" id="prFile" multiple accept=".csv,.txt,.pdf,text/csv,text/plain,application/pdf" style="display:none"></label><button class="ghost" id="prPaste">Paste it</button></div>
     <div class="card row" style="align-items:center"><div style="flex:1"><b>Fill the schedule from MSHSAA</b><div class="muted" style="font-size:13px">Adds this season's varsity games, and gives opponents their MSHSAA logo and a team color from it. Rosters still come from ⬆ Upload or 📷 Scan.</div></div><button id="msImp">⬇ Import from MSHSAA</button></div>
     <div class="card" id="gList" style="padding:0"></div>
   </section>
@@ -320,7 +320,24 @@ async function boxEntry(x) {
 }
 
 // ---- Press Row import ----
-$("prFile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) prImport(await f.text(), f.name); };
+$("prFile").onchange = async (e) => {
+  const fs = [...e.target.files]; e.target.value = ""; if (!fs.length) return;
+  const M = await import("/pt/hoops/primport.js");
+  try {
+    const files = [];
+    for (const f of fs) files.push(/\.pdf$/i.test(f.name) || f.type === "application/pdf" ? { name: f.name, pdf: await pdfItems(f) } : { name: f.name, text: await f.text() });
+    const hudl = files.some((f) => f.pdf || M.hudlKind(f.text));
+    prImportR(hudl ? M.parseHudl(files) : M.parsePressRow(files[0].text, files[0].name));
+  } catch (err) { alert(err.message || err); }
+};
+// Text runs with positions from a PDF, page by page (pdf.js from the CDN, loaded only when needed).
+async function pdfItems(file) {
+  const V = "4.10.38", lib = await import(`https://cdn.jsdelivr.net/npm/pdfjs-dist@${V}/build/pdf.min.mjs`);
+  lib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${V}/build/pdf.worker.min.mjs`;
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, pages = [];
+  for (let i = 1; i <= doc.numPages; i++) { const tc = await (await doc.getPage(i)).getTextContent(); pages.push(tc.items.filter((x) => x.str && x.str.trim()).map((x) => ({ s: x.str.trim(), x: x.transform[4], y: x.transform[5], w: x.width }))); }
+  return pages;
+}
 $("prPaste").onclick = () => {
   const d = $("dlg");
   d.innerHTML = `<div class="H" style="font-size:24px">Paste a Press Row box score</div><p class="sub">Open the CSV or the text box score, select all, copy, and paste it here.</p>
@@ -331,15 +348,25 @@ $("prPaste").onclick = () => {
 async function prImport(text, name) {
   const M = await import("/pt/hoops/primport.js");
   let R; try { R = M.parsePressRow(text, name); } catch (err) { return alert(err.message); }
+  prImportR(R);
+}
+async function prImportR(R) {
+  const M = await import("/pt/hoops/primport.js");
   if (!R.date) R.date = prompt("What date was this game? (YYYY-MM-DD)", new Date().toISOString().slice(0, 10)) || "";
-  let usIdx = M.ourIndex(R, P); if (usIdx < 0) usIdx = 1;
+  let usIdx = R.us != null ? R.us : M.ourIndex(R, P); if (usIdx < 0) usIdx = 1;
+  if (R.needThem) { // Hudl's CSV/TXT only have our side
+    const t = R.teams[1 - usIdx];
+    t.name = prompt("Opponent's name?", t.name) || t.name;
+    t.score = +(prompt(`${t.name}'s final score? (Add the Hudl PDF report next time to get it, plus their box score.)`, "") || 0);
+    R.needThem = false;
+  }
   const d = $("dlg");
   const draw = async () => {
     const plan = await M.planImport(p, R, usIdx), them = R.teams[1 - usIdx], us = R.teams[usIdx];
-    const live = plan.existing && (plan.existing.ev || []).length && plan.existing.src !== "pressrow";
-    d.innerHTML = `<div class="H" style="font-size:24px">Import from Press Row</div>
+    const live = plan.existing && (plan.existing.ev || []).length && !["pressrow", "hudl"].includes(plan.existing.src);
+    d.innerHTML = `<div class="H" style="font-size:24px">Import from ${R.src === "hudl" ? "Hudl" : "Press Row"}</div>
       <div class="card" style="margin:10px 0"><b style="font-size:18px">${esc(R.teams[0].name)} ${R.teams[0].score} · ${esc(R.teams[1].name)} ${R.teams[1].score}</b>
-        <div class="muted">${esc(R.date || "no date")} · ${R.teams[1].name ? esc(R.teams[1].name) + " at home" : ""} · ${R.plays.length} scoring plays</div></div>
+        <div class="muted">${esc(R.date || "no date")} · ${R.teams[1].name ? esc(R.teams[1].name) + " at home" : ""}${R.src === "hudl" ? (R.teams[0].q ? " · quarter scores" : "") + " · +/-, minutes, deflections, charges" : " · " + R.plays.length + " scoring plays"}</div></div>
       <div class="row"><span class="muted">Our team:</span>${R.teams.map((t, i) => `<label style="margin-right:12px"><input type="radio" name="prUs" value="${i}" ${i === usIdx ? "checked" : ""}> ${esc(t.name)}</label>`).join("")}</div>
       <ul style="margin:10px 0 0 18px;padding:0;line-height:1.6">
         <li>${plan.entry ? `Fills in the <b>${esc(plan.entry.opp)}</b> game on ${esc(plan.entry.date)} from your schedule.` : `Adds a new game: ${usIdx === 1 ? "vs" : "at"} <b>${esc(them.name)}</b>, ${esc(R.date)}.`}</li>

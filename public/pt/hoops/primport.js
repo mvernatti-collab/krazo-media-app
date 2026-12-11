@@ -16,6 +16,7 @@ const splitCsv = (l) => { const out = []; let cur = "", q = false; for (const ch
 
 // → { date, teams: [away, home] each { name, score, q: [], players: [{ n, name, L }] }, plays: [{ q, team, name, pts }], notes }
 export function parsePressRow(text, fileName = "") {
+  const h = hudlKind(text); if (h) return parseHudl([{ name: fileName, text }]);
   text = String(text || "").replace(/\r/g, "");
   if (/^#\s*GAME SUMMARY/im.test(text) || /^#\s*PLAYER STATS/im.test(text)) return parseCsv(text, fileName);
   if (/INDIVIDUAL STATISTICS\s*--/i.test(text)) return parseTxt(text, fileName);
@@ -86,8 +87,9 @@ function matchRoster(roster, players) {
     const full = normName(fp.name);
     // same number and name (or last name), then the same full name; a number alone isn't enough
     let pl = ros.find((x) => String(x.n) === String(fp.n) && (normName(x.f + x.l) === full || (normName(x.l) && full.endsWith(normName(x.l)))))
-      || ros.find((x) => normName(x.f + x.l) === full);
-    if (!pl) { const nm = splitName(fp.name); pl = { id: uid(6), n: fp.n, f: nm.f, l: nm.l, pos: "", yr: "", ht: "", bio: "" }; ros.push(pl); added.push(pl); }
+      || ros.find((x) => normName(x.f + x.l) === full)
+      || (!full ? ros.find((x) => String(x.n) === String(fp.n)) : null); // Hudl's TXT export has numbers only
+    if (!pl) { const nm = splitName(fp.name || "#" + fp.n); pl = { id: uid(6), n: fp.n, f: nm.f, l: nm.l, pos: "", yr: "", ht: "", bio: "" }; ros.push(pl); added.push(pl); }
     map[fp.name] = pl.id; map["#" + fp.n] = pl.id;
   }
   return { ros: sortRoster(ros), map, added };
@@ -141,11 +143,110 @@ export async function saveImport(plan) {
   G.fin = { [side(usIdx)]: R.teams[usIdx].score, [side(1 - usIdx)]: R.teams[1 - usIdx].score };
   if (R.teams[0].q && R.teams[1].q) G.fq = { [side(0)]: R.teams[0].q, [side(1)]: R.teams[1].q };
   G.on = { h: [], a: [] }; G.q = Math.max(4, ...(R.teams[0].q ? [R.teams[0].q.length] : [4])); G.clock = { ms: 0, run: false, at: 0 };
-  G.status = "final"; G.src = "pressrow"; G.imported = { at: Date.now(), plays: G.ev.length, notes: R.notes || "" }; G.v = Date.now();
+  G.status = "final"; G.src = R.src || "pressrow"; G.imported = { at: Date.now(), plays: G.ev.length, notes: R.notes || "" }; G.v = Date.now();
   await write(DOCS.game(entry.id), pack(G));
   const us = G.fin[s], them = G.fin[o];
   Object.assign(entry, { status: "final", box: true, us, them, res: us > them ? "W" : us < them ? "L" : "T" });
   if (P.live === entry.id) P.live = "";
   await saveProg(P);
   return { entry, G, playsKept: ok };
+}
+
+
+// ---------------- Hudl Assist ----------------
+// Three exports, any one of which is enough:
+//  • the PDF "Box Score Report" (both teams, quarter scores, date, final): best
+//  • the CSV "<us> @ <them> — All Athletes — Averages" (our players by name, one game)
+//  • the TXT jersey stat file (our players by number only; names come from the roster)
+// files: [{ name, text } | { name, pdf: pages-of-text-items }]
+export function hudlKind(text) {
+  const t = String(text || "");
+  if (/All Athletes\s*[—-]/i.test(t.split("\n")[0] || "") || /^#,Athletes,GP/m.test(t)) return "csv";
+  if (/^Jersey\|Points\|TwoPointsMade/m.test(t)) return "txt";
+  return "";
+}
+const hl = (o) => boxLine({ fgm: o.fgm, fga: o.fga, tpm: o.tpm, tpa: o.tpa, ftm: o.ftm, fta: o.fta, or: o.or, dr: o.dr, reb: o.reb, as: o.as, st: o.st, bk: o.bk, to: o.to, pf: o.pf, min: o.min, pm: o.pm, defl: o.defl, chg: o.chg });
+const pmNum = (v) => { const m = String(v || "").replace(/\s+/g, "").match(/^([+-]?)(\d+(?:\.\d+)?)/); return m ? (m[1] === "-" ? -1 : 1) * Math.round(+m[2]) : 0; };
+const fr = (v) => { const m = String(v || "").match(/(\d+)\s*\/\s*(\d+)/); return m ? [+m[1], +m[2]] : [0, 0]; };
+const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+export function parseHudl(files) {
+  const pdf = files.find((f) => f.pdf), csvF = files.find((f) => f.text && hudlKind(f.text) === "csv"), txtF = files.find((f) => f.text && hudlKind(f.text) === "txt");
+  let R = null;
+  if (pdf) R = hudlFromPdf(pdf.pdf);
+  if (!R && csvF) R = hudlFromCsv(csvF.text, csvF.name);
+  if (!R && txtF) R = hudlFromTxt(txtF.text, txtF.name);
+  if (!R) throw new Error("This doesn't look like a Hudl box score (PDF report, CSV or TXT export).");
+  // fill any gaps from the other files
+  if (!R.date) { const d = files.map((f) => isoDate(f.name)).find(Boolean); if (d) R.date = d; }
+  if (csvF && R.from !== "csv") { const C = hudlFromCsv(csvF.text, csvF.name); if (C && !(R.teams[R.us].players || []).length) R.teams[R.us].players = C.teams[C.us].players; }
+  R.src = "hudl";
+  return R;
+}
+// PDF: pages of { s, x, y, w } text items. Columns are matched by right edge, because Hudl draws
+// zeros and other numbers as separate text runs.
+export function hudlFromPdf(pages) {
+  const rowsOf = (items) => { const R = []; for (const i of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) { const r = R.find((r) => Math.abs(r.y - i.y) <= 3); if (r) r.push(i); else { const n = [i]; n.y = i.y; R.push(n); } } for (const r of R) r.sort((a, b) => a.x - b.x); return R; };
+  const text = pages.map((p) => rowsOf(p).map((r) => r.map((i) => i.s).join(" ")).join("\n")).join("\n");
+  const t = text.match(/^(.+?)\s+(@|vs\.?)\s+(.+?)\s+-\s+([A-Z][a-z]{2})[a-z]*\.?\s+(\d{1,2}),\s+(\d{4})\s+-\s+([WLT])\s+(\d+)\s*-\s*(\d+)/m);
+  if (!t) return null;
+  const q = [...text.matchAll(/^([A-Z][A-Z0-9]{1,5})\s+((?:\d+\s+){3,})(\d+)\s*$/gm)].map((m) => ({ abbr: m[1], q: m[2].trim().split(/\s+/).map(Number), final: +m[3] }));
+  const teamsP = [];
+  for (const p of pages) {
+    let team = null, H = null;
+    for (const r of rowsOf(p)) {
+      const line = r.map((i) => i.s).join(" ");
+      const tt = line.match(/^(.+?)['’]s Player Stats$/); if (tt) { team = { name: tt[1].trim(), players: [] }; teamsP.push(team); H = null; continue; }
+      if (r[0] && r[0].s === "Name" && r.some((i) => i.s === "Pts")) { H = r.slice(1).map((i) => ({ k: i.s, re: i.x + i.w })); continue; }
+      const pm = r[0] && r[0].s.match(/^#(\d+)\s+(.+)$/);
+      if (team && H && pm) {
+        const c = {};
+        for (const i of r.slice(1)) { let best = null, d = 1e9; for (const h of H) { const dd = Math.abs(i.x + i.w - h.re); if (dd < d) { d = dd; best = h; } } if (best && d < 12) c[best.k] = ((c[best.k] ? c[best.k] + " " : "") + i.s).trim(); }
+        const [fgm, fga] = fr(c.FG), [tpm, tpa] = fr(c["3FG"]), [ftm, fta] = fr(c.FT);
+        const name = /^unknown athlete$/i.test(pm[2].trim()) ? "" : pm[2].trim();
+        team.players.push({ n: pm[1], name: name || "#" + pm[1], L: hl({ fgm, fga, tpm, tpa, ftm, fta, or: num(c.OREB), dr: num(c.DREB), as: num(c.AST), st: num(c.STL), bk: num(c.BLK), to: num(c.TO), pf: num(c.FOUL), min: num(c.MINS), pm: pmNum(c["+/-"]), defl: num(c.DEFL), chg: num(c.CHG) }) });
+      }
+    }
+  }
+  const usScore = +t[8], themScore = +t[9], at = t[2] === "@";
+  // our team block is the one with the score line's first abbreviation, or simply the first block
+  const usT = teamsP[0] || { name: t[1].trim(), players: [] }, thT = teamsP[1] || { name: t[3].trim(), players: [] };
+  const qUs = q.find((x) => x.abbr === t[1].trim()) || q[0], qTh = q.find((x) => x !== qUs) || q[1];
+  const us = { name: usT.name, score: usScore, q: qUs ? qUs.q : undefined, players: usT.players };
+  const them = { name: thT.name, score: themScore, q: qTh ? qTh.q : undefined, players: thT.players };
+  const date = `${t[6]}-${String(MON[t[4].toLowerCase()] || 1).padStart(2, "0")}-${t[5].padStart(2, "0")}`;
+  return { date, teams: at ? [us, them] : [them, us], us: at ? 0 : 1, plays: [], notes: "", from: "pdf" };
+}
+// CSV "OHS @ Harrison — All Athletes — Averages": one game's lines by name (GP 1)
+export function hudlFromCsv(text, fileName = "") {
+  const lines = String(text).replace(/\r/g, "").split("\n").filter((l) => l.trim());
+  const title = lines[0] || "", tm = title.match(/^(.+?)\s+(@|vs\.?)\s+(.+?)\s+[—-]/);
+  const hi = lines.findIndex((l) => /^#,Athletes,/i.test(l)); if (hi < 0) return null;
+  const H = splitCsv(lines[hi]), col = (k) => H.indexOf(k);
+  const players = [];
+  for (const l of lines.slice(hi + 1)) {
+    const c = splitCsv(l), g = (k) => c[col(k)];
+    if (!/^\d+$/.test(c[0] || "")) continue;
+    if (num(g("GP")) > 1) throw new Error("This Hudl CSV covers more than one game. Export it for a single game.");
+    const p2 = num(g("2FGM")), a2 = num(g("2FGA")), p3 = num(g("3FGM")), a3 = num(g("3FGA"));
+    players.push({ n: c[0], name: c[1], L: hl({ fgm: p2 + p3, fga: a2 + a3, tpm: p3, tpa: a3, ftm: num(g("FTM")), fta: num(g("FTA")), or: num(g("OREB")), dr: num(g("DREB")), as: num(g("AST")), st: num(g("STL")), bk: num(g("BLK")), to: num(g("TO")), pf: num(g("FOUL")), min: num(g("MINS")), pm: pmNum(g("+/-")), defl: num(g("DEFL")), chg: num(g("CHG")) }) });
+  }
+  const at = tm ? tm[2] === "@" : true, us = { name: tm ? tm[1].trim() : "Us", score: players.reduce((a, p) => a + p.L.pts, 0), players }, them = { name: tm ? tm[3].trim() : "Opponent", score: 0, players: [] };
+  return { date: isoDate(fileName), teams: at ? [us, them] : [them, us], us: at ? 0 : 1, plays: [], notes: "", from: "csv", needThem: true };
+}
+// TXT: "Jersey|Points|TwoPointsMade|…", our players by jersey only. File name "<Us>-vs-<Them>.txt".
+export function hudlFromTxt(text, fileName = "") {
+  const lines = String(text).replace(/\r/g, "").split("\n").filter((l) => l.trim());
+  const hi = lines.findIndex((l) => /^Jersey\|/i.test(l)); if (hi < 0) return null;
+  const H = lines[hi].split("|"), players = [];
+  for (const l of lines.slice(hi + 1)) {
+    const c = l.split("|"), g = (k) => num(c[H.indexOf(k)]); if (!/^\d+$/.test(c[0] || "")) continue;
+    const p2 = g("TwoPointsMade"), a2 = g("TwoPointAttempts"), p3 = g("ThreePointsMade"), a3 = g("ThreePointAttempts");
+    players.push({ n: c[0], name: "", L: hl({ fgm: p2 + p3, fga: a2 + a3, tpm: p3, tpa: a3, ftm: g("FreeThrowsMade"), fta: g("FreeThrowAttempts"), or: g("OffensiveRebounds"), dr: g("DefensiveRebounds"), as: g("Assists"), st: g("Steals"), bk: g("BlockedShots"), to: g("Turnovers"), pf: g("PersonalFouls"), defl: g("Deflections"), chg: g("Charges") }) });
+  }
+  const base = String(fileName).replace(/\.[^.]+$/, ""), vm = base.match(/^(.+?)-(vs|at)-(.+)$/i);
+  const spaced = (s) => s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]+/g, " ").trim();
+  const at = vm ? /at/i.test(vm[2]) : false;
+  const us = { name: vm ? spaced(vm[1]) : "Us", score: players.reduce((a, p) => a + p.L.pts, 0), players }, them = { name: vm ? spaced(vm[3]) : "Opponent", score: 0, players: [] };
+  return { date: isoDate(fileName), teams: at ? [us, them] : [them, us], us: at ? 0 : 1, plays: [], notes: "", from: "txt", needThem: true, byNumber: true };
 }
