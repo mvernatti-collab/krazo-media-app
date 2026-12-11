@@ -31,7 +31,8 @@ export function buildStats(duals) {
     for (const s of ["h", "a"]) {
       const name = (s === "h" ? b.hn : b.an) || "";
       if (!name) continue; // open weight
-      const team = (s === "h" ? r.home : r.away).name, o = s === "h" ? "a" : "h";
+      const tname = (x) => (x === "h" ? b.ht || r.home.name : b.ot || r.away.name);
+      const team = tname(s), o = s === "h" ? "a" : "h";
       const k = rkey(team, name);
       if (!map.has(k)) map.set(k, { name, team, wts: {}, W: 0, L: 0, FALL: 0, TF: 0, MD: 0, DEC: 0, FOR: 0, TD: 0, E: 0, R: 0, NF: 0, NFp: 0, pf: 0, pa: 0, stall: 0, pen: 0, tp: 0, m: [] });
       const st = map.get(k), won = b.w === s;
@@ -46,7 +47,7 @@ export function buildStats(duals) {
         else if (e.k === "STALL" && e.s === s) st.stall++;
         else if ((e.k === "PEN" || e.k === "CAUT") && e.s === s) st.pen++;
       }
-      st.m.push({ dual: r.id, bi, side: s, date: r.date, opp: (s === "h" ? b.an : b.hn) || "Open", oppTeam: (s === "h" ? r.away : r.home).name, wt: b.wt, won, type: b.type, score: b.score, time: b.time });
+      st.m.push({ dual: r.id, bi, side: s, date: r.date, opp: (s === "h" ? b.an : b.hn) || "Open", oppTeam: tname(o), wt: b.wt, won, type: b.type, score: b.score, time: b.time, ...(b.round ? { round: b.round } : {}), ...(r.kind === "tourney" ? { event: r.title || "" } : {}) });
     }
   });
   for (const x of map.values()) { x.wt = Object.entries(x.wts).sort((a, b) => b[1] - a[1])[0][0]; x.rec = `${x.W}-${x.L}`; }

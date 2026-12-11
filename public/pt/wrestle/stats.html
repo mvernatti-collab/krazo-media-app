@@ -65,7 +65,7 @@ td.bdc{padding:0 !important;white-space:normal;text-align:left}
   <label>Program <select id="fProg"></select></label>
   <label>Team <select id="fTeam"><option value="">All teams</option></select></label>
   <input id="fQ" placeholder="Search wrestler" size="16">
-  <label class="btn" style="cursor:pointer;background:#ED1C24;border:1px solid #ED1C24;border-radius:10px;padding:8px 12px">⬆ Import Trackwrestling dual sheet<input type="file" id="twFile" accept=".pdf,application/pdf" multiple style="display:none"></label>
+  <label class="btn" style="cursor:pointer;background:#ED1C24;border:1px solid #ED1C24;border-radius:10px;padding:8px 12px">⬆ Import Trackwrestling PDFs<input type="file" id="twFile" accept=".pdf,application/pdf" multiple style="display:none"></label>
   <button id="csv">Download CSV</button>
   <button id="reload">Refresh</button>
 </header>
@@ -82,7 +82,7 @@ td.bdc{padding:0 !important;white-space:normal;text-align:left}
 import { RESULTS, PERIODS, periodById, derive, fmtClock, other, pack, unpack } from "/pt/wrestle/core.js";
 import { loadDuals, buildStats, PROGRAMS, progOf, progLabel } from "/pt/wrestle/records.js";
 import { read, write } from "/pt/pt-sync.js";
-import { parseDualSheet } from "/pt/wrestle/twsheet.js";
+import { parseDualSheet, parseEventMatches, resultOf, placeOf } from "/pt/wrestle/twsheet.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let ALL = [], DUALS = [], ROWS = [], sortKey = "W", sortDir = -1;
@@ -136,7 +136,7 @@ function draw() {
   $("kpi").innerHTML = (t ? `<div><b>${dw}-${dl}</b><span>${esc(t)} dual record</span></div>` : `<div><b>${ds.length}</b><span>Duals</span></div>`) +
     `<div><b>${sum("W")}-${sum("L")}</b><span>Bout record</span></div><div><b>${sum("FALL")}</b><span>Pins</span></div><div><b>${sum("TD")}</b><span>Takedowns</span></div><div><b>${sum("NF")}</b><span>Near falls</span></div>`;
   $("dTbl").innerHTML = `<tr><th class="l">Date</th><th class="l">Dual</th><th>Score</th><th>Bouts</th></tr>` + ds.map((d) =>
-    `<tr class="click" data-dual="${d.id}"><td class="l">${esc(d.date)}</td><td class="l">${esc(d.home.name)} vs ${esc(d.away.name)}</td><td>${d.team.h}–${d.team.a}</td><td>${(d.bouts || []).length}</td></tr>`).join("") || `<tr><td class="l">No duals saved yet.</td></tr>`;
+    `<tr class="click" data-dual="${d.id}"><td class="l">${esc(d.date)}</td><td class="l">${d.kind === "tourney" ? "🏆 " + esc(d.title || d.away.name) : esc(d.home.name) + " vs " + esc(d.away.name)}</td><td>${d.kind === "tourney" ? (() => { const w = d.bouts.filter((b) => b.w === "h").length, l = d.bouts.filter((b) => b.w === "a").length; return w + "-" + l; })() : d.team.h + "–" + d.team.a}</td><td>${(d.bouts || []).length}</td></tr>`).join("") || `<tr><td class="l">No duals saved yet.</td></tr>`;
 }
 $("wTbl").addEventListener("click", (e) => {
   const th = e.target.closest("th"); if (th) { const k = th.dataset.k; if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = ["name", "team", "wt"].includes(k) ? 1 : -1; } return draw(); }
@@ -160,7 +160,7 @@ function breakdown(r, m) {
   const d = DUALS.find((x) => x.id === m.dual), b = d && ((m.bi != null && d.bouts[m.bi]) || (d.bouts || []).find((x) => x.wt === m.wt));
   if (!b || !RESULTS[b.type]) return `<div class="bd">This match's details weren't saved.</div>`;
   const me = m.side || (b.hn === r.name ? "h" : "a"), op = other(me);
-  const nameOf = (s) => (s === me ? r.name : m.opp), teamOf = (s) => (s === "h" ? d.home : d.away).name;
+  const nameOf = (s) => (s === me ? r.name : m.opp), teamOf = (s) => (s === "h" ? b.ht || d.home.name : b.ot || d.away.name);
   const res = `${m.won ? "Won" : "Lost"} · ${RESULTS[b.type].label}${b.type === "FALL" ? " at " + esc(b.time) : b.score ? " " + esc(b.score) : ""}`;
   const head = `<div class="hd"><b class="${m.won ? "me" : "op"}">${res}</b><span>${esc(r.name)} (${esc(teamOf(me))}) vs ${esc(m.opp)} (${esc(teamOf(op))}) · ${esc(m.wt)} lbs · ${esc(d.date)}</span></div>`;
   if (b.type === "FOR" || !(b.ev || []).length) return `<div class="bd">${head}<div style="color:var(--mute)">${b.type === "FOR" ? "Forfeit, so no match was wrestled." : "No scoring actions were recorded for this match."}</div></div>`;
@@ -192,8 +192,8 @@ $("dTbl").addEventListener("click", (e) => {
   const d = DUALS.find((x) => x.id === tr.dataset.dual);
   $("box").style.display = "block";
   $("box").innerHTML = `<div class="lbl" style="display:flex;align-items:center;gap:10px">${esc(d.date)} · ${esc(d.home.name)} ${d.team.h} – ${d.team.a} ${esc(d.away.name)} · ${esc(progLabel(progOf(d)))}<span class="sp"></span><button id="edDual" style="text-transform:none;letter-spacing:0">✎ Fix results</button></div><table><tr><th class="l">Wt</th><th class="l">${esc(d.home.name)}</th><th class="l">${esc(d.away.name)}</th><th class="l">Result</th><th>Team pts</th></tr>` +
-    (d.bouts || []).map((b) => `<tr><td class="l">${esc(b.wt)}</td><td class="l ${b.w === "h" ? "w" : ""}">${esc(b.hn || "Open")}</td><td class="l ${b.w === "a" ? "w" : ""}">${esc(b.an || "Open")}</td><td class="l">${RESULTS[b.type] ? RESULTS[b.type].label + (b.type === "FALL" ? " " + esc(b.time) : b.score ? " " + esc(b.score) : "") : "No result"}</td><td>${b.tp ? "+" + b.tp + " " + esc((b.w === "h" ? d.home : d.away).short) : ""}</td></tr>`).join("") + "</table>";
-  $("edDual").onclick = () => editDual(fromDual(d));
+    (d.bouts || []).map((b) => `<tr><td class="l">${esc(b.wt)}</td><td class="l ${b.w === "h" ? "w" : ""}">${esc(b.hn || "Open")}</td><td class="l ${b.w === "a" ? "w" : ""}">${esc(b.an || "Open")}${b.ot ? ` <span style="color:var(--mute)">${esc(b.ot)}</span>` : ""}${b.round ? ` <span style="color:var(--mute)">· ${esc(b.round)}</span>` : ""}</td><td class="l">${RESULTS[b.type] ? RESULTS[b.type].label + (b.type === "FALL" ? " " + esc(b.time) : b.score ? " " + esc(b.score) : "") : "No result"}</td><td>${b.tp ? "+" + b.tp + " " + esc((b.w === "h" ? d.home : d.away).short) : ""}</td></tr>`).join("") + "</table>";
+  $("edDual").onclick = () => (d.kind === "tourney" ? editTourney(tFromRecord(d)) : editDual(fromDual(d)));
   $("box").scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
 // ---------------- Trackwrestling dual sheet import + fixing results ----------------
@@ -302,16 +302,101 @@ async function pdfItems(file) {
   for (let i = 1; i <= doc.numPages; i++) { const tc = await (await doc.getPage(i)).getTextContent(); pages.push(tc.items.filter((x) => x.str && x.str.trim()).map((x) => ({ s: x.str.trim(), x: x.transform[4], y: x.transform[5], w: x.width }))); }
   return pages;
 }
+// One button for every Trackwrestling PDF: dual score sheets, a team's "Event Matches" from a
+// tournament, and the tournament's match sheet (moves). Event Matches + match sheet are merged.
 $("twFile").onchange = async (e) => {
   const fs = [...e.target.files]; e.target.value = "";
-  for (const f of fs) {
-    let R; try { R = parseDualSheet(await pdfItems(f)); } catch (err) { alert(f.name + ": " + (err.message || err)); continue; }
-    if (!R.bouts.length) { alert(f.name + " doesn't look like a Trackwrestling dual score sheet."); continue; }
-    const M = fromSheet(R);
+  const got = [];
+  for (const f of fs) { try { got.push({ f, pages: await pdfItems(f) }); } catch (err) { alert(f.name + ": " + (err.message || err)); } }
+  const textOf = (p) => p.flat().map((i) => i.s).join(" ");
+  const events = got.filter((g) => /received a bye|\)\s+over\s/.test(textOf(g.pages)) && /lbs\./.test(textOf(g.pages)));
+  const sheets = got.filter((g) => !events.includes(g)).map((g) => ({ ...g, R: parseDualSheet(g.pages), result: g.pages.flat().some((i) => i.s === "Result") }));
+  const duals = sheets.filter((x) => x.result && x.R.bouts.length), moveSheets = sheets.filter((x) => !x.result && x.R.bouts.length);
+  for (const g of events) {
+    const E = parseEventMatches(g.pages); if (!E.matches.length) { alert(g.f.name + ": no matches found"); continue; }
+    const M = tFromEvent(E, moveSheets.shift());
+    const pg = $("fProg").value; if (pg) { M.division = pg.split("|")[0]; M.level = pg.split("|")[1]; }
+    await new Promise((done) => { editTourney(M); $("ed").addEventListener("close", done, { once: true }); });
+  }
+  if (!events.length && moveSheets.length) alert("That looks like a tournament match sheet (moves only, no results). Pick it together with the team's Event Matches PDF from the same tournament, and they'll be combined.");
+  for (const x of duals) {
+    const M = fromSheet(x.R);
     const pg = $("fProg").value; if (pg) M.division = pg.split("|")[0];
     await new Promise((done) => { editDual(M, `Import · ${M.us.name} vs ${M.them.name}`); $("ed").addEventListener("close", done, { once: true }); });
   }
+  if (!got.length || (!events.length && !duals.length && !moveSheets.length)) alert("Couldn't read that as a Trackwrestling dual sheet or tournament results.");
 };
+
+// ---------- tournaments ----------
+// Model: { id, title, date, division, level, us, bouts: [{ wt, round, us, them, ot, w: "us"|"them", type, score, time, ev }] }
+function tFromEvent(E, sheet) {
+  const us = E.team || "Ozark", isUs = (t) => String(t || "").toLowerCase() === us.toLowerCase();
+  const used = new Set(), sb = sheet ? sheet.R.bouts : [];
+  const nm = (x) => String(x || "").toLowerCase().replace(/[^a-z]/g, "");
+  const bouts = E.matches.filter((m) => !m.bye).map((m) => {
+    const weWon = isUs(m.t1), ours = weWon ? m.w1 : m.w2, them = weWon ? m.w2 : m.w1, ot = weWon ? m.t2 : m.t1, r = resultOf(m.res);
+    // moves: the match sheet row with the same weight and both names
+    let ev = [];
+    const k = sb.findIndex((b, i) => !used.has(i) && b.wt === m.wt && [nm(b.hn), nm(b.an)].sort().join() === [nm(m.w1), nm(m.w2)].sort().join());
+    if (k >= 0) { used.add(k); const b = sb[k], ourRow = nm(b.hn) === nm(ours) ? "h" : "a"; ev = b.ev.map((x) => ({ ...x, s: x.s === ourRow ? "us" : "them" })); }
+    return { wt: m.wt, round: m.round, us: ours, them, ot, w: weWon ? "us" : "them", type: r.type, score: r.score, time: r.time, ev };
+  });
+  return { id: "", title: E.event || "Tournament", date: ymdToday(), division: "boys", level: "V", us, bouts, moves: !!sheet };
+}
+function tFromRecord(d) {
+  return { id: d.id, orig: d, title: d.title || d.away.name, date: d.date, division: d.division || "boys", level: d.level || "V", us: d.home.name,
+    bouts: d.bouts.map((b) => ({ wt: b.wt, round: b.round || "", us: b.hn, them: b.an, ot: b.ot || "", w: b.w === "h" ? "us" : b.w === "a" ? "them" : "", type: b.type || "", score: b.score || "", time: b.time || "", ev: (b.ev || []).map((e) => ({ ...e, s: e.s === "h" ? "us" : "them" })) })) };
+}
+function editTourney(M) {
+  const d = $("ed");
+  const placeTxt = () => { const p = {}; for (const b of M.bouts) { const pl = placeOf(b.round, b.w === "us"); if (pl) p[b.us] = pl; } return Object.entries(p).sort((a, b) => a[1] - b[1]).map(([n, pl]) => `${esc(n)} ${pl}${["th", "st", "nd", "rd"][pl % 10 > 3 || [11, 12, 13].includes(pl % 100) ? 0 : pl % 10]}`).join(" · "); };
+  const row = (b, i) => `<tr data-i="${i}" class="${b.w ? "" : "nores"}">
+    <td><input data-f="wt" value="${esc(b.wt)}" size="3"></td><td><input data-f="round" value="${esc(b.round)}" size="12"></td>
+    <td><input data-f="us" value="${esc(b.us)}" size="15"></td><td><input data-f="them" value="${esc(b.them)}" size="15"></td><td><input data-f="ot" value="${esc(b.ot)}" size="12"></td>
+    <td><select data-f="w"><option value="">—</option><option value="us" ${b.w === "us" ? "selected" : ""}>Won</option><option value="them" ${b.w === "them" ? "selected" : ""}>Lost</option></select></td>
+    <td><select data-f="type"><option value="">—</option>${TYPES.map(([k, r]) => `<option value="${k}" ${b.type === k ? "selected" : ""}>${r.label}</option>`).join("")}</select></td>
+    <td><input data-f="score" value="${esc(b.score)}" size="5"></td><td><input data-f="time" value="${esc(b.time)}" size="4"></td>
+    <td style="color:var(--mute);font-size:12px">${b.ev.filter((e) => !["STALL", "CAUT", "ADJ"].includes(e.k)).length} moves</td><td><button data-del="${i}">✕</button></td></tr>`;
+  const paint = () => {
+    const w = M.bouts.filter((b) => b.w === "us").length, l = M.bouts.filter((b) => b.w === "them").length;
+    d.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><b class="H" style="font-size:24px">${M.id ? "Fix tournament" : "Import tournament"}</b><span class="sp"></span><button id="edX">Cancel</button><button id="edOk" style="background:#ED1C24;border-color:#ED1C24">Save</button></div>
+      <div class="fl">
+        <label>Tournament<input id="tTitle" value="${esc(M.title)}" size="30"></label>
+        <label>Date<input type="date" id="tDate" value="${esc(M.date)}"></label>
+        <label>Program<select id="tDiv"><option value="boys" ${M.division === "boys" ? "selected" : ""}>Boys</option><option value="girls" ${M.division === "girls" ? "selected" : ""}>Girls</option></select></label>
+        <label>Level<select id="tLvl"><option value="V" ${M.level === "V" ? "selected" : ""}>Varsity</option><option value="JV" ${M.level === "JV" ? "selected" : ""}>JV</option></select></label>
+        <div style="font-size:14px">${esc(M.us)} went <b>${w}-${l}</b> · ${M.bouts.length} matches${M.moves === false ? ' · <span style="color:#ffcf6b">no match sheet, so no move counts (add the tournament match sheet PDF to get them)</span>' : ""}<br><span style="color:var(--mute);font-size:12px">${placeTxt() || "No place matches"} · byes aren't counted</span></div>
+      </div>
+      <div style="overflow:auto;max-height:60vh"><table><tr><th>Wt</th><th>Round</th><th>${esc(M.us)}</th><th>Opponent</th><th>School</th><th>Result</th><th>Type</th><th>Score</th><th>Time</th><th></th><th></th></tr>${M.bouts.map(row).join("")}</table></div>
+      <div id="edErr" style="color:#ff9a9a;margin-top:8px"></div>`;
+    $("edX").onclick = () => d.close();
+    $("tTitle").onchange = (e) => (M.title = e.target.value.trim()); $("tDate").onchange = (e) => (M.date = e.target.value);
+    $("tDiv").onchange = (e) => (M.division = e.target.value); $("tLvl").onchange = (e) => (M.level = e.target.value);
+    d.querySelectorAll("tr[data-i]").forEach((tr) => { const b = M.bouts[+tr.dataset.i]; tr.querySelectorAll("[data-f]").forEach((el) => (el.onchange = () => { b[el.dataset.f] = el.value.trim(); if (["w", "round"].includes(el.dataset.f)) paint(); })); });
+    d.querySelectorAll("[data-del]").forEach((x) => (x.onclick = () => { M.bouts.splice(+x.dataset.del, 1); paint(); }));
+    $("edOk").onclick = async (e) => { e.target.disabled = true; try { await saveTourney(M); d.close(); await load(); } catch (err) { e.target.disabled = false; $("edErr").textContent = "Couldn't save: " + (err.message || err); } };
+  };
+  paint(); if (!d.open) d.showModal();
+}
+async function saveTourney(M) {
+  if (!M.date) throw new Error("Pick the date");
+  const usT = await teamObj(M.us, "#ED1C24");
+  const id = M.id || `tt-${M.date}-${slugify(M.title)}-${M.division}-${M.level.toLowerCase()}`;
+  const bouts = M.bouts.map((b) => {
+    const ev = b.ev.map((e) => ({ ...e, s: e.s === "us" ? "h" : "a" })), D = derive(ev), w = b.w === "us" ? "h" : b.w === "them" ? "a" : "";
+    let h = D.h, a = D.a; const m = String(b.score || "").match(/(\d+)\s*-\s*(\d+)/);
+    if (m && w) { if (w === "h") { h = +m[1]; a = +m[2]; } else { a = +m[1]; h = +m[2]; } }
+    const place = placeOf(b.round, w === "h");
+    return { wt: b.wt, round: b.round, w, type: w ? b.type : "", tp: 0, score: b.score, time: b.time, hn: b.us, an: b.them, ot: b.ot, h, a, ev, ...(place ? { place } : {}) };
+  });
+  const r = { ...(M.orig || {}), id, kind: "tourney", title: M.title, date: M.date, division: M.division, level: M.level, src: "trackwrestling", home: usT, away: { name: M.title, short: "TRN", color: "#3a3a44" }, team: { h: 0, a: 0 }, bouts, final: true, finalAt: Date.now(), v: Date.now() };
+  await write("wrestle-dual-" + id, pack(r));
+  let idx = null; try { idx = unpack(await read("wrestle-duals")); } catch {}
+  let list = ((idx && idx.list) || []).filter((x) => x && x.id && x.id !== id);
+  list.unshift({ id, date: r.date, home: r.home.name, away: r.title, hs: 0, as: 0, n: bouts.length, final: true, division: r.division, level: r.level, kind: "tourney" });
+  list.sort((x, y) => (y.date || "").localeCompare(x.date || ""));
+  await write("wrestle-duals", pack({ v: Date.now(), list }));
+}
 $("fTeam").onchange = draw; $("fQ").oninput = draw; $("reload").onclick = load;
 $("csv").onclick = () => {
   const rows = filtered(), q = (v) => `"${String(v).replace(/"/g, '""')}"`;
