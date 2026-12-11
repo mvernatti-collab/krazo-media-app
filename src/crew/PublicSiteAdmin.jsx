@@ -39,14 +39,16 @@ function GameStreams({ value, onChange }) {
   }, []);
   const key = (n) => n.date + "|" + n.title;
   const today = new Date(); const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  const set = (k, patch) => {
+  const set = (k, patch, n) => {
     const next = { ...(value || {}) };
-    const cur = { ...(next[k] || {}), ...patch };
+    // keep who it was against, so the home page can list it under Replays after the game
+    const cur = { ...(next[k] || {}), ...(n ? { opp: n.opp, home: !!n.home } : {}), ...patch };
     if (!cur.url && !cur.embed) delete next[k]; else next[k] = cur;
-    // drop links for games more than 3 days old
-    for (const kk of Object.keys(next)) { const d = kk.split("|")[0]; if (d && d < new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10)) delete next[kk]; }
+    // links stay as replays for a year, then drop off
+    for (const kk of Object.keys(next)) { const d = kk.split("|")[0]; if (d && d < new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)) delete next[kk]; }
     onChange(next);
   };
+  const past = Object.entries(value || {}).filter(([k]) => k.split("|")[0] < ymd).sort((a, b) => b[0].localeCompare(a[0]));
   const list = (nights || []).filter((n) => n.date >= ymd).slice(0, 60);
   return (
     <div className="space-y-2">
@@ -62,15 +64,28 @@ function GameStreams({ value, onChange }) {
                 <div className="text-xs text-[#14171C]"><b>{new Date(n.date + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</b> · {n.title} {n.home ? "vs" : "at"} {n.opp} <span className="text-[#6B7280]">· {n.first}</span></div>
                 <div className="flex gap-2">
                   <input value={d} placeholder="Stream link or embed code" onChange={(e) => setDraft({ ...draft, [k]: e.target.value })}
-                    onBlur={(e) => { const p = parseStream(e.target.value); if (p && p.bad) { setErr("That doesn't look like a link or an embed code."); return; } setErr(""); set(k, p || { url: "", embed: "" }); setDraft({ ...draft, [k]: undefined }); }}
+                    onBlur={(e) => { const p = parseStream(e.target.value); if (p && p.bad) { setErr("That doesn't look like a link or an embed code."); return; } setErr(""); set(k, p || { url: "", embed: "" }, n); setDraft({ ...draft, [k]: undefined }); }}
                     className={input} style={{ borderColor: x ? "#178A5E" : "#E2E5EA" }} />
-                  <input value={(x && x.label) || ""} placeholder="Where (optional)" onChange={(e) => x && set(k, { label: e.target.value })} disabled={!x}
+                  <input value={(x && x.label) || ""} placeholder="Where (optional)" onChange={(e) => x && set(k, { label: e.target.value }, n)} disabled={!x}
                     className={input} style={{ borderColor: "#E2E5EA", maxWidth: 170 }} />
                 </div>
               </div>
             );
           })}
           {!list.length && <p className="px-3 py-2 text-[11px] text-[#6B7280]">No upcoming games found.</p>}
+        </div>
+      )}
+      {past.length > 0 && (
+        <div className="space-y-1">
+          <span className="text-xs font-medium text-[#14171C]">Past streams · shown under Replays on the home page</span>
+          <div className="max-h-[200px] overflow-auto rounded border divide-y" style={{ borderColor: "#E2E5EA" }}>
+            {past.map(([k, x]) => (
+              <div key={k} className="px-3 py-2 flex items-center gap-2 text-xs text-[#14171C]">
+                <span className="flex-1 min-w-0 truncate"><b>{new Date(k.split("|")[0] + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</b> · {k.split("|").slice(1).join("|")}{x.opp ? ` ${x.home ? "vs" : "at"} ${x.opp}` : ""} <span className="text-[#6B7280]">· {showStream(x)}</span></span>
+                <button type="button" className="text-[#A6192E] font-medium" onClick={() => { const nx = { ...(value || {}) }; delete nx[k]; onChange(nx); }}>Remove</button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
