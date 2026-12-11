@@ -12,7 +12,8 @@ export function wrestlingLinks(codes = {}) {
     { id: "bcast", title: "Broadcast view", view: true, who: "Announcers · live bout, records, talking points", url: BASE + "broadcast.html" },
     { id: "fan", title: "Spectator view", view: true, who: "Fans and parents · live score on their phone", url: BASE + "spectator.html" },
     { id: "ovl", title: "PT overlay", view: true, who: "Paste into Production Truck · HTML Embed, full screen", url: BASE + "overlay.html", noqr: true },
-    { id: "stats", title: "Season stats", view: true, who: "Coaches · records and leaders", url: BASE + "stats.html" },
+    { id: "stats", title: "Season stats", view: true, who: "Coaches · records, leaders, import Trackwrestling dual sheets", url: BASE + "stats.html" },
+    { id: "twb", title: "Trackwrestling bridge", view: true, who: "Open on each mat's Trackwrestling laptop · pick the mat letter", url: BASE + "twbridge.html", noqr: true },
   ];
 }
 
