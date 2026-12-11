@@ -114,6 +114,7 @@ img.lg{object-fit:contain;display:block}
 #next .vs .t{font-size:34px;letter-spacing:.1em}
 #next .vs .n{font-size:84px;line-height:1.05}
 #next .vs .r{font-size:34px;color:#ff4a51;margin-top:6px}
+#next .vs .p{font-size:26px;letter-spacing:.04em;color:#ffd76b;margin-top:6px;line-height:1.25}
 #next .vs .mid{flex:0 0 120px;align-items:center;font-size:64px;background:#17171c}
 #dual table{width:100%;border-collapse:collapse}
 #dual td{height:40px;font-size:28px;padding:0 18px;border-bottom:3px solid #0d0d10;background:#17171c}
@@ -188,7 +189,7 @@ img.lg{object-fit:contain;display:block}
   <div class="clipbox" id="stBox"><div class="slide" id="st"><div class="red"></div><div class="dark"><div class="bar"></div></div><img class="lg" id="stL" alt=""><div class="big H" id="stT">FALL</div><div class="sub H" id="stS"></div></div></div>
   <div class="clipbox" id="cardBox">
     <div class="slide card" id="next"><div class="hd H"><span>Up next</span><small id="nWt"></small></div>
-      <div class="vs H"><div id="nH"><img class="lg" alt=""><div class="t"></div><div class="n"></div><div class="r"></div></div><div class="mid">VS</div><div id="nA" style="text-align:right;align-items:flex-end"><img class="lg" alt=""><div class="t"></div><div class="n"></div><div class="r"></div></div></div></div>
+      <div class="vs H"><div id="nH"><img class="lg" alt=""><div class="t"></div><div class="n"></div><div class="r"></div><div class="p"></div></div><div class="mid">VS</div><div id="nA" style="text-align:right;align-items:flex-end"><img class="lg" alt=""><div class="t"></div><div class="n"></div><div class="r"></div><div class="p"></div></div></div></div>
     <div class="slide card" id="dual"><div class="hd H"><span>Dual summary</span><small id="dTitle"></small></div><table id="dTbl"></table><div class="tot H" id="dTot"></div></div>
     <div class="slide card" id="brk"><div class="hd H"><span id="kT">End of period 1</span><small id="kWt"></small></div>
       <div class="rw" id="kH"><div class="band"></div><img class="lg" alt=""><div class="nm H"><b></b><span></span></div><div class="sc H"></div></div>
@@ -404,6 +405,7 @@ function paintStatic() {
     const el = $(s === "h" ? "nH" : "nA");
     setImg(el.children[0], L[s]); el.children[1].textContent = teamOf(s).name; el.children[2].textContent = name(s, lu);
     el.children[3].textContent = rc[s] ? rc[s] + " this season" : "";
+    el.children[4].innerHTML = ((s === "h" ? rc.ph : rc.pa) || []).map((p) => esc(p.toUpperCase())).join("<br>");
   }
   // dual summary
   $("dTitle").textContent = `${S.home.short} vs ${S.away.short}`;

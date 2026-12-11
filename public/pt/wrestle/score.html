@@ -47,6 +47,8 @@ textarea{width:100%;min-height:260px;font-family:Menlo,monospace;font-size:13px}
 .wr.h{border-color:var(--g)}.wr.a{border-color:var(--r)}
 .wr .nm{font-size:30px;line-height:1.05;cursor:pointer;word-break:break-word}
 .wr .tm{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.wr .hn{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;font-weight:700;color:#ffd76b;margin-top:2px}
+#tab-match .wr .hn{grid-column:1 / -1}
 .wr .tm i{display:inline-block;width:12px;height:12px;border-radius:3px}
 .wr .sc{font-size:96px;line-height:1;margin-top:auto}
 .wr .role{position:absolute;right:12px;top:12px;font:800 12px -apple-system,Arial;letter-spacing:.12em;padding:5px 9px;border-radius:6px;background:#2a2a31;color:#ccc}
@@ -323,7 +325,7 @@ main:has(#tab-match.on){max-width:1500px;padding:8px 10px}
 import { write, listen, read } from "/pt/pt-sync.js";
 import { gate } from "/pt/wrestle/gate.js";
 import { wrestlingLinks, renderLinks, LINK_CSS } from "/pt/wrestle/links.js";
-import { GFX, blankGfx, loadDuals, buildStats, recOf, toggleCard, dualRecord as teamDualRec, shrinkImage, logoSrc } from "/pt/wrestle/records.js";
+import { GFX, blankGfx, loadDuals, buildStats, recOf, placesOf, medalOf, toggleCard, dualRecord as teamDualRec, shrinkImage, logoSrc } from "/pt/wrestle/records.js";
 import { DOC, WEIGHTS, PERIODS, periodById, RESULTS, suggestResult, blankMatch, defaultState, remaining, fmtClock, matchElapsed, fmtElapsed, pack, unpack, other, bandHex, bandName, derive, SCORING, CLOCK, makeSkews, localize, deviceId } from "/pt/wrestle/core.js";
 
 let S = defaultState();
@@ -332,7 +334,7 @@ let DUALS = [];          // saved duals index
 let loaded = false, winner = null, periodDone = false, selEv = -1;
 let G = blankGfx(), STATS = new Map();
 let FULL = [];
-const refreshStats = async () => { FULL = await loadDuals().catch(() => []); STATS = buildStats(FULL); };
+const refreshStats = async () => { FULL = await loadDuals().catch(() => []); STATS = buildStats(FULL); if (loaded) render(); };
 refreshStats(); setInterval(refreshStats, 120000);
 const hist = [];
 const $ = (id) => document.getElementById(id);
@@ -435,8 +437,8 @@ function wrHtml(s) {
   const role = pos === "N" ? ["NEUTRAL", ""] : pos === s ? ["TOP", "top"] : ["BOTTOM", "bot"];
   return `<div class="role ${role[1]}">${role[0]}</div>
     <div class="nm H" data-rename="${s}" title="Tap to change wrestler">${esc(nm(s))}</div>
-    <div class="tm"><i style="background:${bandHex(S.bands[s])}"></i>${esc(t.name)} · ${bandName(S.bands[s])}</div>
-    <div class="sc H">${S.m[s]}</div>`;
+    <div class="tm"><i style="background:${bandHex(S.bands[s])}"></i>${esc(t.name)} · ${bandName(S.bands[s])}${(() => { const r = recOf(STATS, t.name, names()[s]); return r ? " · " + r : ""; })()}</div>
+    <div class="sc H">${S.m[s]}</div>${(() => { const p = placesOf(STATS, t.name, names()[s], 2); return p.length ? `<div class="hn">${p.map((x) => `<span>${medalOf(x)} ${esc(x)}</span>`).join("")}</div>` : ""; })()}`;
 }
 function btn(data, label, val, cls = "") { return `<button class="sc ${cls}" data-act="${data}"><b>${val}</b>${label}</button>`; }
 function actHtml(s) {
@@ -670,7 +672,7 @@ function paintGfx() {
 }
 $("gBug").onclick = () => gfx((g) => (g.bug = !g.bug));
 $("gNext").onclick = () => gfx((g) => {
-  G.rec = { wt: wt(), h: recOf(STATS, S.home.name, names().h), a: recOf(STATS, S.away.name, names().a) }; toggleCard(g, "next"); });
+  G.rec = { wt: wt(), h: recOf(STATS, S.home.name, names().h), a: recOf(STATS, S.away.name, names().a), ph: placesOf(STATS, S.home.name, names().h, 2), pa: placesOf(STATS, S.away.name, names().a, 2) }; toggleCard(g, "next"); });
 $("gDual").onclick = () => gfx((g) => toggleCard(g, "dual"));
 $("gOpen").onclick = () => gfx((g) => { G.open = { h: teamDualRec(FULL, S.home.name, S.dualId), a: teamDualRec(FULL, S.away.name, S.dualId) }; toggleCard(g, "open"); });
 $("gBrk").onclick = () => gfx((g) => toggleCard(g, "brk"));
