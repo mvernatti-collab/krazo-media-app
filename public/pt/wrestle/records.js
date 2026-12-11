@@ -18,9 +18,15 @@ export async function loadDuals() {
   return duals.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 }
 
+// Programs: each saved dual has a division (boys/girls) and level (V/JV; older duals are varsity).
+export const PROGRAMS = [["boys|V", "Boys varsity"], ["boys|JV", "Boys JV"], ["girls|V", "Girls varsity"], ["girls|JV", "Girls JV"]];
+export const progOf = (d) => (d.division || "boys") + "|" + (d.level || "V");
+export const progLabel = (k) => (PROGRAMS.find((p) => p[0] === k) || [k, k])[1];
+
 export function buildStats(duals) {
   const map = new Map();
-  for (const r of duals) for (const b of r.bouts || []) {
+  for (const r of duals) (r.bouts || []).forEach((b, bi) => {
+    if (!b.type || !b.w) return; // no result (e.g. an unfinished exhibition)
     const d = derive(b.ev || []);
     for (const s of ["h", "a"]) {
       const name = (s === "h" ? b.hn : b.an) || "";
@@ -40,9 +46,9 @@ export function buildStats(duals) {
         else if (e.k === "STALL" && e.s === s) st.stall++;
         else if ((e.k === "PEN" || e.k === "CAUT") && e.s === s) st.pen++;
       }
-      st.m.push({ dual: r.id, side: s, date: r.date, opp: (s === "h" ? b.an : b.hn) || "Open", oppTeam: (s === "h" ? r.away : r.home).name, wt: b.wt, won, type: b.type, score: b.score, time: b.time });
+      st.m.push({ dual: r.id, bi, side: s, date: r.date, opp: (s === "h" ? b.an : b.hn) || "Open", oppTeam: (s === "h" ? r.away : r.home).name, wt: b.wt, won, type: b.type, score: b.score, time: b.time });
     }
-  }
+  });
   for (const x of map.values()) { x.wt = Object.entries(x.wts).sort((a, b) => b[1] - a[1])[0][0]; x.rec = `${x.W}-${x.L}`; }
   return map;
 }
