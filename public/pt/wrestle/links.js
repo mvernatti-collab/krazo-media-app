@@ -6,6 +6,7 @@ export const BASE = location.origin + "/pt/wrestle/";
 export function wrestlingLinks(codes = {}) {
   const k = (c) => (c ? "?k=" + c : "");
   return [
+    { id: "team", title: "Season setup", who: "Coaches · schedule from MSHSAA, events, teams and logos", url: BASE + "team.html", crew: true },
     { id: "score", title: "Scorer", who: "Table · iPad or laptop · runs the match", url: BASE + "score.html" + k(codes.score), crew: true },
     { id: "clock", title: "Clock operator", who: "Phone or iPad · start / stop and set the clock", url: BASE + "clock.html" + k(codes.clock), crew: true },
     { id: "gfx", title: "Graphics director", who: "Phone, iPad or laptop · pushes stream graphics", url: BASE + "graphics.html" + k(codes.gfx), crew: true },
