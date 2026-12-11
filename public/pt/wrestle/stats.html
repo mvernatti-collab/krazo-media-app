@@ -378,6 +378,11 @@ function editTourney(M) {
   };
   paint(); if (!d.open) d.showModal();
 }
+// Ozark placers at a tournament: best place per wrestler, as [{ n, wt, place }]
+function placesOf(bouts) {
+  const m = new Map(); for (const b of bouts) if (b.place && b.hn) { const x = m.get(b.hn); if (!x || b.place < x.place) m.set(b.hn, { n: b.hn, wt: b.wt, place: b.place }); }
+  return [...m.values()].sort((a, b) => a.place - b.place || (+a.wt || 0) - (+b.wt || 0));
+}
 async function saveTourney(M) {
   if (!M.date) throw new Error("Pick the date");
   const usT = await teamObj(M.us, "#ED1C24");
@@ -393,7 +398,7 @@ async function saveTourney(M) {
   await write("wrestle-dual-" + id, pack(r));
   let idx = null; try { idx = unpack(await read("wrestle-duals")); } catch {}
   let list = ((idx && idx.list) || []).filter((x) => x && x.id && x.id !== id);
-  list.unshift({ id, date: r.date, home: r.home.name, away: r.title, hs: 0, as: 0, n: bouts.length, final: true, division: r.division, level: r.level, kind: "tourney", w: bouts.filter((b) => b.w === "h").length, l: bouts.filter((b) => b.w === "a").length, champs: bouts.filter((b) => b.place === 1).length });
+  list.unshift({ id, date: r.date, home: r.home.name, away: r.title, hs: 0, as: 0, n: bouts.length, final: true, division: r.division, level: r.level, kind: "tourney", w: bouts.filter((b) => b.w === "h").length, l: bouts.filter((b) => b.w === "a").length, champs: bouts.filter((b) => b.place === 1).length, places: placesOf(bouts) });
   list.sort((x, y) => (y.date || "").localeCompare(x.date || ""));
   await write("wrestle-duals", pack({ v: Date.now(), list }));
 }

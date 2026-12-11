@@ -177,6 +177,21 @@ footer a { font: 700 15px var(--cond); text-transform: uppercase; letter-spacing
 }
 @media (max-width: 800px) { .ig a { flex-basis: 78vw; } .igNav button { display: none; } #insta .sh h2 { font-size: 28px; } .igNav a { font-size: 13px; } }
 
+/* score sport tabs */
+.sct { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.sct button { font: 700 13px var(--cond, inherit); letter-spacing: .06em; text-transform: uppercase; color: var(--fg, #fff); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.sct button.on { background: var(--red, #ED1C24); border-color: var(--red, #ED1C24); }
+
+/* achievements */
+.ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.ag { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 6px; align-content: start; }
+.ag .ah { display: grid; gap: 2px; margin-bottom: 4px; }
+.ag .ah span { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); font-weight: 700; }
+.ag .ah b { font-size: 18px; }
+.ai { display: grid; grid-template-columns: 26px 44px 1fr; align-items: baseline; gap: 6px; font-size: 15px; }
+.ai i { font-style: normal; } .ai b { font-weight: 800; } .ai em { font-style: normal; color: var(--mute); font-size: 13px; margin-left: 4px; }
+.ai.more { display: block; color: var(--mute); font-size: 13px; }
+
 /* photos (SmugMug) */
 .strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; margin-bottom: 14px; }
 .strip a { flex: 0 0 auto; height: 180px; border-radius: 10px; overflow: hidden; scroll-snap-align: start; background: var(--card); }
