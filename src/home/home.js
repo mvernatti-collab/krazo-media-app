@@ -10,7 +10,7 @@ const db = getFirestore(initializeApp(firebaseConfig));
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "");
-const S = { streams: null, pub: {}, filter: "All", show: "all", nights: null, hoops: {}, H: null };
+const S = { scSport: (() => { try { return localStorage.getItem("krazo-sc-sport") || "All"; } catch { return "All"; } })(), streams: null, pub: {}, filter: "All", show: "all", nights: null, hoops: {}, H: null };
 
 // ---------- helpers ----------
 const dayStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -342,13 +342,20 @@ async function loadWrestling() {
   try {
     const un = (snap) => { const d = snap.exists() ? snap.data() : null; try { return d && d.json ? JSON.parse(d.json) : null; } catch { return null; } };
     const idx = un(await getDoc(doc(db, "pt", "wrestle-duals")));
-    const list = ((idx && idx.list) || []).filter((d) => d && d.id && d.final && !d.test && !String(d.id).startsWith("test-")).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 8);
-    // older tournament entries don't carry Ozark's W-L in the list: read those few
-    await Promise.all(list.filter((d) => d.kind === "tourney" && d.w == null).map(async (d) => {
+    const all = ((idx && idx.list) || []).filter((d) => d && d.id && d.final && !d.test && !String(d.id).startsWith("test-")).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    // Scores: varsity only (JV doesn't keep team scores). Achievements: recent tournaments, varsity and JV.
+    const list = all.filter((d) => d.level !== "JV").slice(0, 8);
+    const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+    const tours = all.filter((d) => d.kind === "tourney" && (d.date || "") >= since).slice(0, 8);
+    // older tournament entries don't carry W-L / placers in the list: read those few
+    await Promise.all([...new Set([...list, ...tours])].filter((d) => d.kind === "tourney" && (d.w == null || !d.places)).map(async (d) => {
       const r = un(await getDoc(doc(db, "pt", "wrestle-dual-" + d.id)));
-      if (r) { d.w = r.bouts.filter((b) => b.w === "h").length; d.l = r.bouts.filter((b) => b.w === "a").length; d.champs = r.bouts.filter((b) => b.place === 1).length; }
+      if (!r) return;
+      d.w = r.bouts.filter((b) => b.w === "h").length; d.l = r.bouts.filter((b) => b.w === "a").length; d.champs = r.bouts.filter((b) => b.place === 1).length;
+      const m = new Map(); for (const b of r.bouts) if (b.place && b.hn) { const x = m.get(b.hn); if (!x || b.place < x.place) m.set(b.hn, { n: b.hn, wt: b.wt, place: b.place }); }
+      d.places = [...m.values()];
     }));
-    S.wr = list;
+    S.wr = list; S.wrTours = tours;
   } catch { S.wr = []; }
   paintScores();
 }
@@ -356,11 +363,11 @@ function wrestlingCards() {
   return (S.wr || []).map((d) => {
     const day = d.date ? new Date(d.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
     const label = `${d.division === "girls" ? "Girls" : "Boys"} Wrestling · ${d.level === "JV" ? "JV" : "Varsity"} · ${day}`;
-    if (d.kind === "tourney") return { date: d.date || "", html: `<a class="sc" href="/pt/wrestle/stats.html"><div class="lv"><span>${esc(label)}</span><span class="w">🏆</span></div>
+    if (d.kind === "tourney") return { sport: "Wrestling", date: d.date || "", html: `<a class="sc" href="/pt/wrestle/stats.html"><div class="lv"><span>${esc(label)}</span><span class="w">🏆</span></div>
       <div class="ln"><span>${esc(d.away || "Tournament")}</span><b></b></div><div class="ln"><span>Ozark${d.champs ? ` · ${d.champs} champion${d.champs > 1 ? "s" : ""}` : ""}</span><b>${d.w ?? ""}-${d.l ?? ""}</b></div></a>` };
     const usH = !/ozark/i.test(d.away || "") || /ozark/i.test(d.home || ""), us = usH ? d.hs : d.as, them = usH ? d.as : d.hs, opp = usH ? d.away : d.home;
     const res = us > them ? "W" : us < them ? "L" : "T";
-    return { date: d.date || "", html: `<a class="sc" href="/pt/wrestle/stats.html"><div class="lv"><span>${esc(label)}</span><span class="${res === "W" ? "w" : "l"}">${res}</span></div>
+    return { sport: "Wrestling", date: d.date || "", html: `<a class="sc" href="/pt/wrestle/stats.html"><div class="lv"><span>${esc(label)}</span><span class="${res === "W" ? "w" : "l"}">${res}</span></div>
       <div class="ln"><span>Ozark</span><b>${esc(us)}</b></div><div class="ln"><span>${esc(opp)}</span><b>${esc(them)}</b></div></a>` };
   });
 }
@@ -378,12 +385,43 @@ async function paintScores() {
   // basketball and wrestling finals together, newest first
   const all = fin.map(({ p, g, label }) => {
     const d = g.date ? new Date(g.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
-    return { date: (g.date || "") + (g.time || ""), html: `<a class="sc" href="/pt/hoops/live.html?p=${p}&g=${encodeURIComponent(g.id)}"><div class="lv"><span>${esc(label)} · ${esc(g.level || "Varsity")} · ${esc(d)}</span><span class="${g.res === "W" ? "w" : "l"}">${esc(g.res || "Final")}</span></div>
+    return { sport: "Basketball", date: (g.date || "") + (g.time || ""), html: `<a class="sc" href="/pt/hoops/live.html?p=${p}&g=${encodeURIComponent(g.id)}"><div class="lv"><span>${esc(label)} · ${esc(g.level || "Varsity")} · ${esc(d)}</span><span class="${g.res === "W" ? "w" : "l"}">${esc(g.res || "Final")}</span></div>
       <div class="ln"><span>Ozark</span><b>${esc(g.us)}</b></div><div class="ln"><span>${esc(g.opp)}</span><b>${esc(g.them)}</b></div></a>` };
   }).concat(wrestlingCards()).sort((a, b) => b.date.localeCompare(a.date));
-  for (const c of all.slice(0, L ? 7 : 8)) cards.push(c.html);
+  // sport tabs (boys and girls together): All plus every sport that has scores
+  const sports = [...new Set((L ? ["Basketball"] : []).concat(all.map((c) => c.sport)))].sort();
+  if (S.scSport !== "All" && !sports.includes(S.scSport)) S.scSport = "All";
+  $("scTabs").innerHTML = sports.length > 1 ? ["All", ...sports].map((x) => `<button data-sc="${esc(x)}" class="${x === S.scSport ? "on" : ""}">${esc(x)}</button>`).join("") : "";
+  if (S.scSport !== "All" && S.scSport !== "Basketball" && L) cards.length = 0; // the live card is basketball
+  for (const c of all.filter((c) => S.scSport === "All" || c.sport === S.scSport).slice(0, L && cards.length ? 7 : 8)) cards.push(c.html);
+  paintAch();
   $("scoreList").innerHTML = cards.join("") || `<div class="empty">Scores show up here once games start.</div>`;
 }
+
+// ---------- achievements: wrestling placements + anything added in Admin → Public site ----------
+const ord = (n) => n + (["th", "st", "nd", "rd"][n % 100 >= 11 && n % 100 <= 13 ? 0 : n % 10 <= 3 ? n % 10 : 0]);
+const medal = (r) => { const n = parseInt(r, 10); return n === 1 || /champion/i.test(r) ? "🥇" : n === 2 ? "🥈" : n === 3 ? "🥉" : "🏅"; };
+function paintAch() {
+  const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+  const groups = [];
+  for (const d of S.wrTours || []) {
+    const pl = (d.places || []).slice().sort((a, b) => a.place - b.place || (+a.wt || 0) - (+b.wt || 0));
+    if (pl.length) groups.push({ date: d.date, sport: `${d.division === "girls" ? "Girls" : "Boys"} Wrestling${d.level === "JV" ? " · JV" : ""}`, event: d.away || "Tournament", items: pl.map((p) => ({ r: ord(p.place), who: p.n, sub: p.wt ? p.wt + " lbs" : "" })) });
+  }
+  const man = (Array.isArray(S.pub.achievements) ? S.pub.achievements : []).filter((x) => x && x.who && (x.date || "") >= since);
+  for (const x of man) {
+    const key = x.date + "|" + x.event + "|" + x.sport;
+    let g = groups.find((g) => g.key === key);
+    if (!g) groups.push((g = { key, date: x.date, sport: x.sport + (x.level === "JV" ? " · JV" : ""), event: x.event, items: [] }));
+    g.items.push({ r: x.result || "", who: x.who, sub: x.note || "" });
+  }
+  groups.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  $("ach").hidden = !groups.length;
+  $("achList").innerHTML = groups.slice(0, 8).map((g) => `<div class="ag"><div class="ah"><span>${esc(g.sport)} · ${esc(new Date(g.date + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }))}</span><b>${esc(g.event)}</b></div>
+    ${g.items.slice(0, 12).map((i) => `<div class="ai"><i>${medal(i.r)}</i><b>${esc(i.r)}</b><span>${esc(i.who)}${i.sub ? ` <em>${esc(i.sub)}</em>` : ""}</span></div>`).join("")}${g.items.length > 12 ? `<div class="ai more">+${g.items.length - 12} more</div>` : ""}</div>`).join("");
+}
+
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-sc]"); if (!b) return; S.scSport = b.dataset.sc; try { localStorage.setItem("krazo-sc-sport", S.scSport); } catch {} paintScores(); });
 
 // ---------- follow ----------
 const SOC = [["instagram", "Instagram"], ["x", "X"], ["facebook", "Facebook"], ["tiktok", "TikTok"], ["youtube", "YouTube"]];
@@ -419,6 +457,8 @@ if (new URLSearchParams(location.search).has("demo")) {
     { id: "d5", sportKey: "Basketball (Girls)", opponent: "vs Greenwood", site: "Home", date: m(-6), time: "6:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
   ];
   S.pub = { watchUrl: "https://example.com/watch", replaysUrl: "https://youtube.com", announcement: "", instagramFeed: "demoFeed1234", eventStreams: { [new Date().toLocaleDateString("en-CA") + "|Girls Basketball"]: { url: "", embed: "https://www.youtube.com/embed/qgvSfyg-FBU", label: "" }, ["2026-12-01|Boys Basketball"]: { url: "https://www.youtube.com/live/qgvSfyg-FBU", embed: "", label: "YouTube", opp: "Harrison", home: false } }, socials: { instagram: "https://instagram.com", x: "https://x.com" } };
+  S.pub.achievements = [{ id: "a1", date: new Date().toISOString().slice(0, 10), sport: "Cross Country", level: "Varsity", who: "Ava Smith", event: "COC Championships", result: "1st", note: "18:42" }];
+  S.wrTours = [{ id: "w2", date: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10), division: "boys", level: "V", kind: "tourney", away: "Ted Hickey Boys Invite", places: [{ n: "Parker Hansen", wt: "113", place: 1 }, { n: "Isaiah Collins", wt: "285", place: 1 }, { n: "Josh Laney", wt: "106", place: 2 }, { n: "Colton Wilson", wt: "157", place: 3 }, { n: "Taiga Kwon", wt: "120", place: 4 }] }];
   S.wr = [{ id: "w1", date: "2026-12-10", division: "boys", level: "V", home: "Ozark", away: "Joplin", hs: 69, as: 12, final: true }, { id: "w2", date: "2026-12-06", division: "boys", level: "V", kind: "tourney", home: "Ozark", away: "Ted Hickey Boys Invite", w: 36, l: 21, champs: 2, final: true }];
   setTimeout(() => { paintAll(); paintScores(); }, 0);
 } else {

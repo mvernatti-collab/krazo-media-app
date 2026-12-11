@@ -5,7 +5,7 @@ const mono = { fontFamily: "'IBM Plex Mono', monospace" };
 const input = "w-full bg-[#EEF1F4] border rounded px-3 py-2 text-sm text-[#14171C] placeholder-[#6B7280] outline-none";
 
 export const PUBLIC_DEFAULTS = {
-  watchUrl: "", replaysUrl: "", announcement: "", eventStreams: {}, instagramFeed: "",
+  watchUrl: "", replaysUrl: "", announcement: "", eventStreams: {}, instagramFeed: "", achievements: [],
   socials: { instagram: "https://www.instagram.com/ozarkmotigers/", x: "", facebook: "", tiktok: "", youtube: "" },
 };
 
@@ -92,6 +92,45 @@ function GameStreams({ value, onChange }) {
   );
 }
 
+// Achievements for individual sports (cross country, golf, tennis, track, swim, wrestling…).
+// Wrestling tournament placements are added on the home page automatically from imported
+// tournaments; anything else is added here.
+const ACH_SPORTS = ["Wrestling", "Cross Country", "Track & Field", "Golf", "Tennis", "Swimming & Diving", "Bowling", "Other"];
+const ACH_RESULTS = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "Champion", "Medalist", "All-Conference", "All-District", "State qualifier", "State champion"];
+function Achievements({ value, onChange }) {
+  const list = Array.isArray(value) ? value : [];
+  const blank = { date: new Date().toISOString().slice(0, 10), sport: "Cross Country", level: "Varsity", who: "", event: "", result: "1st", note: "" };
+  const [d, setD] = useState(blank);
+  const add = () => { if (!d.who.trim() || !d.event.trim()) return; onChange([{ ...d, id: Math.random().toString(36).slice(2, 8), who: d.who.trim(), event: d.event.trim() }, ...list].sort((a, b) => b.date.localeCompare(a.date))); setD({ ...blank, sport: d.sport, event: d.event, date: d.date }); };
+  return (
+    <div className="space-y-2">
+      <span className="text-xs font-medium text-[#14171C]">Achievements</span>
+      <p className="text-[11px] text-[#6B7280]">Shown in the Achievements section of the home page for 45 days. Wrestling tournament placements show up there on their own once a tournament is imported on Season stats; add anything else here (meet medalists, all-conference, state qualifiers…). Save the public page when you're done.</p>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <input type="date" value={d.date} onChange={(e) => setD({ ...d, date: e.target.value })} className={input} style={{ borderColor: "#E2E5EA" }} />
+        <select value={d.sport} onChange={(e) => setD({ ...d, sport: e.target.value })} className={input} style={{ borderColor: "#E2E5EA" }}>{ACH_SPORTS.map((x) => <option key={x}>{x}</option>)}</select>
+        <select value={d.level} onChange={(e) => setD({ ...d, level: e.target.value })} className={input} style={{ borderColor: "#E2E5EA" }}><option>Varsity</option><option>JV</option></select>
+        <input list="achRes" value={d.result} onChange={(e) => setD({ ...d, result: e.target.value })} placeholder="Result" className={input} style={{ borderColor: "#E2E5EA" }} />
+        <datalist id="achRes">{ACH_RESULTS.map((x) => <option key={x} value={x} />)}</datalist>
+        <input value={d.who} onChange={(e) => setD({ ...d, who: e.target.value })} placeholder="Athlete(s) or team" className={input + " col-span-2"} style={{ borderColor: "#E2E5EA" }} />
+        <input value={d.event} onChange={(e) => setD({ ...d, event: e.target.value })} placeholder="Meet / event" className={input + " col-span-2"} style={{ borderColor: "#E2E5EA" }} />
+        <input value={d.note} onChange={(e) => setD({ ...d, note: e.target.value })} placeholder="Note (optional): time, score, event…" className={input + " col-span-2 sm:col-span-3"} style={{ borderColor: "#E2E5EA" }} />
+        <button type="button" onClick={add} className="text-xs uppercase tracking-wide font-medium px-3 py-1.5 rounded" style={{ backgroundColor: "#14171C", color: "#FFFFFF", ...mono }}>+ Add</button>
+      </div>
+      {list.length > 0 && (
+        <div className="max-h-[240px] overflow-auto rounded border divide-y" style={{ borderColor: "#E2E5EA" }}>
+          {list.map((x) => (
+            <div key={x.id} className="px-3 py-2 flex items-center gap-2 text-xs text-[#14171C]">
+              <span className="flex-1 min-w-0 truncate"><b>{x.result}</b> · {x.who} · {x.event} <span className="text-[#6B7280]">· {x.sport}{x.level === "JV" ? " JV" : ""} · {new Date(x.date + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}{x.note ? " · " + x.note : ""}</span></span>
+              <button type="button" className="text-[#A6192E] font-medium" onClick={() => onChange(list.filter((y) => y.id !== x.id))}>Remove</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Settings for the public home page at krazomedia.com (settings/app → public).
 export default function PublicSiteAdmin({ value, onSave }) {
   const [f, setF] = useState({ ...PUBLIC_DEFAULTS, ...(value || {}), socials: { ...PUBLIC_DEFAULTS.socials, ...((value && value.socials) || {}) } });
@@ -116,6 +155,7 @@ export default function PublicSiteAdmin({ value, onSave }) {
         </label>
       ))}
       <GameStreams value={f.eventStreams} onChange={(eventStreams) => setF({ ...f, eventStreams })} />
+      <Achievements value={f.achievements} onChange={(achievements) => setF({ ...f, achievements })} />
       <div className="space-y-1">
         <span className="text-xs font-medium text-[#14171C]">Follow links</span>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
