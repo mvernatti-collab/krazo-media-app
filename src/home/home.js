@@ -312,18 +312,27 @@ function paintPhotos(j) {
 fetch("/api/photos").then((r) => (r.ok ? r.json() : null)).then(paintPhotos).catch(() => {});
 
 // ---------- replays ----------
+// Past games that had a stream link (Admin → Public site → Game stream links) are replays too.
+function streamReplays(now) {
+  const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  return Object.entries(S.pub.eventStreams || {}).filter(([k, x]) => k.split("|")[0] < ymd && evWatch(x)).map(([k, x]) => {
+    const [date, ...t] = k.split("|"), id = ytId(x.url || x.embed);
+    return { url: id ? `https://www.youtube.com/watch?v=${id}` : evWatch(x), id, t: t.join("|"), o: x.opp ? `${x.home ? "vs" : "at"} ${x.opp}` : "", via: evWhere(x), d: new Date(date + "T12:00") };
+  });
+}
 function paintReplays() {
   if (!S.streams) return;
   const now = new Date();
-  const list = S.streams.filter((s) => safeUrl(s.replayUrl))
-    .map((s) => ({ s, d: streamDate(s, now) || new Date(0) }))
-    .sort((a, b) => b.d - a.d).slice(0, 6);
+  const ours = S.streams.filter((s) => safeUrl(s.replayUrl)).map((s) => {
+    const id = ytId(s.replayUrl);
+    return { url: safeUrl(s.replayUrl), id, t: title(s), o: vsLine(s), via: "", d: streamDate(s, now) || new Date(0) };
+  });
+  const list = [...ours, ...streamReplays(now)].sort((a, b) => b.d - a.d).slice(0, 8);
   const all = safeUrl(S.pub.replaysUrl);
   $("allReplays").hidden = !all; if (all) { $("allReplays").href = all; $("allReplays").target = "_blank"; }
-  $("replayList").innerHTML = list.map(({ s, d }) => {
-    const id = ytId(s.replayUrl);
-    return `<a class="rp" href="${esc(safeUrl(s.replayUrl))}" target="_blank" rel="noopener"><div class="th">${id ? `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">` : ""}<span class="pl"></span></div>
-      <div class="tx"><b>${esc(title(s))}</b><span>${esc(vsLine(s))}${d.getTime() ? " · " + d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</span></div></a>`;
+  $("replayList").innerHTML = list.map(({ url, id, t, o, via, d }) => {
+    return `<a class="rp" href="${esc(url)}" target="_blank" rel="noopener"><div class="th">${id ? `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">` : ""}<span class="pl"></span></div>
+      <div class="tx"><b>${esc(t)}</b><span>${esc([o, d.getTime() ? d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "", via].filter(Boolean).join(" · "))}</span></div></a>`;
   }).join("") || `<div class="empty">Replays show up here after each broadcast.${all ? ` <a href="${esc(all)}" target="_blank" rel="noopener">See past games →</a>` : ""}</div>`;
 }
 
@@ -381,7 +390,7 @@ if (new URLSearchParams(location.search).has("demo")) {
     { id: "d4", sportKey: "Basketball (Boys)", opponent: "vs Kickapoo", site: "Home", date: m(-3), time: "7:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
     { id: "d5", sportKey: "Basketball (Girls)", opponent: "vs Greenwood", site: "Home", date: m(-6), time: "6:00 PM", status: "complete", replayUrl: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
   ];
-  S.pub = { watchUrl: "https://example.com/watch", replaysUrl: "https://youtube.com", announcement: "", instagramFeed: "demoFeed1234", eventStreams: { [new Date().toLocaleDateString("en-CA") + "|Girls Basketball"]: { url: "", embed: "https://www.youtube.com/embed/qgvSfyg-FBU", label: "" } }, socials: { instagram: "https://instagram.com", x: "https://x.com" } };
+  S.pub = { watchUrl: "https://example.com/watch", replaysUrl: "https://youtube.com", announcement: "", instagramFeed: "demoFeed1234", eventStreams: { [new Date().toLocaleDateString("en-CA") + "|Girls Basketball"]: { url: "", embed: "https://www.youtube.com/embed/qgvSfyg-FBU", label: "" }, ["2026-12-01|Boys Basketball"]: { url: "https://www.youtube.com/live/qgvSfyg-FBU", embed: "", label: "YouTube", opp: "Harrison", home: false } }, socials: { instagram: "https://instagram.com", x: "https://x.com" } };
   setTimeout(paintAll, 0);
 } else {
 onSnapshot(collection(db, "streams"), (snap) => { S.streams = snap.docs.map((d) => ({ id: d.id, ...d.data() })); paintAll(); },
