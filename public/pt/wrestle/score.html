@@ -884,5 +884,6 @@ listen("wrestle-status", (d) => { if (!d) return; if (prevAlive !== undefined &&
 setInterval(() => { const ok = lastBeat && performance.now() - lastBeat < 15000; const p = $("pOver"); p.className = "pill " + (ok ? "ok" : "bad"); p.textContent = ok ? "Overlay online" : "Overlay offline"; }, 1000);
 ensure(); render();
 </script>
+<script type="module" src="/pt/wrestle/nav.js"></script>
 </body>
 </html>

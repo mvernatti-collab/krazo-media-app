@@ -121,6 +121,7 @@ export const PAGES = [
   { id: "public", t: "Public scores page", d: "Front door for fans: every live and past game", url: () => `/pt/hoops/public.html`, size: [500, 900] },
   { id: "overlay", t: "PT overlay link", d: "Copy for Production Truck", need: "gfx", url: (p) => `/pt/hoops/overlay.html?p=${p}`, copy: true },
   { id: "hub", t: "Broadcast Hub", d: "Wrestling, Press Row, tools", need: "director", url: () => `/pt/hub.html`, size: [1200, 900] },
+  { id: "wstats", t: "Wrestling stats", d: "Wrestling records and dual sheet imports", url: () => `/pt/wrestle/stats.html`, size: [1300, 900] },
 ];
 export function openWindow(url, id, size = [1100, 900]) {
   const w = window.open(url, "krazo-" + id, `popup=yes,width=${size[0]},height=${size[1]}`);
