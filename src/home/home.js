@@ -351,8 +351,9 @@ async function loadWrestling() {
     await Promise.all([...new Set([...list, ...tours])].filter((d) => d.kind === "tourney" && (d.w == null || !d.places)).map(async (d) => {
       const r = un(await getDoc(doc(db, "pt", "wrestle-dual-" + d.id)));
       if (!r) return;
-      d.w = r.bouts.filter((b) => b.w === "h").length; d.l = r.bouts.filter((b) => b.w === "a").length; d.champs = r.bouts.filter((b) => b.place === 1).length;
-      const m = new Map(); for (const b of r.bouts) if (b.place && b.hn) { const x = m.get(b.hn); if (!x || b.place < x.place) m.set(b.hn, { n: b.hn, wt: b.wt, place: b.place }); }
+      d.w = r.bouts.filter((b) => b.w === "h" && !b.own).length; d.l = r.bouts.filter((b) => b.w === "a" && !b.own).length; d.champs = r.bouts.filter((b) => b.place === 1).length;
+      const m = new Map(), add = (n, wt, place) => { if (!place || !n) return; const x = m.get(n); if (!x || place < x.place) m.set(n, { n, wt, place }); };
+      for (const b of r.bouts) { add(b.hn, b.wt, b.place); add(b.an, b.wt, b.aplace); }
       d.places = [...m.values()];
     }));
     S.wr = list; S.wrTours = tours;
