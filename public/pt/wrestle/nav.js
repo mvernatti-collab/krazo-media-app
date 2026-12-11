@@ -3,6 +3,7 @@
 // Add <script type="module" src="/pt/wrestle/nav.js"></script> to a page.
 const PAGES = [
   ["hub", "/pt/hub.html", "Wrestling hub", "Crew links, test data, setup"],
+  ["team", "/pt/wrestle/team.html", "Season setup", "Schedule from MSHSAA, events, teams & logos"],
   ["score", "/pt/wrestle/score.html", "Scorer", "Run the match at the table"],
   ["clock", "/pt/wrestle/clock.html", "Clock", "Phone clock operator"],
   ["graphics", "/pt/wrestle/graphics.html", "Graphics", "Mats, scorebug, cards, results"],

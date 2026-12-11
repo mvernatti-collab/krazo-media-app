@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0f">
+<title>Wrestling season · Krazo Media</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<style>
+:root{--red:#ED1C24;--bg:#0c0c0f;--card:#17171c;--line:#2b2b32;--mute:#9a9aa3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font-family:-apple-system,Helvetica,Arial,sans-serif}
+.H{font-family:Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em;font-weight:400}
+header{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header img{height:28px;display:block}
+main{padding:14px;max-width:1100px;margin:0 auto}
+button,select,input,label.btn{font:inherit;color:#fff;background:#24242b;border:1px solid #34343c;border-radius:10px;padding:8px 12px}
+button,label.btn{cursor:pointer}
+button.red,label.btn.red{background:var(--red);border-color:var(--red)}
+button.ghost{background:transparent}
+.seg{display:inline-flex;border:1px solid #3a3a44;border-radius:10px;overflow:hidden}.seg button{border:0;border-radius:0;background:transparent;font-weight:700}.seg button.on{background:var(--red)}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{font-weight:700}.tabs button.on{background:#fff;color:#000;border-color:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.sub{color:var(--mute);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.ev{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center}
+.ev .d{text-align:center;background:#0f0f13;border:1px solid var(--line);border-radius:10px;padding:6px 0}
+.ev .d i{display:block;font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}.ev .d b{font:400 26px/1 Anton,Impact}
+.ev .t{font-weight:700;font-size:16px}.ev .opps{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#202027;border:1px solid #34343c;border-radius:999px;padding:3px 10px 3px 4px;font-size:13px}
+.chip img,.chip .sw{width:22px;height:22px;border-radius:50%;object-fit:contain;background:#fff}.chip .sw{display:inline-block}
+.tag{font:700 11px -apple-system,Arial;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:#2a2a32;color:#cfcfd6}
+.tag.h{background:#12351f;color:#7ee2a0}.tag.t{background:#3a2e10;color:#ffd27a}.tag.f{background:#2a1416;color:#ff9a9a}
+.run{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.run button{font-size:13px;padding:7px 10px}
+.past{opacity:.6}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.tm{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer}
+.tm:hover{border-color:#555}.tm .lg{width:46px;height:46px;border-radius:10px;background:#fff center/contain no-repeat;flex:none}
+.tm .lg.none{background:#2a2a32;display:flex;align-items:center;justify-content:center;font:400 16px Anton,Impact;color:#fff}
+.tm b{display:block}.tm span{font-size:12px;color:var(--mute)}
+dialog{background:#17171c;color:#fff;border:1px solid #2b2b32;border-radius:14px;padding:16px;max-width:620px;width:94vw}
+dialog::backdrop{background:#000a}
+dialog label{display:grid;gap:4px;font-size:12px;color:var(--mute);margin-top:8px}
+dialog label.inl{display:inline-flex;align-items:center;gap:6px;color:#fff;font-size:14px;margin-right:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.err{color:#ff9a9a}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:12px;font-weight:700;display:none;z-index:99999}
+</style>
+<script src="/pt/theme.js"></script>
+</head>
+<body>
+<header>
+  <img src="/pt/krazo.png" alt="Krazo Media">
+  <div class="H" style="font-size:22px">Wrestling season</div>
+  <div class="seg" id="div"><button data-d="boys">Boys</button><button data-d="girls">Girls</button></div>
+</header>
+<main>
+  <div class="tabs"><button data-t="sched" class="on">Schedule</button><button data-t="teams">Teams &amp; logos</button></div>
+  <section id="t-sched">
+    <div class="row" style="margin-bottom:10px">
+      <button class="red" id="imp">⬇ Pull schedule</button><button id="add">+ Add event</button>
+      <label class="sub" style="margin-left:6px"><input type="checkbox" id="showPast"> Show past events</label>
+      <div class="sp"></div><span class="sub" id="st"></span>
+    </div>
+    <p class="sub" style="margin:0 0 10px">Pulls varsity and JV events from ozarkmotigers.org (the same schedule MSHSAA has), adds new opponents with their MSHSAA logos, and never removes what you've changed. Tap <b>Edit</b> to fix an event, or a <b>▸ Score</b> button to set that dual up on the Krazo scorer. Trackwrestling nights don't need either: the bridge brings the matches, and these teams supply logos and colors.</p>
+    <div id="list"></div>
+  </section>
+  <section id="t-teams" style="display:none">
+    <div class="row" style="margin-bottom:10px"><button class="red" id="tAdd">+ Add team</button><button id="tLogos">Fill missing logos from MSHSAA</button><div class="sp"></div><span class="sub" id="tSt"></span></div>
+    <p class="sub" style="margin:0 0 10px">Every scorebug, card and result uses these. Trackwrestling's team names are matched to them ("Joplin High School" finds Joplin), so keep names plain.</p>
+    <div class="teams" id="teams"></div>
+  </section>
+</main>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast"></div>
+<script type="module">
+import { read, write } from "/pt/pt-sync.js";
+import { pack, unpack, defaultState, WEIGHTS, DOC } from "/pt/wrestle/core.js";
+import { gate } from "/pt/wrestle/gate.js";
+import { logoSrc, shrinkImage, loadDuals } from "/pt/wrestle/records.js";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const toast = (m, ms = 2200) => { const t = $("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = "none"), ms); };
+const keyOf = (name) => String(name || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const uid = () => Math.random().toString(36).slice(2, 8);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const fmtTime = (t) => { if (!t) return "TBA"; const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
+
+await gate("score", "Wrestling season");
+
+let DIV = (() => { try { return localStorage.getItem("krazo-wr-div") || "boys"; } catch { return "boys"; } })();
+let SCHED = { events: [] }, TEAMS = {}, DUALS = [], LOGO = {};
+const ALG = () => (DIV === "girls" ? 79 : 64);
+
+async function load() {
+  const [s, t] = await Promise.all([read("wrestle-schedule").catch(() => null), read("wrestle-teams").catch(() => null)]);
+  SCHED = unpack(s) || { events: [] }; if (!SCHED.events) SCHED.events = [];
+  TEAMS = (unpack(t) || {}).teams || {};
+  if (!TEAMS.ozark) TEAMS.ozark = { name: "Ozark", short: "OZK", color: "#ED1C24", roster: [] };
+  loadDuals().then((d) => { DUALS = d; paint(); }).catch(() => {});
+  await logos(); paint();
+}
+async function logos() { for (const [k, t] of Object.entries(TEAMS)) if (!(k in LOGO)) LOGO[k] = await logoSrc(t).catch(() => ""); }
+const saveSched = () => { SCHED.v = Date.now(); return write("wrestle-schedule", pack(SCHED)); };
+const saveTeams = () => write("wrestle-teams", pack({ v: Date.now(), teams: TEAMS }));
+
+// ---------- matching names to teams ----------
+const tnorm = (x) => String(x || "").toLowerCase().replace(/high school|\(.*?\)/g, "").replace(/[^a-z]/g, "");
+function teamKeyFor(name) {
+  const n = tnorm(name); if (!n) return "";
+  const E = Object.entries(TEAMS);
+  const hit = E.find(([, t]) => tnorm(t.name) === n) || E.find(([, t]) => tnorm(t.name) && (n.startsWith(tnorm(t.name)) || tnorm(t.name).startsWith(n)));
+  return hit ? hit[0] : "";
+}
+const chip = (k) => { const t = TEAMS[k] || { name: k }; return `<span class="chip">${LOGO[k] ? `<img src="${esc(LOGO[k])}" alt="">` : `<span class="sw" style="background:${esc(t.color || "#555")}"></span>`}${esc(t.name)}</span>`; };
+
+// ---------- schedule ----------
+function paint() {
+  document.querySelectorAll("#div [data-d]").forEach((b) => b.classList.toggle("on", b.dataset.d === DIV));
+  const past = $("showPast").checked, now = today();
+  const evs = SCHED.events.filter((e) => e.division === DIV && (past || e.date >= now)).sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""));
+  $("list").innerHTML = evs.map((e) => {
+    const d = new Date(e.date + "T12:00"), isT = e.kind === "tourney";
+    const res = DUALS.filter((x) => x.date === e.date && (x.division || "boys") === DIV);
+    const runs = isT ? "" : e.opps.flatMap((k) => e.levels.map((lv) => `<button data-run="${e.id}|${k}|${lv}" title="Set this dual up on the Krazo scorer">▸ Score ${lv} vs ${esc((TEAMS[k] || { short: k }).short || k)}</button>`)).join("");
+    return `<div class="card ev ${e.date < now ? "past" : ""}">
+      <div class="d"><i>${d.toLocaleDateString("en-US", { weekday: "short" })}</i><b>${d.getDate()}</b><i>${d.toLocaleDateString("en-US", { month: "short" })}</i></div>
+      <div style="min-width:0"><div class="t">${esc(e.title || (isT ? "Tournament" : (e.site === "H" ? "vs " : "at ") + e.opps.map((k) => (TEAMS[k] || { name: k }).name).join(", ")))}</div>
+        ${e.opps.length ? `<div class="opps">${e.opps.map(chip).join("")}</div>` : ""}
+        <div class="row" style="gap:6px"><span class="tag ${e.site === "H" ? "h" : ""}">${e.site === "H" ? "Home" : "Away"}</span>${isT ? '<span class="tag t">Tournament</span>' : e.opps.length > 1 ? `<span class="tag t">${e.opps.length + 1}-team</span>` : ""}${e.levels.map((l) => `<span class="tag">${l}</span>`).join("")}<span class="sub">${esc(fmtTime(e.time))}${e.where ? " · " + esc(e.where) : ""}</span>
+        ${res.length ? res.map((x) => `<a class="tag f" href="/pt/wrestle/stats.html" style="text-decoration:none">${esc(x.level || "V")} ${x.team.h}–${x.team.a} ${esc((x.home.name === "Ozark" ? x.away : x.home).name)}</a>`).join("") : ""}</div></div>
+      <div class="run">${runs}<button class="ghost" data-edit="${e.id}">Edit</button></div></div>`;
+  }).join("") || `<div class="card sub">No ${DIV} events${past ? "" : " coming up"}. Tap <b>Pull schedule</b> to bring them in from ozarkmotigers.org, or <b>+ Add event</b>.</div>`;
+  paintTeams();
+}
+
+// Pull: ozarkmotigers.org via /api/mshsaa (every level), grouped into events (one per date + home/away + tournament).
+const MSN = (s) => String(s || "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z]/g, "");
+const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+let MSIDS = null;
+async function msIds() {
+  if (MSIDS) return MSIDS;
+  try {
+    const html = await withTimeout(fetch(`/prx/mshsaa/MySchool/Schedule.aspx?s=154&alg=${ALG()}`).then((r) => (r.ok ? r.text() : Promise.reject(r.status))), 9000);
+    const m = new Map(); for (const x of html.matchAll(/Schedule\.aspx\?s=(\d+)&(?:amp;)?alg=\d+[^"]*"[^>]*>\s*([^<]+?)\s*</g)) if (x[1] !== "154") m.set(MSN(x[2]), { id: +x[1], name: x[2].trim().replace(/\s*\(.*?\)\s*/g, " ").trim() });
+    MSIDS = m;
+  } catch { MSIDS = new Map(); }
+  return MSIDS;
+}
+const msFor = (ids, name) => { const n = MSN(name); if (ids.has(n)) return ids.get(n); for (const [k, v] of ids) if (k && (n.startsWith(k) || k.startsWith(n))) return v; return null; };
+async function msLogo(school) {
+  const html = await withTimeout(fetch(`/prx/mshsaa/MySchool/Rosters.aspx?s=${school}&alg=${ALG()}`).then((r) => (r.ok ? r.text() : Promise.reject(r.status))), 8000);
+  const lp = (html.match(/Resources\/UploadedFiles\/Logos\/[^"' )]+/i) || [])[0]; if (!lp) return "";
+  for (const u of [lp.replace(/-\d+x\d+(\.\w+)$/, "$1"), lp]) {
+    try { const r = await withTimeout(fetch("/prx/mshsaa/" + u), 8000); if (!r.ok) continue; const b = await withTimeout(r.blob(), 8000); if (!b || b.size < 300 || !/^image\//.test(b.type)) continue; return await withTimeout(shrinkImage(b, 300), 8000); } catch {}
+  }
+  return "";
+}
+function logoColor(src) {
+  return new Promise((done) => {
+    const im = new Image(); im.onload = () => {
+      try {
+        const c = document.createElement("canvas"), n = 48; c.width = c.height = n; const x = c.getContext("2d"); x.drawImage(im, 0, 0, n, n);
+        const d = x.getImageData(0, 0, n, n).data, bins = new Map();
+        for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3], mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (a < 128 || mx - mn < 40 || mx < 40) continue; const k = (r >> 5) + "," + (g >> 5) + "," + (b >> 5), v = bins.get(k) || { n: 0, r: 0, g: 0, b: 0 }; v.n++; v.r += r; v.g += g; v.b += b; bins.set(k, v); }
+        const best = [...bins.values()].sort((a, b) => b.n - a.n)[0];
+        done(best && best.n > 20 ? "#" + [best.r, best.g, best.b].map((v) => Math.round(v / best.n).toString(16).padStart(2, "0")).join("") : "");
+      } catch { done(""); }
+    }; im.onerror = () => done(""); im.src = src;
+  });
+}
+// Add (or find) a team for an opponent name; fetch its MSHSAA logo when it has none.
+async function ensureTeam(name, ids, status) {
+  const ms = msFor(ids, name), nice = ms ? ms.name : name.replace(/\s+(Tigers|Chiefs|Pirates|Bluejays|Eagles|Wildcats|Bulldogs|Cardinals|Panthers|Lions|Knights|Wolves|Spartans|Falcons|Hawks|Vikings|Lady \w+)$/i, "").trim();
+  let k = teamKeyFor(nice) || teamKeyFor(name);
+  if (!k) { k = keyOf(nice); TEAMS[k] = { name: nice, short: nice.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase(), color: "#1F4FA0", roster: [] }; }
+  const t = TEAMS[k];
+  if (ms && !t.mshsaa) t.mshsaa = ms.id;
+  if (!t.logo && t.mshsaa) {
+    status("Logo for " + t.name + "…");
+    try { const img = await msLogo(t.mshsaa); if (img) { await write("wrestle-logo-" + k, { img }); t.logo = "doc:" + k + "?" + Date.now(); LOGO[k] = img; const c = await logoColor(img); if (c && (!t.color || t.color === "#1F4FA0")) t.color = c; } } catch {}
+  }
+  return k;
+}
+$("imp").onclick = async (e) => {
+  const st = (m) => ($("st").textContent = m);
+  e.target.disabled = true; st("Getting the schedule…");
+  try {
+    const j = await fetch(`/api/mshsaa?alg=${ALG()}&all=1`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("schedule " + r.status))));
+    const ids = await msIds();
+    const groups = new Map();
+    for (const g of j.games || []) {
+      if (!g.date) continue;
+      const lv = /jv|junior/i.test(g.level || "") ? "JV" : "V", isT = !!g.tournament || /tourn|scramble|stampede|classic|invit|duals|district|state/i.test(g.opp);
+      const key = g.date + "|" + g.site + "|" + (isT ? "T:" + MSN(g.opp.replace(/^(boys|girls)\s+(wrestling\s+)?|\b(jv|varsity)\b/gi, "")) : "D");
+      if (!groups.has(key)) groups.set(key, { date: g.date, time: g.time || "", site: g.site, where: g.where || "", kind: isT ? "tourney" : "dual", title: isT ? g.opp : "", opps: [], levels: new Set() });
+      const G = groups.get(key); G.levels.add(lv); if (g.time && (!G.time || g.time < G.time)) G.time = g.time;
+      if (!isT) G.opps.push(g.opp);
+    }
+    let added = 0, kept = 0;
+    for (const G of groups.values()) {
+      const opps = []; for (const o of [...new Set(G.opps)]) { const k = await ensureTeam(o, ids, st); if (!opps.includes(k)) opps.push(k); }
+      if (opps.length > 1) G.kind = "multi";
+      const levels = [...G.levels].sort((a, b) => (a === "V" ? -1 : 1));
+      // already on the schedule (same date, side and kind/opponents): keep the user's edits, add anything new
+      const ex = SCHED.events.find((x) => x.division === DIV && x.date === G.date && x.site === G.site && (G.kind === "tourney" ? x.kind === "tourney" && MSN(x.title) === MSN(G.title) : x.kind !== "tourney"));
+      if (ex) { kept++; if (!ex.edited) { for (const k of opps) if (!ex.opps.includes(k)) ex.opps.push(k); for (const l of levels) if (!ex.levels.includes(l)) ex.levels.push(l); if (!ex.time) ex.time = G.time; } continue; }
+      SCHED.events.push({ id: uid(), division: DIV, date: G.date, time: G.time, site: G.site, where: G.where, kind: G.kind, title: G.kind === "tourney" ? G.title : "", opps, levels, src: "ozarkmotigers" });
+      added++;
+    }
+    await saveTeams(); await saveSched(); await logos();
+    st(`${added} new · ${kept} already here · from ${j.source || "the athletics site"}`); paint();
+  } catch (err) { st("Couldn't pull the schedule: " + (err.message || err)); }
+  e.target.disabled = false;
+};
+
+// ---------- edit an event ----------
+function editEvent(e) {
+  const isNew = !e; e = e ? JSON.parse(JSON.stringify(e)) : { id: uid(), division: DIV, date: today(), time: "17:30", site: "H", where: "", kind: "dual", title: "", opps: [], levels: ["V"] };
+  const d = $("dlg");
+  const opts = Object.entries(TEAMS).filter(([k]) => k !== "ozark").sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const draw = () => {
+    d.innerHTML = `<div class="row"><b class="H" style="font-size:24px">${isNew ? "New event" : "Edit event"}</b><div class="sp"></div><button class="ghost" id="x">Cancel</button><button class="red" id="ok">Save</button></div>
+      <div class="grid2"><label>Date<input type="date" id="eDate" value="${esc(e.date)}"></label><label>Start time<input type="time" id="eTime" value="${esc(e.time)}"></label></div>
+      <div class="grid2"><label>Where<select id="eSite"><option value="H" ${e.site === "H" ? "selected" : ""}>Home</option><option value="A" ${e.site === "A" ? "selected" : ""}>Away</option></select></label>
+        <label>Type<select id="eKind"><option value="dual" ${e.kind !== "tourney" ? "selected" : ""}>Dual / tri / quad</option><option value="tourney" ${e.kind === "tourney" ? "selected" : ""}>Tournament / scramble</option></select></label></div>
+      <label>Name (optional)<input id="eTitle" value="${esc(e.title)}" placeholder="Senior night, Branson Tournament…"></label>
+      <label>Location (optional)<input id="eWhere" value="${esc(e.where)}"></label>
+      <label>Levels</label><div><label class="inl"><input type="checkbox" data-lv="V" ${e.levels.includes("V") ? "checked" : ""}> Varsity</label><label class="inl"><input type="checkbox" data-lv="JV" ${e.levels.includes("JV") ? "checked" : ""}> JV</label></div>
+      <label>Opponents</label><div class="opps" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0">${e.opps.map((k) => `<span class="chip">${esc((TEAMS[k] || { name: k }).name)} <button data-rm="${esc(k)}" style="padding:0 6px;border:0;background:none">✕</button></span>`).join("") || '<span class="sub">None yet</span>'}</div>
+      <div class="row"><select id="eAdd"><option value="">Add a saved team…</option>${opts.filter(([k]) => !e.opps.includes(k)).map(([k, t]) => `<option value="${esc(k)}">${esc(t.name)}</option>`).join("")}</select><input id="eNew" placeholder="…or type a new school"><button id="eNewGo">Add</button></div>
+      <div class="row" style="margin-top:14px">${isNew ? "" : '<button class="ghost" id="del" style="color:#ff9a9a">Delete event</button>'}</div><div class="err" id="eErr"></div>`;
+    const keep = () => { e.date = $("eDate").value; e.time = $("eTime").value; e.site = $("eSite").value; e.kind = $("eKind").value; e.title = $("eTitle").value.trim(); e.where = $("eWhere").value.trim(); e.levels = [...d.querySelectorAll("[data-lv]:checked")].map((x) => x.dataset.lv); };
+    $("x").onclick = () => d.close();
+    $("eAdd").onchange = () => { keep(); if ($("eAdd").value) e.opps.push($("eAdd").value); draw(); };
+    $("eNewGo").onclick = async () => { keep(); const n = $("eNew").value.trim(); if (!n) return; const k = await ensureTeam(n, await msIds(), () => {}); if (!e.opps.includes(k)) e.opps.push(k); await saveTeams(); await logos(); draw(); };
+    d.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { keep(); e.opps = e.opps.filter((k) => k !== b.dataset.rm); draw(); }));
+    if ($("del")) $("del").onclick = async () => { if (!confirm("Delete this event? Saved results stay in Season stats.")) return; SCHED.events = SCHED.events.filter((x) => x.id !== e.id); await saveSched(); d.close(); paint(); };
+    $("ok").onclick = async () => {
+      keep(); if (!e.date) return ($("eErr").textContent = "Pick a date"); if (!e.levels.length) return ($("eErr").textContent = "Pick at least one level");
+      if (e.kind !== "tourney" && e.opps.length > 1) e.kind = "multi"; else if (e.kind !== "tourney") e.kind = "dual";
+      e.edited = true; const i = SCHED.events.findIndex((x) => x.id === e.id); if (i >= 0) SCHED.events[i] = e; else SCHED.events.push(e);
+      await saveSched(); d.close(); paint(); toast("Saved");
+    };
+  };
+  draw(); d.showModal();
+}
+$("add").onclick = () => editEvent(null);
+
+// ---------- set a dual up on the Krazo scorer ----------
+async function runOnScorer(evId, oppKey, level) {
+  const e = SCHED.events.find((x) => x.id === evId), T = TEAMS[oppKey], O = TEAMS.ozark;
+  if (!e || !T) return;
+  const cur = unpack(await read(DOC).catch(() => null));
+  if (cur && (cur.bouts || []).length && !cur.final && !confirm(`The scorer has ${cur.home.name} vs ${cur.away.name} open with ${cur.bouts.length} result${cur.bouts.length > 1 ? "s" : ""}. It stays in Saved duals. Set up ${level} ${O.name} vs ${T.name} instead?`)) return;
+  const S = defaultState(), team = (t, k) => ({ name: t.name, short: t.short, color: t.color, logo: t.logo || "" });
+  const usHome = e.site === "H";
+  S.home = usHome ? team(O) : team(T); S.away = usHome ? team(T) : team(O); S.homeKey = usHome ? "ozark" : oppKey; S.awayKey = usHome ? oppKey : "ozark";
+  S.division = DIV; S.level = level; S.weights = WEIGHTS[DIV].slice(); S.lineup = Object.fromEntries(S.weights.map((w) => [w, { h: "", a: "" }]));
+  S.date = e.date; S.dualId = "d" + Date.now().toString(36); S.eventId = e.id; S.v = Date.now();
+  await write(DOC, pack(S));
+  toast(`${level} ${O.name} vs ${T.name} is on the scorer`);
+  window.open("/pt/wrestle/score.html", "krazo-wr-score");
+}
+$("list").onclick = (ev) => {
+  const ed = ev.target.closest("[data-edit]"); if (ed) return editEvent(SCHED.events.find((x) => x.id === ed.dataset.edit));
+  const r = ev.target.closest("[data-run]"); if (r) { const [id, k, lv] = r.dataset.run.split("|"); runOnScorer(id, k, lv); }
+};
+
+// ---------- teams ----------
+function paintTeams() {
+  const list = Object.entries(TEAMS).sort((a, b) => (a[0] === "ozark" ? -1 : b[0] === "ozark" ? 1 : a[1].name.localeCompare(b[1].name)));
+  $("teams").innerHTML = list.map(([k, t]) => `<div class="tm" data-team="${esc(k)}">${LOGO[k] ? `<div class="lg" style="background-image:url('${esc(LOGO[k])}')"></div>` : `<div class="lg none" style="background:${esc(t.color)}">${esc(t.short)}</div>`}<div style="min-width:0"><b>${esc(t.name)}</b><span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(t.color)};vertical-align:middle"></span> ${esc(t.short)}${LOGO[k] ? "" : " · no logo"}</span></div></div>`).join("");
+}
+function editTeam(k) {
+  const t = k ? { ...TEAMS[k] } : { name: "", short: "", color: "#1F4FA0", roster: [] };
+  let img = k ? LOGO[k] || "" : "", newImg = null, drop = false;
+  const d = $("dlg");
+  const draw = () => {
+    d.innerHTML = `<div class="row"><b class="H" style="font-size:24px">${k ? "Edit " + esc(t.name) : "New team"}</b><div class="sp"></div><button class="ghost" id="x">Cancel</button><button class="red" id="ok">Save</button></div>
+      <label>School name<input id="tN" value="${esc(t.name)}" placeholder="Joplin"></label>
+      <div class="grid2"><label>Short (scorebug)<input id="tS" value="${esc(t.short)}" maxlength="4" placeholder="JOP"></label><label>Color<input type="color" id="tC" value="${esc(t.color)}" style="height:40px;padding:2px"></label></div>
+      <label>Logo</label><div class="row">${img ? `<img src="${esc(img)}" style="width:70px;height:70px;object-fit:contain;background:#fff;border-radius:10px">` : '<span class="sub">No logo</span>'}
+        <label class="btn" style="margin:0">Upload<input type="file" id="tF" accept="image/*" style="display:none"></label><button id="tM">Get from MSHSAA</button>${img ? '<button class="ghost" id="tX">Remove</button>' : ""}</div>
+      <div class="row" style="margin-top:14px">${k && k !== "ozark" ? '<button class="ghost" id="del" style="color:#ff9a9a">Delete team</button>' : ""}</div><div class="err" id="tErr"></div>`;
+    const keep = () => { t.name = $("tN").value.trim(); t.short = $("tS").value.trim().toUpperCase(); t.color = $("tC").value; };
+    $("x").onclick = () => d.close();
+    $("tF").onchange = async () => { keep(); const f = $("tF").files[0]; if (!f) return; newImg = await shrinkImage(f, 300); img = newImg; drop = false; draw(); };
+    if ($("tX")) $("tX").onclick = () => { keep(); img = ""; newImg = null; drop = true; draw(); };
+    $("tM").onclick = async (ev) => { keep(); ev.target.disabled = true; ev.target.textContent = "Looking…"; const ms = msFor(await msIds(), t.name); if (!ms) { $("tErr").textContent = `Couldn't find "${t.name}" on Ozark's MSHSAA ${DIV} wrestling schedule. Upload the logo instead.`; ev.target.disabled = false; ev.target.textContent = "Get from MSHSAA"; return; } t.mshsaa = ms.id; const im = await msLogo(ms.id).catch(() => ""); if (im) { newImg = im; img = im; drop = false; const c = await logoColor(im); if (c) t.color = c; } else $("tErr").textContent = "MSHSAA has no logo for them."; draw(); };
+    if ($("del")) $("del").onclick = async () => { if (!confirm(`Delete ${t.name}?`)) return; delete TEAMS[k]; await saveTeams(); d.close(); paint(); };
+    $("ok").onclick = async () => {
+      keep(); if (!t.name) return ($("tErr").textContent = "Give the team a name");
+      const key = k || teamKeyFor(t.name) || keyOf(t.name);
+      if (newImg) { await write("wrestle-logo-" + key, { img: newImg }); t.logo = "doc:" + key + "?" + Date.now(); LOGO[key] = newImg; }
+      if (drop) { t.logo = ""; LOGO[key] = ""; }
+      if (!t.short) t.short = t.name.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase();
+      TEAMS[key] = { ...(TEAMS[key] || {}), ...t, roster: t.roster || [] }; await saveTeams(); d.close(); paint(); toast("Team saved");
+    };
+  };
+  draw(); d.showModal();
+}
+$("teams").onclick = (e) => { const c = e.target.closest("[data-team]"); if (c) editTeam(c.dataset.team); };
+$("tAdd").onclick = () => editTeam(null);
+$("tLogos").onclick = async (e) => {
+  e.target.disabled = true; const st = (m) => ($("tSt").textContent = m), ids = await msIds(); let n = 0;
+  for (const [k, t] of Object.entries(TEAMS)) { if (k === "ozark" || LOGO[k]) continue; const before = t.logo; await ensureTeam(t.name, ids, st); if (TEAMS[k].logo !== before) n++; }
+  await saveTeams(); st(n ? `Added ${n} logo${n > 1 ? "s" : ""}` : "No new logos found (MSHSAA only has schools on Ozark's schedule)"); e.target.disabled = false; paint();
+};
+
+// ---------- tabs / program ----------
+$("div").onclick = (e) => { const b = e.target.closest("[data-d]"); if (!b) return; DIV = b.dataset.d; MSIDS = null; try { localStorage.setItem("krazo-wr-div", DIV); } catch {} paint(); };
+document.querySelector(".tabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (!b) return; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); $("t-sched").style.display = b.dataset.t === "sched" ? "" : "none"; $("t-teams").style.display = b.dataset.t === "teams" ? "" : "none"; };
+$("showPast").onchange = paint;
+load();
+</script>
+<script type="module" src="/pt/wrestle/nav.js"></script>
+</body>
+</html>

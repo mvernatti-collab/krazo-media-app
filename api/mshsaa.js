@@ -2,6 +2,7 @@
 //
 //   GET /api/mshsaa?alg=5             Ozark's varsity schedule for an activity
 //                                     (5 = boys basketball, 6 = girls basketball)
+//   GET /api/mshsaa?alg=64&all=1      every level (Varsity, JV, …), each game with its level
 //   GET /api/mshsaa?alg=5&school=399  one opponent: name and logo (as a data URL)
 
 const OZARK = 154;
@@ -62,16 +63,16 @@ import { parseIcs } from "./schedule.js";
 const ICS = "https://mmboltapi.azurewebsites.net/api/v2/events/calendar/2551302/0/calendar.ics";
 const ALG_TEAM = { 5: ["Boys", "Basketball"], 6: ["Girls", "Basketball"], 64: ["Boys", "Wrestling"], 79: ["Girls", "Wrestling"], 57: ["Girls", "Volleyball"], 19: ["Boys", "Football"] };
 const TOURNEY = /tournament|classic|invitational|invite|jamboree|showcase|hoopfest|festival|shootout|blue & gold|pink (&|and) white|scramble|stampede/i;
-async function fromAthleticsSite(alg) {
+async function fromAthleticsSite(alg, allLevels = false) {
   const [gender, sport] = ALG_TEAM[alg] || [];
   if (!gender) return [];
   const all = parseIcs(await get(ICS));
   const EVENT = /\s+(court ?warming|senior night|homecoming|parents'? night|pink out|white out|black out|teacher appreciation night|military night|youth night|alumni night)\s*$/i;
-  return all.filter((g) => g.gender === gender && g.sport === sport && g.level === "Varsity").sort((a, b) => a.date.localeCompare(b.date) || (a.min || 0) - (b.min || 0)).map((g) => {
+  return all.filter((g) => g.gender === gender && g.sport === sport && (allLevels || g.level === "Varsity")).sort((a, b) => a.date.localeCompare(b.date) || (a.min || 0) - (b.min || 0)).map((g) => {
     const ev = g.opp.match(EVENT), opp = ev ? g.opp.slice(0, ev.index).trim() : g.opp;
     return ({ title: ev ? ev[1].replace(/\b\w/g, (c) => c.toUpperCase()) : "",
     date: g.date, time: g.min == null ? "" : `${String(Math.floor(g.min / 60)).padStart(2, "0")}:${String(g.min % 60).padStart(2, "0")}`,
-    site: g.home ? "H" : "A", tournament: TOURNEY.test(opp), opp, school: null, played: false, where: g.where,
+    site: g.home ? "H" : "A", tournament: TOURNEY.test(opp) || /\b(tourney|duals|championships?|district|sectional)\b/i.test(opp), opp, school: null, played: false, where: g.where, level: g.level,
   }); });
 }
 const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
@@ -83,7 +84,7 @@ export default async function handler(req, res) {
   try {
     if (school === null) {
       const [site, ms] = await Promise.all([
-        fromAthleticsSite(alg).catch(() => null),
+        fromAthleticsSite(alg, q.all === "1").catch(() => null),
         get(`https://www.mshsaa.org/MySchool/Schedule.aspx?s=${OZARK}&alg=${alg}`).then(parseSchedule).catch(() => null),
       ]);
       if (!site && !ms) throw new Error("neither ozarkmotigers.org nor MSHSAA answered");

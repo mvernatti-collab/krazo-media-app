@@ -252,6 +252,7 @@ main:has(#tab-match.on){max-width:1500px;padding:8px 10px}
       <label>Away <select id="lAway"></select></label>
       <label>Date <input type="date" id="lDate"></label>
       <label>Weights <select id="division"><option value="boys">Boys (106–285)</option><option value="girls">Girls (100–235)</option></select></label>
+      <label>Level <select id="level"><option value="V">Varsity</option><option value="JV">JV</option></select></label>
       <label>Home wears <select id="bandH"><option value="green">Green</option><option value="red">Red</option><option value="blue">Blue</option><option value="yellow">Yellow</option><option value="orange">Orange</option><option value="purple">Purple</option><option value="black">Black</option><option value="white">White</option><option value="team">Team color</option></select></label>
       <label>Away wears <select id="bandA"><option value="green">Green</option><option value="red">Red</option><option value="blue">Blue</option><option value="yellow">Yellow</option><option value="orange">Orange</option><option value="purple">Purple</option><option value="black">Black</option><option value="white">White</option><option value="team">Team color</option></select></label>
       <label>Home sits on the <select id="homeSide"><option value="L">Left</option><option value="R">Right</option></select></label>
@@ -381,13 +382,13 @@ $("undo").onclick = () => {
   recompute(); save(); pushClock(); saveDual(); toast("Undone");
 };
 function dualRecord() {
-  return { id: S.dualId, date: S.date || today(), division: S.division, home: S.home, away: S.away, homeKey: S.homeKey || "", awayKey: S.awayKey || "", bands: S.bands, flip: !!S.flip, weights: S.weights, lineup: S.lineup, team: S.team, ded: S.ded || { h: 0, a: 0 }, bouts: S.bouts, final: !!S.final, finalAt: S.finalAt || 0, ...(String(S.dualId).startsWith("test-") ? { test: true } : {}) };
+  return { id: S.dualId, date: S.date || today(), division: S.division, level: S.level || "V", ...(S.eventId ? { eventId: S.eventId } : {}), home: S.home, away: S.away, homeKey: S.homeKey || "", awayKey: S.awayKey || "", bands: S.bands, flip: !!S.flip, weights: S.weights, lineup: S.lineup, team: S.team, ded: S.ded || { h: 0, a: 0 }, bouts: S.bouts, final: !!S.final, finalAt: S.finalAt || 0, ...(String(S.dualId).startsWith("test-") ? { test: true } : {}) };
 }
 async function saveDual() {
   if (!S.dualId) return false;
   const r = dualRecord();
   try { await write("wrestle-dual-" + r.id, pack(r)); } catch (e) { toast("Couldn't save this dual to stats. Check the connection."); return false; }
-  const entry = { id: r.id, date: r.date, home: r.home.name, away: r.away.name, hs: r.team.h, as: r.team.a, n: r.bouts.length, final: r.final, ...(r.test ? { test: true } : {}) };
+  const entry = { id: r.id, date: r.date, home: r.home.name, away: r.away.name, hs: r.team.h, as: r.team.a, n: r.bouts.length, final: r.final, division: r.division, level: r.level, ...(r.test ? { test: true } : {}) };
   const list = DUALS.filter((d) => d.id !== r.id); list.unshift(entry);
   list.sort((x, y) => (y.date || "").localeCompare(x.date || ""));
   DUALS = list;
@@ -724,7 +725,7 @@ function homeKey() { return S.homeKey || keyOf(S.home.name); }
 function awayKey() { return S.awayKey || keyOf(S.away.name); }
 function fillLineup() {
   $("lHome").innerHTML = teamOpts(homeKey()); $("lAway").innerHTML = teamOpts(awayKey());
-  $("lDate").value = S.date || today(); $("division").value = S.division; const bsel = (c, t) => (c && c.startsWith && c.startsWith("#") ? (c.toLowerCase() === (t.color || "").toLowerCase() ? "team" : "green") : c || "green");
+  $("lDate").value = S.date || today(); $("division").value = S.division; $("level").value = S.level || "V"; const bsel = (c, t) => (c && c.startsWith && c.startsWith("#") ? (c.toLowerCase() === (t.color || "").toLowerCase() ? "team" : "green") : c || "green");
   $("bandH").value = bsel(S.bands.h, S.home); $("bandA").value = bsel(S.bands.a, S.away); $("homeSide").value = S.flip ? "R" : "L";
   drawLineup(S.weights, S.lineup);
 }
@@ -800,7 +801,7 @@ async function applyLineup(fresh) {
     if (H) { S.home = { name: H.name, short: H.short, color: H.color, logo: H.logo || "" }; S.homeKey = hk; }
     if (A) { S.away = { name: A.name, short: A.short, color: A.color, logo: A.logo || "" }; S.awayKey = ak; }
     S.date = $("lDate").value || today();
-    S.division = $("division").value; S.weights = ws.slice(); S.lineup = lu;
+    S.division = $("division").value; S.level = $("level").value || "V"; S.weights = ws.slice(); S.lineup = lu;
     const bv = (id, t) => ($(id).value === "team" ? t.color : $(id).value);
     S.bands = { h: bv("bandH", S.home), a: bv("bandA", S.away) }; S.flip = $("homeSide").value === "R";
     if (S.idx >= S.weights.length) S.idx = 0;
