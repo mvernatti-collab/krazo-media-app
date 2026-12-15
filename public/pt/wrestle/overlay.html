@@ -650,7 +650,9 @@ function step() {
     bx.top = top ? "40px" : "auto"; bx.bottom = top ? "auto" : "40px";
     Y("c" + k, vis["c" + k], top ? -220 : 220);
   }
-  approach("bug", sh.bug && !anyCard && !CO, dt);
+  // a mat-locked stream link (?mat=b) shows nothing until that mat's bridge is live, instead of our scorer's bug
+  const lockWait = LOCK && !live(FEEDS[LOCK]);
+  approach("bug", sh.bug && !anyCard && !CO && !lockWait, dt);
   const M2 = sh.bug && !CO ? otherMat() : null;
   approach("m2", !!M2 && !bigc, dt);
   if (M2) {
