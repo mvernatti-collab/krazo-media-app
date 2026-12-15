@@ -154,6 +154,24 @@ img.lg{object-fit:contain;display:block}
 #dbg{position:absolute;left:8px;top:8px;background:#000;color:#7CFC9A;font:14px Menlo,monospace;padding:6px 10px;white-space:pre;z-index:9}
 #m2Box{left:60px;top:40px;width:520px;height:140px}
 #m2{color:#fff;display:flex;flex-direction:column;background:#0d0d10}
+/* corner bugs: one per mat, for a single camera on two mats */
+.cbBox{width:600px;height:196px;bottom:40px}
+#cLBox{left:40px}#cRBox{right:40px}
+.cb{color:#fff;display:flex;flex-direction:column;background:#0d0d10}
+.cb .hd{display:flex;align-items:center;height:38px;background:#ED1C24;font-size:25px;padding-left:14px}
+.cb .hd .l{flex:1;white-space:nowrap;overflow:hidden}
+.cb .hd .per{padding:0 12px;background:#0d0d10;height:100%;display:flex;align-items:center}
+.cb .hd .clk{width:100px;height:100%;display:flex;align-items:center;justify-content:center;background:#fff;color:#0d0d10;font-variant-numeric:tabular-nums}
+.cb .r{display:flex;align-items:center;height:54px;border-top:3px solid #0d0d10;background:#17171c}
+.cb .r i{width:10px;height:100%}
+.cb .r .t{width:84px;height:100%;display:flex;align-items:center;justify-content:center;font-size:24px}
+.cb .r .t img{max-height:44px;max-width:72px}
+.cb .r b{flex:1;font-weight:400;font-size:30px;padding:0 14px;white-space:nowrap;overflow:hidden}
+.cb .r b .top{display:inline-block;margin-left:10px;background:#fff;color:#0d0d10;font-size:16px;padding:1px 6px;vertical-align:middle}
+.cb .r > span{width:74px;height:100%;display:flex;align-items:center;justify-content:center;font-size:40px;background:#0d0d10}
+.cb .ft{display:flex;align-items:center;gap:12px;height:38px;background:#24242b;font-size:22px;padding:0 14px;border-top:3px solid #0d0d10;letter-spacing:.04em}
+.cb .ft .sq{display:inline-block;width:10px;height:22px;margin-right:6px;vertical-align:middle}
+.cb .ft .lab{color:#b9b9c2;font-size:18px;letter-spacing:.14em}
 #m2 .hd{display:flex;align-items:center;height:36px;background:#ED1C24;font-size:24px;padding-left:14px}
 #m2 .hd #m2L{flex:1;white-space:nowrap;overflow:hidden}
 #m2 .hd .per{padding:0 12px;background:#0d0d10;height:100%;display:flex;align-items:center}
@@ -170,6 +188,7 @@ img.lg{object-fit:contain;display:block}
   <div class="clipbox" id="spBox"><div class="slide" id="sp"><div class="lab H">Presented by</div><div class="win"><div class="in" id="spIn"><img id="spImg" alt=""><span class="H" id="spTx"></span></div></div></div></div>
   <div class="clipbox" id="tsBox"><div class="slide" id="ts"><div class="lab H">Dual score</div><div class="row H"><img class="lg" id="tsLh" alt=""><div class="n" id="tsNh"></div><div class="sc" id="tsSh"></div><div class="dash">–</div><div class="sc" id="tsSa"></div><div class="n" id="tsNa" style="justify-content:flex-end"></div><img class="lg" id="tsLa" alt=""></div></div></div>
   <div class="clipbox" id="m2Box"><div class="slide" id="m2"><div class="hd H"><span id="m2L"></span><span class="per" id="m2P"></span><span class="clk" id="m2C"></span></div><div class="r" id="m2R0"><i></i><b class="H"></b><span class="H"></span></div><div class="r" id="m2R1"><i></i><b class="H"></b><span class="H"></span></div></div></div>
+  <div class="clipbox cbBox" id="cLBox"><div class="slide cb" id="cL"><div class="hd H"><span class="l"></span><span class="per"></span><span class="clk"></span></div><div class="r"><i></i><div class="t H"></div><b class="H"></b><span class="H"></span></div><div class="r"><i></i><div class="t H"></div><b class="H"></b><span class="H"></span></div><div class="ft H"></div></div></div><div class="clipbox cbBox" id="cRBox"><div class="slide cb" id="cR"><div class="hd H"><span class="l"></span><span class="per"></span><span class="clk"></span></div><div class="r"><i></i><div class="t H"></div><b class="H"></b><span class="H"></span></div><div class="r"><i></i><div class="t H"></div><b class="H"></b><span class="H"></span></div><div class="ft H"></div></div></div>
   <div id="grp">
   <div class="clipbox" id="popBox"><div class="slide" id="pop"><div class="side"></div><div class="txt H"></div><div class="pts H"></div></div></div>
   <div class="clipbox" id="mvBox"><div class="slide" id="mv"><div class="bg"></div><div class="side"></div><img class="lg" id="mvL" alt=""><div class="t H" id="mvT"></div><div class="s H" id="mvS"></div><div class="p H" id="mvP"></div><div class="wipe"></div></div></div>
@@ -319,11 +338,49 @@ function otherMat() {
   return { lbl: G.lblA || "", wt: S.weights[S.idx] || "", per: periodById(S.m.period).label, ms: remaining(clk, clk === S.m ? SK.now() : Date.now()), run: false, at: 0,
     r: ["h", "a"].map((s) => ({ n: name(s, lu), s: S.m[s], c: bandHex(S.bands[s]), top: S.m.pos === s })) };
 }
+// ---------- corner bugs (G.corners: { on, L, R }) ----------
+const cornersOn = () => !!(G.corners && G.corners.on) && !LOCK && (G.src || "auto") !== "krazo";
+const CLOGO = {}; // team name -> logo src (null while loading)
+function cLogo(t) {
+  if (!t) return "";
+  const k = t.name + "|" + (t.logo || "");
+  if (!(k in CLOGO)) { CLOGO[k] = null; logoSrc(t).then((x) => { CLOGO[k] = x || ""; }).catch(() => { CLOGO[k] = ""; }); }
+  return CLOGO[k] || "";
+}
+function cTeams(F) {
+  let t1 = findTeam(F.t1), t2 = findTeam(F.t2);
+  if (!t1) t1 = nightOpp(t2); if (!t2) t2 = nightOpp(t1);
+  const un = (nm) => (nm ? { name: nm, short: nm.replace(/[^A-Za-z ]/g, "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 3).toUpperCase() || nm.slice(0, 3).toUpperCase(), color: "#3a3a44" } : { name: "", short: "", color: "#3a3a44" });
+  return [t1 || un(F.t1), t2 || un(F.t2)];
+}
+function paintCorner(k, F) {
+  const el = $("c" + k), [t1, t2] = cTeams(F);
+  // our team on top
+  const us = (t) => !!t && (t === S.home || /^ozark$/i.test(t.name || ""));
+  const ord = us(t2) && !us(t1) ? [2, 1] : [1, 2], T = { 1: t1, 2: t2 };
+  const hd = el.children[0].children;
+  hd[0].textContent = [G["lbl" + (Object.keys(FEEDS).find((x) => FEEDS[x] === F) || "a").toUpperCase()] || "", F.wt && F.wt + " LBS"].filter(Boolean).join(" · ") || "MAT";
+  hd[1].textContent = F.period || ""; hd[2].textContent = fmtClock(twMs(F));
+  ord.forEach((i, row) => {
+    const r = el.children[1 + row], t = T[i], lg = cLogo(t), band = bandHex(F["c" + i] || "");
+    r.children[0].style.background = band;
+    r.children[1].style.background = t.color || "#3a3a44"; r.children[1].style.color = ink(t.color || "#3a3a44");
+    const want = lg ? `<img src="${lg}" alt="">` : esc(t.short || "");
+    if (r.children[1].dataset.k !== want) { r.children[1].innerHTML = want; r.children[1].dataset.k = want; }
+    r.children[2].innerHTML = esc(F["n" + i] || t.name || "—") + (/^top$/i.test(F["p" + i] || "") ? ' <span class="top">TOP</span>' : "");
+    r.children[3].textContent = +F["s" + i] || 0;
+  });
+  // dual team score, when the controller is running a dual
+  const ts = ord.map((i) => F["ts" + i]), has = ts.some((v) => v !== "" && v != null);
+  const ft = el.children[3]; ft.style.display = has ? "flex" : "none";
+  if (has) ft.innerHTML = `<span class="lab">DUAL</span>` + ord.map((i, j) => `<span><span class="sq" style="background:${T[i].color || "#3a3a44"}"></span>${esc(T[i].short || T[i].name || "")} ${+ts[j] || 0}</span>`).join('<span style="color:#b9b9c2">–</span>');
+  $("c" + k + "Box").style.height = has ? "196px" : "155px";
+}
 function fromTW(F, lbl) {
   return { lbl: lbl || F.lbl || F.mat || "", wt: F.wt || "", per: F.period || "", ms: twMs(F), run: false, at: 0,
     r: [1, 2].map((i) => ({ n: F["n" + i] || "", s: +F["s" + i] || 0, c: bandHex(F["c" + i] || ""), top: /^top$/i.test(F["p" + i] || "") })) };
 }
-const vis = { m2: 0, bug: 0, pop: 0, res: 0, next: 0, dual: 0, lt: 0, brk: 0, open: 0, fin: 0, spon: 0, ts: 0 };
+const vis = { cL: 0, cR: 0, m2: 0, bug: 0, pop: 0, res: 0, next: 0, dual: 0, lt: 0, brk: 0, open: 0, fin: 0, spon: 0, ts: 0 };
 const T = { pop: 0, mv: 0, st: 0, resA: 0, resB: 0, tsA: 0, tsB: 0 };   // animation timers (Date.now ms)
 let tsFrom = { h: 0, a: 0 }, tsWin = null;
 // team score to show: Trackwrestling's while it runs, otherwise ours
@@ -335,8 +392,29 @@ const esc = (s) => String(s || "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<"
 // Saved teams (pt/wrestle-teams), so Trackwrestling's team names can be matched to a logo and color.
 let TEAMS = {};
 const tnorm = (x) => String(x || "").toLowerCase().replace(/high school|hs\b|\(.*?\)/g, "").replace(/[^a-z]/g, "");
+// Tonight's duals (set on the graphics page): their teams are matched first, by name, short name
+// or initials, so whatever Trackwrestling calls a team ("Marshfield HS", "MARS"…) finds the right one.
+function nightTeams() {
+  const out = [], seen = new Set();
+  for (const d of G.night || []) for (const k of [d.h, d.a]) { const t = k === "_home" ? S.home : TEAMS[k]; if (t && t.name && !seen.has(t.name)) { seen.add(t.name); out.push(t); } }
+  return out;
+}
+function nightMatch(n) {
+  const NT = nightTeams(); if (!NT.length) return null;
+  const sh = (t) => tnorm(t.short), ini = (t) => String(t.name || "").split(/\s+/).map((w) => w[0] || "").join("").toLowerCase();
+  return NT.find((t) => tnorm(t.name) === n) || NT.find((t) => tnorm(t.name) && (n.startsWith(tnorm(t.name)) || tnorm(t.name).startsWith(n))) ||
+    NT.find((t) => sh(t) && sh(t) === n) || NT.find((t) => n.length >= 3 && tnorm(t.name).startsWith(n.slice(0, 3)) && NT.filter((u) => tnorm(u.name).startsWith(n.slice(0, 3))).length === 1) ||
+    NT.find((t) => ini(t).length > 1 && ini(t) === n) || null;
+}
+// One side known, the other blank or unknown: if the known team has only one dual tonight, it's that opponent.
+function nightOpp(t) {
+  if (!t) return null;
+  const ds = (G.night || []).map((d) => ({ h: d.h === "_home" ? S.home : TEAMS[d.h], a: d.a === "_home" ? S.home : TEAMS[d.a] })).filter((d) => d.h && d.a && (d.h.name === t.name || d.a.name === t.name));
+  return ds.length === 1 ? (ds[0].h.name === t.name ? ds[0].a : ds[0].h) : null;
+}
 function findTeam(nm) {
   const n = tnorm(nm); if (!n) return null;
+  const nt = nightMatch(n); if (nt) return nt;
   for (const t of [S.home, S.away]) if (t && tnorm(t.name) && (tnorm(t.name) === n)) return t;
   const vals = Object.values(TEAMS);
   return vals.find((t) => tnorm(t.name) === n) || vals.find((t) => tnorm(t.name) && (n.startsWith(tnorm(t.name)) || tnorm(t.name).startsWith(n))) ||
@@ -348,6 +426,7 @@ const teamOf = (s) => {
   if (!MW) return s === "h" ? S.home : S.away;
   const nm = MW["t" + twIdx(s)] || "", t = findTeam(nm);
   if (t) return t;
+  { const o = nightOpp(findTeam(MW["t" + (3 - twIdx(s))] || "")); if (o) return o; }
   if (!nm) return s === "h" ? S.home : S.away;
   return { name: nm, short: nm.replace(/[^A-Za-z ]/g, "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 3).toUpperCase() || nm.slice(0, 3).toUpperCase(), color: "#3a3a44" };
 };
@@ -562,8 +641,17 @@ function step() {
   const card = sh.next || sh.dual || sh.brk, bigc = sh.open || sh.fin, anyCard = card || bigc;
   const stOn = T.st && now - T.st < 3400;
   const resOn = now >= T.resA && now < T.resB;
-  approach("bug", sh.bug && !anyCard, dt);
-  const M2 = sh.bug ? otherMat() : null;
+  const CO = cornersOn();
+  for (const k of ["L", "R"]) {
+    const m = G.corners && G.corners[k], F = CO && /^[abcd]$/.test(m || "") ? FEEDS[m] : null, on = !!F && live(F) && sh.bug && !anyCard;
+    if (F && live(F)) paintCorner(k, F);
+    approach("c" + k, on, dt);
+    const top = G.corners && G.corners.pos === "top", bx = $("c" + k + "Box").style;
+    bx.top = top ? "40px" : "auto"; bx.bottom = top ? "auto" : "40px";
+    Y("c" + k, vis["c" + k], top ? -220 : 220);
+  }
+  approach("bug", sh.bug && !anyCard && !CO, dt);
+  const M2 = sh.bug && !CO ? otherMat() : null;
   approach("m2", !!M2 && !bigc, dt);
   if (M2) {
     $("m2L").textContent = [M2.lbl, M2.wt && M2.wt + " LBS"].filter(Boolean).join(" · ") || "OTHER MAT";
@@ -572,7 +660,7 @@ function step() {
   }
   $("m2Box").style.top = LAY.top ? "auto" : "40px"; $("m2Box").style.bottom = LAY.top ? "56px" : "auto";
   Y("m2", vis.m2 || 0, LAY.top ? 160 : -160);
-  approach("pop", now < T.pop && sh.bug && !anyCard, dt);
+  approach("pop", now < T.pop && sh.bug && !anyCard && !CO, dt);
   approach("res", resOn && !anyCard, dt);
   approach("ts", now >= T.tsA && now < T.tsB && !anyCard, dt, 380);
   approach("lt", sh.lt && !anyCard && !resOn && !stOn, dt);
@@ -597,7 +685,7 @@ function step() {
 
   // move stinger: dark bar grows, red wipe sweeps across, text slides in, points pop, then it drops out
   const tm = T.mv ? now - T.mv : 1e9;
-  const mvOn = tm < 3300 && sh.bug && !anyCard;
+  const mvOn = tm < 3300 && sh.bug && !anyCard && !CO;
   $("mvBox").style.visibility = mvOn ? "visible" : "hidden";
   if (mvOn) {
     $("mv").children[0].style.transform = `scaleX(${ease(tm / 260)})`;
@@ -694,7 +782,7 @@ function twPops(F) {
     showPop({ side, k, pts: d, wt: F.wt || "", text: text.toUpperCase(), tw: true, n: F["n" + i] || "", tn: F["t" + i] || "", band: F["c" + i] || "" });
   }
 }
-function setG(g) { if (G.v && g.v && g.v < G.v) return; const b = blankGfx(); G = { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, open: { ...b.open, ...(g.open || {}) }, layout: { ...b.layout, ...(g.layout || {}) } }; applyLayout(); paintStatic(); followDesign(); paintDesign(); twResult(); }
+function setG(g) { if (G.v && g.v && g.v < G.v) return; const b = blankGfx(); G = { ...b, ...g, show: { ...b.show, ...(g.show || {}) }, lt: { ...b.lt, ...(g.lt || {}) }, open: { ...b.open, ...(g.open || {}) }, layout: { ...b.layout, ...(g.layout || {}) } }; applyLayout(); paintStatic(); followDesign(); paintDesign(); twResult(); resolveLogos(); }
 if (QS.has("demo")) {
   // ?demo=<card list> previews with sample data, e.g. ?demo=open or ?demo=td or ?demo=fall
   const d = defaultState();
