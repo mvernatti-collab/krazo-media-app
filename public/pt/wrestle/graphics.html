@@ -89,6 +89,19 @@ input{width:100%}
     <div id="mats"></div>
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px"><span style="font-size:13px;color:var(--mute)">Small bug</span><div class="seg" id="twM2"></div></div>
   </div>
+  <div class="card" id="cbCard">
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><div class="lbl" style="margin:0">Corner bugs · one camera, two mats</div>
+      <div class="seg" id="cbOn"><button data-cb="1">On</button><button data-cb="0">Off</button></div></div>
+    <div class="sub" style="font-size:12px;margin:6px 0 10px">Replaces the big scorebug with a small bug in each corner, each one fed by a mat's bridge. Names, scores, clock and the dual score come from the controller; logos and colors come from tonight's duals below.</div>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13px;color:var(--mute);width:84px">Left corner</span><div class="seg" id="cbL"></div></div>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px"><span style="font-size:13px;color:var(--mute);width:84px">Right corner</span><div class="seg" id="cbR"></div></div>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px"><span style="font-size:13px;color:var(--mute);width:84px">Position</span><div class="seg" id="cbPos"><button data-cp="bottom">Bottom</button><button data-cp="top">Top</button></div></div>
+    <div class="lbl" style="margin:14px 0 6px">Tonight's duals</div>
+    <div class="sub" style="font-size:12px;margin:0 0 8px">Set these once. Every mat matches its teams to this list, whatever order the matches run in. If only one team is recognized and it has just one dual tonight, the other side is filled in from it.</div>
+    <div id="night"></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button id="nAdd">+ Add dual</button><button id="nToday">Load today's schedule</button><a href="/pt/wrestle/team.html" target="_blank" style="color:inherit;font-size:13px;align-self:center">Teams &amp; logos ↗</a></div>
+    <div class="sub" id="nMsg" style="font-size:12px;margin-top:6px"></div>
+  </div>
   <div class="card">
     <div class="lbl">Stream graphics</div>
     <div class="big">
@@ -180,6 +193,37 @@ $("mats").onclick = (e) => {
 };
 $("mats").onchange = (e) => { const p = e.target.closest("[data-prog]"); if (p) { p.blur(); setShow(() => { G["lbl" + p.dataset.prog.toUpperCase()] = p.value; }); } };
 $("twM2").onclick = (e) => { const b = e.target.closest("[data-m2]"); if (b) setShow(() => { G.mat2 = b.dataset.m2; }); };
+// ---------- corner bugs + tonight's duals ----------
+let TEAMS = {};
+listen("wrestle-teams", (d) => { const x = unpack(d); TEAMS = (x && x.teams) || {}; paintCb(); }, () => {}, 5000);
+const teamOpts = (sel) => [["", "Pick a team"], ["_home", S.home.name || "Ozark"], ...Object.entries(TEAMS).filter(([, t]) => t && t.name && t.name !== S.home.name).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, t]) => [k, t.name])]
+  .map(([k, n]) => `<option value="${esc(k)}" ${k === sel ? "selected" : ""}>${esc(n)}</option>`).join("");
+function paintCb() {
+  const C = G.corners || {};
+  document.querySelectorAll("#cbOn [data-cb]").forEach((b) => b.classList.toggle("on", !!C.on === (b.dataset.cb === "1")));
+  document.querySelectorAll("#cbPos [data-cp]").forEach((b) => b.classList.toggle("on", (C.pos || "bottom") === b.dataset.cp));
+  for (const k of ["L", "R"]) $("cb" + k).innerHTML = [["", "Off"], ...MATS.map((m) => [m, "Mat " + m.toUpperCase() + (feedLive(FD[m]) ? " ●" : "")])].map(([v, l]) => `<button data-cs="${k}" data-v="${v}" class="${(C[k] || "") === v ? "on" : ""}">${l}</button>`).join("");
+  const ae = document.activeElement;
+  if (ae && ae.tagName === "SELECT" && ae.closest("#night")) return;
+  $("night").innerHTML = (G.night || []).map((d, i) => `<div class="row" style="gap:8px;align-items:center;margin-bottom:6px"><select data-n="${i}" data-s="h">${teamOpts(d.h)}</select><span style="color:var(--mute)">vs</span><select data-n="${i}" data-s="a">${teamOpts(d.a)}</select><button data-nx="${i}" title="Remove">✕</button></div>`).join("") || `<div class="sub" style="font-size:13px">No duals set. Add them, or load today's from the schedule.</div>`;
+}
+const cbSet = (fn) => { G.corners = { on: false, L: "a", R: "b", pos: "bottom", ...(G.corners || {}) }; fn(G.corners); send(); };
+$("cbOn").onclick = (e) => { const b = e.target.closest("[data-cb]"); if (b) cbSet((c) => (c.on = b.dataset.cb === "1")); };
+$("cbPos").onclick = (e) => { const b = e.target.closest("[data-cp]"); if (b) cbSet((c) => (c.pos = b.dataset.cp)); };
+$("cbCard").addEventListener("click", (e) => { const b = e.target.closest("[data-cs]"); if (b) cbSet((c) => (c[b.dataset.cs] = b.dataset.v)); });
+$("night").onchange = (e) => { const x = e.target.closest("[data-n]"); if (!x) return; x.blur(); G.night = (G.night || []).map((d, i) => (i === +x.dataset.n ? { ...d, [x.dataset.s]: x.value } : d)); send(); };
+$("night").onclick = (e) => { const x = e.target.closest("[data-nx]"); if (x) { G.night = (G.night || []).filter((_, i) => i !== +x.dataset.nx); send(); } };
+$("nAdd").onclick = () => { G.night = [...(G.night || []), { h: "_home", a: "" }]; send(); };
+$("nToday").onclick = async () => {
+  const sc = unpack(await read("wrestle-schedule").catch(() => null)), d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const evs = ((sc && sc.events) || []).filter((e) => e.date === today && e.kind !== "tourney");
+  if (!evs.length) { $("nMsg").textContent = "Nothing on the wrestling schedule for today. Add the duals by hand."; return; }
+  const out = [], key = (a, b) => [a, b].sort().join("|"), seen = new Set((G.night || []).map((x) => key(x.h, x.a)));
+  const add = (h, a) => { if (h && a && h !== a && !seen.has(key(h, a))) { seen.add(key(h, a)); out.push({ h, a }); } };
+  for (const e of evs) { const o = (e.opps || []).filter((k) => TEAMS[k]); for (const k of o) add("_home", k); if (e.kind === "multi") for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) add(o[i], o[j]); }
+  G.night = [...(G.night || []), ...out]; send();
+  $("nMsg").textContent = out.length ? `Added ${out.length} dual${out.length > 1 ? "s" : ""} from today's schedule (boys and girls).` : "Today's duals are already in the list.";
+};
 function paintTw() {
   document.querySelectorAll("#twSrc [data-src]").forEach((b) => b.classList.toggle("on", (G.src || "auto") === b.dataset.src));
   // one row per mat that has a bridge (or ever had one this session), plus mat A always
@@ -198,7 +242,7 @@ function paintTw() {
   $("twSt").className = "pill " + (used ? "ok" : live ? "warn" : ""); $("twSt").textContent = used ? "Trackwrestling on the scorebug" : live ? "Bridge running (not used)" : "Trackwrestling off";
   $("twNow").textContent = live ? "" : G.src === "tw" ? "Waiting for a bridge. Start it on a laptop on the matside network." : "";
 }
-for (const k of MATS) listen(k === "a" ? "wrestle-tw" : "wrestle-tw-" + k, (d) => { if (!d) return; FD[k] = { ...d, seen: d.on ? Date.now() : 0 }; if (k === "a") TWD = FD.a; if (k === "b") TWDB = FD.b; paintTw(); }, () => {}, 2000);
+for (const k of MATS) listen(k === "a" ? "wrestle-tw" : "wrestle-tw-" + k, (d) => { if (!d) return; FD[k] = { ...d, seen: d.on ? Date.now() : 0 }; if (k === "a") TWD = FD.a; if (k === "b") TWDB = FD.b; paintTw(); try { paintCb(); } catch {} }, () => {}, 2000);
 setInterval(paintTw, 3000);
 // ---- match result fired from Trackwrestling's data ----
 const TR = { i: 0, t: "DEC", sc: "", tm: "", dirtySc: false, dirtyTm: false };
@@ -277,6 +321,7 @@ $("auto").onclick = (e) => { const b = e.target.closest("[data-a]"); if (!b) ret
 function paint() {
   $("gBug").classList.toggle("live", !!G.show.bug); $("gBugS").textContent = G.show.bug ? "on" : "off";
   if (typeof paintTw === "function") paintTw();
+  try { paintCb(); } catch {}
   for (const [id, c] of [["gNext", "next"], ["gDual", "dual"], ["gOpen", "open"], ["gBrk", "brk"], ["gFin", "fin"]]) $(id).classList.toggle("live", !!G.show[c]);
   $("gSpon").classList.toggle("live", !!G.show.spon); $("gSpon").textContent = "Sponsor bug: " + (G.show.spon ? "on" : "off");
   $("ltShow").textContent = G.show.lt ? "Update" : "Show";
