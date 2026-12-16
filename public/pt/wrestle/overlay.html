@@ -306,8 +306,9 @@ function twOn() { MW = mainFeed(); return !!MW; }
 // (the team name wins: lineups and band colors change all night, our team's name doesn't)
 function twIdx(s, F) {
   F = F || MW || TW;
-  const hit = (t) => { const x = String(t || "").toLowerCase(), n = String(S.home.name || "").toLowerCase(); return !!(n && x && (x.includes(n) || n.includes(x))); };
-  if (hit(F.t1) !== hit(F.t2)) { const home = hit(F.t1) ? 1 : 2; return s === "h" ? home : 3 - home; }
+  const hitN = (t, nm) => { const x = String(t || "").toLowerCase(), n = String(nm || "").toLowerCase(); return !!(n && x && (x.includes(n) || n.includes(x))); };
+  // Ozark is always the home side when it's on the mat; then the scorer's home team (which may be left over from another night)
+  for (const nm of ["Ozark", S.home.name]) { const a = hitN(F.t1, nm), b = hitN(F.t2, nm); if (a !== b) { const home = a ? 1 : 2; return s === "h" ? home : 3 - home; } }
   const c1 = F.c1 || "", band = S.bands && S.bands[s];
   if (band && (band === c1 || band === (F.c2 || ""))) return band === c1 ? 1 : 2;
   return s === "h" ? 1 : 2;
