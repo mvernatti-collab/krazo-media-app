@@ -289,7 +289,9 @@ const live = (F) => !!(F && F.on && Date.now() - F.aliveL < 25000);
 // stop (bridge stalled, controller frozen), the clock runs on for 5 s past the last update and then
 // holds, instead of counting down on its own.
 const TW_HOLD = 5000;
-function twMs(F, now = Date.now()) {
+// G.twDelay (seconds): hold the controller's data back to match a delayed video feed (Hudl cameras run ~2.5 s behind)
+const DLY = () => Math.max(0, Math.min(10, +G.twDelay || 0)) * 1000;
+function twMs(F, now = Date.now() - DLY()) {
   if (!F.running) return F.clockMs;
   const el = Math.min(now - F.atL, Math.max(0, F.aliveL - F.atL) + TW_HOLD);
   return Math.max(0, F.clockMs - Math.max(0, el));
@@ -769,7 +771,7 @@ function twResult() {
 // Point pop-ups straight from Trackwrestling: watch the scores and label the change.
 function twPops(F) {
   const key = matKey(F);
-  if (!twOn() || MW !== F || G.twPops === false) { twLast = null; return; }
+  if (!twOn() || MW !== F || G.twPops === false || cornersOn()) { twLast = null; return; }
   const cur = { key, mid: F.mid + "|" + F.bout + "|" + F.n1 + "|" + F.n2, s1: +F.s1 || 0, s2: +F.s2 || 0, p1: F.p1 || "", p2: F.p2 || "" };
   const L0 = twLast; twLast = cur;
   if (!L0 || L0.key !== key || L0.mid !== cur.mid) return;
@@ -806,12 +808,16 @@ if (QS.has("demo")) {
   listen(CLOCK, (d) => { if (!d || !d.v) return; SKC.see(d.by, d.sent); if (CL && d.v <= CL.v) return; CL = { ...localize(d, SKC), bout: d.bout }; }, () => {}, 1000, { backup: true });
   listen("wrestle-teams", (d) => { const x = unpack(d); TEAMS = (x && x.teams) || {}; logoKey = ""; resolveLogos(); }, () => {}, 5000);
   for (const k of ["a", "b", "c", "d"]) listen(k === "a" ? "wrestle-tw" : "wrestle-tw-" + k, (d, via) => {
-    if (!d || !d.v) return; SKC.see(d.by, d.sent); if (FEEDS[k] && d.v < FEEDS[k].v) return;
+    if (!d || !d.v) return; SKC.see(d.by, d.sent);
+    const go = () => {
+    if (FEEDS[k] && d.v < FEEDS[k].v) return;
     const shift = Date.now() - SKC.now(d.by); // this computer minus the bridge's
     const F = { ...d, clockMs: +d.clockMs || 0, atL: (+d.at || 0) + shift, aliveL: (+d.alive || 0) + shift };
     FEEDS[k] = F; if (k === "a") TW = F; if (k === "b") TWB = F;
     if (F === mainFeed()) twSeen(F, via);
     if (twOn()) { resolveLogos(); paintStatic(); twPops(F); }
+    };
+    if (DLY()) setTimeout(go, DLY()); else go();
   }, () => {}, 500, { backup: true });
 
   listen("wrestle-sponsors", (d) => { const x = unpack(d); SP = (x && x.list) || []; spIdx = -1; }, () => {}, 5000);
