@@ -643,8 +643,10 @@ function step() {
   const resOn = now >= T.resA && now < T.resB;
   const CO = cornersOn();
   for (const k of ["L", "R"]) {
-    const m = G.corners && G.corners[k], F = CO && /^[abcd]$/.test(m || "") ? FEEDS[m] : null, on = !!F && live(F) && sh.bug && !anyCard;
-    if (F && live(F)) paintCorner(k, F);
+    // corner bugs ride out bridge hiccups: they stay up (clock holds) for 3 minutes of silence,
+    // and only drop when the bridge is stopped or gone that long
+    const m = G.corners && G.corners[k], F = CO && /^[abcd]$/.test(m || "") ? FEEDS[m] : null, ok = !!F && F.on && Date.now() - F.aliveL < 180000, on = ok && sh.bug && !anyCard;
+    if (ok) paintCorner(k, F);
     approach("c" + k, on, dt);
     const top = G.corners && G.corners.pos === "top", bx = $("c" + k + "Box").style;
     bx.top = top ? "40px" : "auto"; bx.bottom = top ? "auto" : "40px";
