@@ -96,6 +96,7 @@ input{width:100%}
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13px;color:var(--mute);width:84px">Left corner</span><div class="seg" id="cbL"></div></div>
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px"><span style="font-size:13px;color:var(--mute);width:84px">Right corner</span><div class="seg" id="cbR"></div></div>
     <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px"><span style="font-size:13px;color:var(--mute);width:84px">Position</span><div class="seg" id="cbPos"><button data-cp="bottom">Bottom</button><button data-cp="top">Top</button></div></div>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px"><span style="font-size:13px;color:var(--mute);width:84px">Video delay</span><div class="seg" id="cbDly"></div><span style="font-size:12px;color:var(--mute)">Holds Trackwrestling's clock and scores back to match the camera (Hudl ≈ 2.5 s)</span></div>
     <div class="lbl" style="margin:14px 0 6px">Tonight's duals</div>
     <div class="sub" style="font-size:12px;margin:0 0 8px">Set these once. Every mat matches its teams to this list, whatever order the matches run in. If only one team is recognized and it has just one dual tonight, the other side is filled in from it.</div>
     <div id="night"></div>
@@ -202,6 +203,7 @@ function paintCb() {
   const C = G.corners || {};
   document.querySelectorAll("#cbOn [data-cb]").forEach((b) => b.classList.toggle("on", !!C.on === (b.dataset.cb === "1")));
   document.querySelectorAll("#cbPos [data-cp]").forEach((b) => b.classList.toggle("on", (C.pos || "bottom") === b.dataset.cp));
+  $("cbDly").innerHTML = [0, 1, 1.5, 2, 2.5, 3, 3.5, 4].map((x) => `<button data-dl="${x}" class="${(+G.twDelay || 0) === x ? "on" : ""}">${x ? x + " s" : "None"}</button>`).join("");
   for (const k of ["L", "R"]) $("cb" + k).innerHTML = [["", "Off"], ...MATS.map((m) => [m, "Mat " + m.toUpperCase() + (feedLive(FD[m]) ? " ●" : "")])].map(([v, l]) => `<button data-cs="${k}" data-v="${v}" class="${(C[k] || "") === v ? "on" : ""}">${l}</button>`).join("");
   const ae = document.activeElement;
   if (ae && ae.tagName === "SELECT" && ae.closest("#night")) return;
@@ -209,6 +211,7 @@ function paintCb() {
 }
 const cbSet = (fn) => { G.corners = { on: false, L: "a", R: "b", pos: "bottom", ...(G.corners || {}) }; fn(G.corners); send(); };
 $("cbOn").onclick = (e) => { const b = e.target.closest("[data-cb]"); if (b) cbSet((c) => (c.on = b.dataset.cb === "1")); };
+$("cbDly").onclick = (e) => { const b = e.target.closest("[data-dl]"); if (b) { G.twDelay = +b.dataset.dl; send(); } };
 $("cbPos").onclick = (e) => { const b = e.target.closest("[data-cp]"); if (b) cbSet((c) => (c.pos = b.dataset.cp)); };
 $("cbCard").addEventListener("click", (e) => { const b = e.target.closest("[data-cs]"); if (b) cbSet((c) => (c[b.dataset.cs] = b.dataset.v)); });
 $("night").onchange = (e) => { const x = e.target.closest("[data-n]"); if (!x) return; x.blur(); G.night = (G.night || []).map((d, i) => (i === +x.dataset.n ? { ...d, [x.dataset.s]: x.value } : d)); send(); };
