@@ -236,6 +236,13 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
   var wake = null;
   function keepAwake() { try { if (navigator.wakeLock && document.visibilityState === "visible") navigator.wakeLock.request("screen").then(function (w) { wake = w; w.addEventListener("release", function () { wake = null; }); }, function () {}); } catch (e) {} }
   document.addEventListener("visibilitychange", function () { if (run && !wake) keepAwake(); });
+  // Keep Edge/Chrome from throttling or freezing this tab when the controller window covers it:
+  // browsers leave alone tabs that play audio or hold a Web Lock. The tone is far too quiet to hear.
+  var AC = null, lockHeld = false;
+  function stayActive() {
+    try { if (!AC && (window.AudioContext || window.webkitAudioContext)) { AC = new (window.AudioContext || window.webkitAudioContext)(); var o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 40; g.gain.value = 0.0005; o.connect(g); g.connect(AC.destination); o.start(); } if (AC && AC.state === "suspended") AC.resume(); } catch (e) {}
+    try { if (!lockHeld && navigator.locks) { lockHeld = true; navigator.locks.request("krazo-tw-bridge-" + DOC, function () { return new Promise(function () {}); }); } } catch (e) {}
+  }
   function push(T) {
     var now = Date.now(), c = clockNow(T, now), M = match || {}, A = M.athletes || [];
     var a1 = ath(A[0]), a2 = ath(A[1]);
@@ -273,7 +280,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
     try { localStorage.setItem("krazo-twb-ip", ($("ip").value || "").trim()); localStorage.setItem("krazo-twb-slot", $("slot").value); localStorage.setItem("krazo-twb-lbl", ($("lbl").value || "").trim()); } catch (e) {}
     setDoc(); $("slot").disabled = true;
     run = true; D.first = true; fetchCount = -1; match = null; lastSent = null; setSt("warn", "Connecting…");
-    $("go").style.display = "none"; $("stop").style.display = ""; log("Reading http://" + host() + ":6060"); keepAwake(); tick();
+    $("go").style.display = "none"; $("stop").style.display = ""; log("Reading http://" + host() + ":6060"); keepAwake(); stayActive(); tick();
   };
   $("stop").onclick = function () {
     run = false; cancel(timer); if (wake) { try { wake.release(); } catch (e) {} wake = null; } setSt("", "Paused"); $("go").style.display = ""; $("stop").style.display = "none";
