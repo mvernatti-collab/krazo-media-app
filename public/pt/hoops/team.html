@@ -204,6 +204,7 @@ $("gList").addEventListener("click", async (e) => {
 function editGame(x) {
   const d = $("dlg");
   d.innerHTML = `<div class="H" style="font-size:26px">Edit game</div><div class="row" style="margin-top:10px">
+    <label class="f" style="flex:1 1 220px">Opponent<input id="eOpp" list="oppList" value="${esc(x.opp || "")}" placeholder="Pick or type a school"></label>
     <label class="f">Date<input type="date" id="eDate" value="${esc(x.date)}"></label><label class="f">Time<input type="time" id="eTime" value="${esc(x.time)}"></label>
     <label class="f">Site<select id="eSite">${["H", "A", "N"].map((s) => `<option value="${s}" ${x.site === s ? "selected" : ""}>${{ H: "Home", A: "Away", N: "Neutral" }[s]}</option>`).join("")}</select></label>
     <label class="f">Level<select id="eLvl">${["Varsity", "JV", "C Team", "Freshman"].map((s) => `<option ${x.level === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
@@ -211,7 +212,28 @@ function editGame(x) {
     <p class="sub" style="margin-top:8px">Changing home/away on a game that's started doesn't move the teams in the scorer.</p>
     <div class="row"><div class="sp"></div><button class="ghost" id="eX">Cancel</button><button class="red" id="eOk">Save</button></div>`;
   d.showModal(); $("eX").onclick = () => d.close();
-  $("eOk").onclick = async () => { await saveSection((F) => { const s = F.schedule.find((g) => g.id === x.id); if (s) Object.assign(s, { date: $("eDate").value, time: $("eTime").value, site: $("eSite").value, level: $("eLvl").value, title: $("eTitle").value.trim() }); }); d.close(); paintSchedule(); };
+  $("eOk").onclick = async (e) => {
+    const opp = $("eOpp").value.trim(); if (!opp) return alert("Add the opponent.");
+    busy(e.target, true);
+    let entry = null;
+    await saveSection((F) => {
+      const s = F.schedule.find((g) => g.id === x.id); if (!s) return;
+      if (opp.toLowerCase() !== String(s.opp || "").toLowerCase()) {
+        // pick an existing opponent, or add a new one (its roster, logo and colors are set on Opponents)
+        let key = (Object.entries(F.opps).find(([, o]) => o.name.toLowerCase() === opp.toLowerCase()) || [])[0];
+        if (!key) { key = slug(opp); while (F.opps[key] && F.opps[key].name.toLowerCase() !== opp.toLowerCase()) key += "-2"; F.opps[key] = F.opps[key] || { name: opp, short: opp.replace(/[^A-Za-z]/g, "").slice(0, 4).toUpperCase(), color: "#1F4FA0", logo: "", mascot: "", roster: [] }; }
+        s.opp = F.opps[key].name; s.oppKey = key;
+      }
+      Object.assign(s, { date: $("eDate").value, time: $("eTime").value, site: $("eSite").value, level: $("eLvl").value, title: $("eTitle").value.trim() });
+      entry = { ...s };
+    });
+    // a game that was opened but not played yet picks up the new opponent
+    if (entry && entry.oppKey !== x.oppKey) {
+      const G = unpack(await read(DOCS.game(x.id)).catch(() => null));
+      if (G && !(G.ev || []).length && G.status !== "final") await write(DOCS.game(x.id), pack({ ...newGame(P, entry), v: Date.now() }));
+    }
+    busy(e.target, false); d.close(); paintSchedule(); paintOpps();
+  };
 }
 
 // ---- typed-in stats for a game that wasn't scored here ----
