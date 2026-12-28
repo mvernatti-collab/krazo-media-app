@@ -31,6 +31,23 @@ async function pdfFile(file, maxPages = 4) {
   }
   return out;
 }
+// A PDF made in Canva, Word, etc. has real text: read it by position (rows by height on the
+// page, left to right) instead of scanning a picture of it.
+async function pdfRosterText(file) {
+  const lib = await import(PDFJS); lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+  const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise, lines = [];
+  for (let i = 1; i <= Math.min(doc.numPages, 4); i++) {
+    const tc = await (await doc.getPage(i)).getTextContent(), rows = [];
+    for (const it of tc.items) {
+      const s = (it.str || "").trim(); if (!s) continue;
+      const y = it.transform[5], x = it.transform[4], h = Math.abs(it.transform[3]) || 10;
+      let r = rows.find((r) => Math.abs(r.y - y) < Math.max(3, h * 0.45)); if (!r) rows.push((r = { y, it: [] }));
+      r.it.push({ x, s });
+    }
+    rows.sort((a, b) => b.y - a.y).forEach((r) => lines.push(r.it.sort((a, b) => a.x - b.x).map((t) => t.s).join(" ")));
+  }
+  return lines.join("\n");
+}
 async function toImages(files) {
   const out = [];
   for (const f of files) { if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) out.push(...(await pdfFile(f))); else out.push(await imageFile(f)); }
@@ -140,7 +157,10 @@ export function openScan(opts = {}) {
     try { step("Getting the pages ready…"); images = await toImages(files); } catch (e) { return pick(e.message); }
     if (!images.length) return pick("No pages found.");
     let res, note = "";
-    try { step("Reading the roster…", images); res = await readWithAi(images, opts.sport || "basketball"); }
+    // PDFs with real text: use it directly when it holds a roster
+    const pdf = files.length === 1 && (/pdf/i.test(files[0].type) || /\.pdf$/i.test(files[0].name)) ? files[0] : null;
+    if (pdf) { try { const pl = parseRoster(await pdfRosterText(pdf)); if (pl.length >= 3) res = { team: "", mascot: "", players: pl, model: "pdf-text" }; } catch {} }
+    if (!res) try { step("Reading the roster…", images); res = await readWithAi(images, opts.sport || "basketball"); }
     catch (e) {
       try { res = await readOnDevice(images, (t) => step(t, images)); note = "The AI reader isn't available (" + e.message + "), so this was read on this device. It's less accurate. Check every line, or use the spreadsheet if you have one."; }
       catch (e2) { return pick("Couldn't read it: " + e.message); }
