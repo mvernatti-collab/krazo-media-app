@@ -3922,9 +3922,20 @@ function AppInner() {
     setCoachPrograms(programs);
     setTab(level === "coach" ? "teams" : "gamenight");
     if (level === "student" && !identity) setShowSignIn(true); // shared student code: say who you are
-    try { localStorage.setItem("krazo-crew", JSON.stringify({ name: (identity && identity.name) || "", level })); } catch {}
+    try { localStorage.setItem("krazo-crew", JSON.stringify({ name: (identity && identity.name) || "", level, identity: identity || null, programs, at: Date.now() })); } catch {}
     if (level !== "dm") grantBroadcast(level === "admin" ? "director" : level === "coach" ? "coach" : "crew", programs).catch(() => {});
   };
+  // Stay signed in on this device (PIN or Google) for 30 days, or until Sign out.
+  useEffect(() => {
+    try {
+      const x = JSON.parse(localStorage.getItem("krazo-crew") || "null");
+      if (x && x.level && x.at && Date.now() - x.at < 30 * 864e5) {
+        setAccessLevel(x.level); setStudentIdentity(x.identity || null); setCoachPrograms(x.programs || []);
+        setTab(x.level === "coach" ? "teams" : "gamenight");
+        if (x.level !== "dm") grantBroadcast(x.level === "admin" ? "director" : x.level === "coach" ? "coach" : "crew", x.programs || []).catch(() => {});
+      }
+    } catch {}
+  }, []);
   const lockOut = () => {
     setAccessLevel(null); setStudentIdentity(null); setCoachPrograms([]); setUsePin(false);
     clearBroadcast();
