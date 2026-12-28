@@ -190,13 +190,7 @@ $("gList").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   const id = b.closest("[data-id]").dataset.id, x = P.schedule.find((g) => g.id === id);
   if (b.dataset.a === "live") {
-    if (P.live === id) return (location.href = `score.html?p=${p}`);
-    if (P.live && P.live !== id && !confirm("Another game is live. Switch the scorer, overlay and crew pages to this game? (The other game keeps its score.)")) return;
-    busy(b, true);
-    let G = unpack(await read(DOCS.game(id)).catch(() => null));
-    if (!G) { G = newGame(P, x); await write(DOCS.game(id), pack(G)); }
-    await saveSection((F) => { F.live = id; const s = F.schedule.find((g) => g.id === id); if (s && s.status === "sched") s.status = "ready"; });
-    location.href = `score.html?p=${p}`;
+    startGame(id, b);
   } else if (b.dataset.a === "reopen") {
     if (!confirm("Reopen this game and make it live again?")) return;
     const G = unpack(await read(DOCS.game(id))); if (G) { G.status = "live"; G.v = Date.now(); await write(DOCS.game(id), pack(G)); }
@@ -629,6 +623,18 @@ async function healFinals() {
   if (fixed) { paintSchedule(); toast(`Marked ${fixed} finished game${fixed > 1 ? "s" : ""} final`); }
 }
 
+// Make a game the live one and open the scorer (the schedule's ▸ button, or ?start=<id> from the coach page)
+async function startGame(id, b) {
+  const x = P.schedule.find((g) => g.id === id); if (!x) return toast("That game isn't on the schedule.");
+  if (P.live === id) return (location.href = `score.html?p=${p}`);
+  if (P.live && P.live !== id && !confirm("Another game is live. Switch the scorer, overlay and crew pages to this game? (The other game keeps its score.)")) return;
+  if (b) busy(b, true);
+  let G = unpack(await read(DOCS.game(id)).catch(() => null));
+  if (!G) { G = newGame(P, x); await write(DOCS.game(id), pack(G)); }
+  await saveSection((F) => { F.live = id; const s = F.schedule.find((g) => g.id === id); if (s && s.status === "sched") s.status = "ready"; });
+  location.href = `score.html?p=${p}`;
+}
+
 // ---- start ----
 (async () => {
   const g = await gate(p, "coach", "Team manager");
@@ -642,6 +648,8 @@ async function healFinals() {
   listen(DOCS.prog(p), (d) => { const x = unpack(d); if (!x || !P || x.v <= P.v) return; P.schedule = x.schedule || []; P.live = x.live || ""; P.opps = x.opps || {}; paintSchedule(); }, () => {}, 5000);
   const h = location.hash.slice(1); if (["roster", "schedule", "opps", "brand", "ads"].includes(h)) show(h);
   if (!P.schedule.length && !P.roster.length) show("roster");
+  const st = new URLSearchParams(location.search).get("start");
+  if (st) { history.replaceState(null, "", location.pathname + "?p=" + p); show("schedule"); startGame(st); }
 })();
 </script>
 </body>
