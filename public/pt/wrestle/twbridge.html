@@ -80,6 +80,7 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
     <b>Setup (once per event)</b>
     <ol>
       <li>On the matside laptop, run <code>MatsideServer.bat</code> from the Trackwrestling controller folder (it needs Java, the same as the controller). Leave its window open. The controller finds it within 30 seconds.</li>
+      <li><b>Best way on a matside laptop:</b> pick the mat above, then <button id="launch" style="padding:4px 10px">Download the launcher</button> and double-click the downloaded <code>.bat</code> file. It opens the bridge in its own Edge window that Windows can't put to sleep, so it keeps sending even when the Trackwrestling controller covers it, and it starts on its own. Close any other bridge tab first. Keep the file on the desktop for next time.</li>
       <li><b>Running this page on the matside laptop?</b> Leave the box as <code>localhost</code> and press Start. If Chrome asks to let this site reach devices on your local network, choose Allow.</li>
       <li><b>On a different laptop on the same network?</b> Use <button id="dl" style="padding:4px 10px">Download this bridge</button>, open the downloaded file in Chrome, and type the matside laptop's IP address (on it: Windows key, type <code>cmd</code>, run <code>ipconfig</code>, use the IPv4 address).</li>
       <li>The scorebug switches to Trackwrestling's clock and score while this page is running. The graphics page can switch it back.</li>
@@ -287,6 +288,25 @@ pre{font:12px/1.4 ui-monospace,Menlo,monospace;background:#0f0f13;border:1px sol
     save({ on: false }); $("slot").disabled = false; log("Paused: the scorebug goes back to the Krazo scorer.");
   };
   window.addEventListener("beforeunload", function () { if (run) navigator.sendBeacon && fetch(FS + DOC + "?key=" + KEY, { method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(enc({ on: false, by: by, sent: Date.now(), v: Date.now(), alive: Date.now() })) }); });
+  // Launcher: a .bat that opens this page in a separate Edge (or Chrome) window with background
+  // throttling turned off. A separate profile folder makes sure the switches apply even if Edge is
+  // already open. ?auto=1 presses Start by itself.
+  $("launch").onclick = function () {
+    var m = $("slot").value || "a", lbl = ($("lbl").value || "").trim();
+    var url = location.origin + location.pathname + "?mat=" + m + "&auto=1" + (lbl ? "&label=" + encodeURIComponent(lbl) : "");
+    var flags = '--user-data-dir="%LOCALAPPDATA%\\KrazoBridge' + m.toUpperCase() + '" --no-first-run --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling --window-size=520,760 --app="' + url.replace(/%/g, "%%") + '"'; // a .bat would read %20 as a variable
+    var bat = ["@echo off", "title Krazo bridge - Mat " + m.toUpperCase(),
+      'set "B=%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe"',
+      'if not exist "%B%" set "B=%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"',
+      'if not exist "%B%" set "B=%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe"',
+      'if not exist "%B%" set "B=%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"',
+      'if not exist "%B%" (echo Could not find Edge or Chrome. & pause & exit /b)',
+      'start "" "%B%" ' + flags, ""].join("\r\n");
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bat], { type: "application/octet-stream" }));
+    a.download = "Krazo-Bridge-Mat" + m.toUpperCase() + ".bat"; document.body.appendChild(a); a.click(); a.remove();
+    log("Downloaded the Mat " + m.toUpperCase() + " launcher. Double-click it on this laptop.");
+  };
+  if (qs.get("auto") === "1") setTimeout(function () { if (!run) $("go").click(); }, 800);
   $("dl").onclick = function () {
     var html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML.replace(/<div class="log" id="log">[\s\S]*?<\/div>/, '<div class="log" id="log"></div>');
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = "krazo-trackwrestling-bridge.html";
