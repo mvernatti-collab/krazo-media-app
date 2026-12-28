@@ -86,6 +86,12 @@ export function splitRosterLine(line) {
   if (/^#?\d{1,2}\s/.test(line)) parts = parts.flatMap((p) => p.split(/(?<=[A-Za-z'’.])\s+(?=\d{1,2}\s+[A-Za-z][A-Za-z'’.-]+\s+[A-Za-z])/));
   return parts.map((p) => p.trim()).filter(Boolean);
 }
+const YRS = { fr: "Fr", fresh: "Fr", freshman: "Fr", so: "So", soph: "So", sophomore: "So", jr: "Jr", junior: "Jr", sr: "Sr", senior: "Sr", "9th": "Fr", "10th": "So", "11th": "Jr", "12th": "Sr" };
+const RYR = /^(fr|fresh|freshman|so|soph|sophomore|jr|junior|sr|senior|9th|10th|11th|12th)\.?$/i;
+const RPOS = /^((g|f|c|w|pg|sg|sf|pf|guard|forward|center|post|wing|point|combo)([\/-](g|f|c|w|pg|sg|sf|pf|guard|forward|center|post|wing))?)$/i;
+const RHT = /^\d(['’′`-]\d{1,2}["”″]?|['’′`])$/;
+const POSA = { guard: "G", forward: "F", center: "C", post: "P", wing: "W", point: "PG", combo: "G" };
+const posAbbr = (t) => t.split(/[\/-]/).map((x) => POSA[x.toLowerCase()] || x.toUpperCase()).join("/");
 export function parseRoster(text) {
   const out = [];
   for (const raw of String(text || "").split(/\r?\n/).flatMap(splitRosterLine)) {
@@ -95,10 +101,12 @@ export function parseRoster(text) {
     if (parts && parts.length >= 3) { [n, f, l, pos = "", yr = "", ht = ""] = parts; }
     else {
       const m = line.match(/^#\s?(\d{1,2})\s*[-.)]?\s+(.+)$/) || line.match(/^(\d{1,2})\s*[-.)]?\s+(.+)$/); if (!m) continue; n = m[1];
-      const words = m[2].split(/\s+/);
-      const tail = []; while (words.length > 2 && /^(G|F|C|PG|SG|SF|PF|G\/F|F\/C|Fr|So|Jr|Sr|\d-\d{1,2}|\d'\d{1,2}"?)$/i.test(words[words.length - 1])) tail.unshift(words.pop());
+      // "5 ' 9" / "5’9”" / "5-9" → one height word before splitting
+      const words = m[2].replace(/(\d)\s*['’′`]\s*(\d{1,2})\s*["”″]?/g, "$1'$2").split(/\s+/);
+      // class, position and height can come after the name in any order
+      const tail = []; while (words.length > 2 && (RYR.test(words[words.length - 1]) || RPOS.test(words[words.length - 1]) || RHT.test(words[words.length - 1]))) tail.unshift(words.pop());
       f = words.shift() || ""; l = words.join(" ");
-      for (const t of tail) { if (/^(Fr|So|Jr|Sr)$/i.test(t)) yr = t; else if (/\d/.test(t)) ht = t; else pos = t.toUpperCase(); }
+      for (const t of tail) { if (RYR.test(t)) yr = YRS[t.toLowerCase().replace(/\.$/, "")] || t; else if (RHT.test(t)) ht = t.replace(/['’′`]/, "-").replace(/["”″]/g, ""); else pos = posAbbr(t); }
     }
     n = String(n).replace(/^#/, "").trim(); if (!/^\d{1,2}$/.test(n) && n !== "00") continue;
     f = nameCase(f.trim()); l = nameCase(l.trim());
