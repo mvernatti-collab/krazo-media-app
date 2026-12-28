@@ -29,8 +29,8 @@ export function heldRoles(p, codes) {
     if (k === c) ls.set(`krazo-hp-${p}-${r}`, c);
     if (ls.get(`krazo-hp-${p}-${r}`) === c) out.add(r);
   }
-  // Coaches signed in on the crew site (krazomedia.com/crew) get the team page only:
-  // roster, schedule and imports, but not the scorer, graphics or announcer pages.
+  // Coaches signed in on the crew site (krazomedia.com/crew) get the team page (roster, schedule,
+  // imports) plus the scorer and clock (score key, set by crew/sso.js), not graphics or announcer.
   if (codes && codes.coach && ls.get(`krazo-hp-${p}-team`) === codes.coach) out.add("team");
   return out;
 }

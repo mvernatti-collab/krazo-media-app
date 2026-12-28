@@ -37,8 +37,9 @@ export async function grantBroadcast(role, programs = []) {
   if (role === "director") { ls.set("krazo-wr-dir", C.wrestle.pin); return C; }
   const hoops = role === "coach" ? programs.filter((p) => HOOPS[p]) : Object.keys(HOOPS);
   for (const p of hoops) {
-    // Coaches get the team page only ("team" key, checked against the coach code in access.js).
-    if (role === "coach") ls.set(`krazo-hp-${p}-team`, C[p].coach);
+    // Coaches get the team page ("team" key, checked against the coach code in access.js) and the
+    // scorer + clock ("score" key), so they can keep stats on games that aren't broadcast.
+    if (role === "coach") { ls.set(`krazo-hp-${p}-team`, C[p].coach); ls.set(`krazo-hp-${p}-score`, C[p].score); }
     else for (const r of ["score", "gfx", "ann"]) ls.set(`krazo-hp-${p}-${r}`, C[p][r]);
   }
   if (role === "crew") for (const r of WR_ROLES) ls.set("krazo-wr-" + r, C.wrestle[r]);
